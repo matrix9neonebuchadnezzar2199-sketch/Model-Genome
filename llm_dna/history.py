@@ -1,13 +1,22 @@
 from __future__ import annotations
 
-import json
+import logging
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from llm_dna.jsonstore import (
+    finite_json,
+    path_lock,
+    quarantine_corrupt,
+    read_json,
+    write_json_atomic,
+)
 from llm_dna.paths import ensure_models_dir
 from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
+
+logger = logging.getLogger(__name__)
 
 _HISTORY_NAME = ".llm-dna-history.json"
 _MAX_ENTRIES = 50
@@ -17,25 +26,35 @@ def history_path() -> Path:
     return ensure_models_dir() / _HISTORY_NAME
 
 
-def _load() -> dict[str, Any]:
-    path = history_path()
-    if not path.is_file():
-        return {"schema_version": 1, "entries": []}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("entries"), list):
-            return data
-    except json.JSONDecodeError:
-        pass
+def _empty() -> dict[str, Any]:
     return {"schema_version": 1, "entries": []}
+
+
+def _is_valid(data: Any) -> bool:
+    return isinstance(data, dict) and isinstance(data.get("entries"), list)
+
+
+def _load() -> dict[str, Any]:
+    """Read-only view. A corrupt or locked file reads as empty but is left untouched on disk."""
+    try:
+        data, _corrupt = read_json(history_path(), _is_valid)
+    except OSError:
+        logger.warning("history unreadable; listing as empty", exc_info=True)
+        return _empty()
+    return data if data is not None else _empty()
+
+
+def _load_for_update(path: Path) -> dict[str, Any]:
+    """Caller holds ``path_lock``. A corrupt file is moved aside instead of being overwritten."""
+    data, corrupt = read_json(path, _is_valid)
+    if corrupt:
+        quarantine_corrupt(path)
+    return data if data is not None else _empty()
 
 
 def _save(data: dict[str, Any]) -> None:
     ensure_models_dir()
-    path = history_path()
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    tmp.replace(path)
+    write_json_atomic(history_path(), data)
 
 
 def list_entries() -> list[dict[str, Any]]:
@@ -66,21 +85,26 @@ def get_entry(entry_id: str) -> dict[str, Any] | None:
 
 
 def delete_entry(entry_id: str) -> bool:
-    data = _load()
-    entries = [e for e in data.get("entries") or [] if e.get("entry_id") != entry_id]
-    if len(entries) == len(data.get("entries") or []):
-        return False
-    data["entries"] = entries
-    _save(data)
+    path = history_path()
+    with path_lock(path):
+        data = _load_for_update(path)
+        current = data.get("entries") or []
+        entries = [e for e in current if not (isinstance(e, dict) and e.get("entry_id") == entry_id)]
+        if len(entries) == len(current):
+            return False
+        data["entries"] = entries
+        _save(data)
     return True
 
 
 def _append(entry: dict[str, Any]) -> str:
-    data = _load()
-    entries = list(data.get("entries") or [])
-    entries.insert(0, entry)
-    data["entries"] = entries[:_MAX_ENTRIES]
-    _save(data)
+    path = history_path()
+    with path_lock(path):
+        data = _load_for_update(path)
+        entries = list(data.get("entries") or [])
+        entries.insert(0, finite_json(entry))
+        data["entries"] = entries[:_MAX_ENTRIES]
+        _save(data)
     return str(entry["entry_id"])
 
 

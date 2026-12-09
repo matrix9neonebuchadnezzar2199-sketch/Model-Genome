@@ -8,10 +8,14 @@ import mmap
 import re
 import struct
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
+from pathlib import Path
 
 from llm_dna.guard.file_guard import GuardedHandle
 from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
+from llm_dna.parsers.gguf_shard import combined_shard_bytes
+from llm_dna.parsers.shard_set import open_shard_set
 from llm_dna.parsers.tensor_io import blake2b_streaming, fingerprint_3point
 from llm_dna.scan.security import detect_format
 from llm_dna.schema.report import CompareTensorDiff, LayerDeltaItem, ModelCompareResult
@@ -115,7 +119,7 @@ def compare_models(
             # 分母は両ファイルのサイズ。分子はハッシュしたテンソルバイト（A と B で共有）。
             progress: _HashProgress | None = None
             if full_hash:
-                total_bytes = max(1, handle_a.path.stat().st_size + handle_b.path.stat().st_size)
+                total_bytes = max(1, _side_bytes(handle_a.path, fmt_a) + _side_bytes(handle_b.path, fmt_b))
                 progress = _HashProgress(total_bytes, on_progress, cancel_check)
             indexed_a, notes_a = _index_tensors(
                 fmt_a, handle_a.path, fh_a, full_hash=full_hash, side="A", progress=progress
@@ -145,6 +149,14 @@ def compare_models(
             handle_a.close()
         if handle_b is not None:
             handle_b.close()
+
+
+def _side_bytes(path: Path, fmt: str) -> int:
+    """Progress denominator for one side: every present shard of a split GGUF."""
+    if fmt != "gguf":
+        return path.stat().st_size
+    shard_set = open_shard_set(path)
+    return combined_shard_bytes([m.path for m in shard_set.members]) or path.stat().st_size
 
 
 def _hash_gguf_tensor(
@@ -200,27 +212,43 @@ def _index_gguf(
     side: str = "A",
     progress: _HashProgress | None = None,
 ) -> tuple[list[_IndexedTensor], list[str]]:
-    gf = GGUFFile(path)
+    """Index every tensor of a GGUF, merging all present shards of a split set into one model."""
+    shard_set = open_shard_set(Path(path))
+    selected = shard_set.selected_member()
+    if selected is None:
+        # 単一ファイル時代と同じく、壊れたヘッダは ValueError（API では 400）。
+        raise ValueError(next(iter(shard_set.errors.values()), f"unreadable GGUF: {path}"))
     notes: list[str] = []
-    issues = gf.validate_bounds()
-    if issues:
-        notes.append("GGUF bounds: " + "; ".join(issues[:4]))
-    notes.extend(f"{side}: {note}" for note in gf.inferred_type_notes())
     indexed: list[_IndexedTensor] = []
     seen: set[str] = set()
     capped = False
-    for tensor in gf.tensors:
-        if tensor.name in seen:
-            continue
-        if len(indexed) >= _MAX_TENSORS:
-            capped = True
+    for member in shard_set.members:
+        gf = member.gf
+        tag = "" if member is selected else f"{member.path.name}: "
+        issues = gf.validate_bounds()
+        if issues:
+            notes.append(f"GGUF bounds: {tag}" + "; ".join(issues[:4]))
+        notes.extend(f"{side}: {tag}{note}" for note in gf.inferred_type_notes())
+        with nullcontext(fh) if member is selected else member.path.open("rb") as member_fh:
+            for tensor in gf.tensors:
+                if tensor.name in seen:
+                    continue
+                if len(indexed) >= _MAX_TENSORS:
+                    capped = True
+                    break
+                seen.add(tensor.name)
+                _begin_tensor(progress, side, tensor.name)
+                digest = _hash_gguf_tensor(
+                    gf, member_fh, tensor, full_hash=full_hash, progress=progress if full_hash else None
+                )
+                indexed.append(_IndexedTensor(tensor.name, tensor.type_name, digest))
+                if progress is not None and full_hash:
+                    progress.finish_tensor()
+        if capped:
             break
-        seen.add(tensor.name)
-        _begin_tensor(progress, side, tensor.name)
-        digest = _hash_gguf_tensor(gf, fh, tensor, full_hash=full_hash, progress=progress if full_hash else None)
-        indexed.append(_IndexedTensor(tensor.name, tensor.type_name, digest))
-        if progress is not None and full_hash:
-            progress.finish_tensor()
+    if shard_set.is_split:
+        notes.append(f"{side}: shard merge {len(shard_set.members)} parts, {shard_set.tensor_count()} tensors")
+    notes.extend(f"{side}: {note}" for note in shard_set.coverage_notes())
     if capped:
         notes.append(f"tensor cap {_MAX_TENSORS}")
     return indexed, notes

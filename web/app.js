@@ -10,6 +10,8 @@ let settingsOpen = false;
 let thetaSettingsCache = null;
 let thetaDownloadJobId = null;
 let thetaDownloadPoll = null;
+// 前回の GET が返る前に次の tick が来ても、要求を重ねない。
+let thetaDownloadPollBusy = false;
 
 const BLOCK_IDS = ["embed", "ple", "blocks", "norm", "head"];
 
@@ -338,11 +340,28 @@ function stopThetaDownloadPoll() {
 }
 
 async function pollThetaDownload() {
-  if (!thetaDownloadJobId) return;
+  const jobId = thetaDownloadJobId;
+  if (!jobId) {
+    stopThetaDownloadPoll();
+    return;
+  }
+  if (thetaDownloadPollBusy) return;
+  thetaDownloadPollBusy = true;
   try {
-    const res = await fetch(`/api/settings/theta/download/${encodeURIComponent(thetaDownloadJobId)}`);
+    const res = await fetch(`/api/settings/theta/download/${encodeURIComponent(jobId)}`);
+    if (res.status === 404) {
+      // サーバ再起動などでジョブが消えた。永久にポーリングし続けない。
+      stopThetaDownloadPoll();
+      if (thetaDownloadJobId === jobId) thetaDownloadJobId = null;
+      const card = $("theta-download-card");
+      if (card) card.hidden = true;
+      toast(t("settings.dlFailed"));
+      await loadThetaSettings();
+      return;
+    }
     if (!res.ok) return;
     const job = await readBody(res);
+    if (thetaDownloadJobId !== jobId) return;
     const card = $("theta-download-card");
     const fill = $("theta-dl-fill");
     const label = $("theta-dl-label");
@@ -362,6 +381,8 @@ async function pollThetaDownload() {
     }
   } catch {
     /* ignore transient */
+  } finally {
+    thetaDownloadPollBusy = false;
   }
 }
 
@@ -382,7 +403,9 @@ async function startThetaDownload(variantId) {
   }
   const body = await readBody(res);
   thetaDownloadJobId = body.job_id;
+  // 既存タイマーを必ず止めてから 1 本だけ張る（多重 setInterval 防止）。
   stopThetaDownloadPoll();
+  thetaDownloadPollBusy = false;
   thetaDownloadPoll = setInterval(pollThetaDownload, 800);
   pollThetaDownload();
   toast(t("settings.dlStarted", { id: variantId }));
@@ -1166,7 +1189,8 @@ function renderAnalysisStage(data) {
   pill.classList.add(isFull ? "stage2" : "stage1");
   text.textContent = isFull ? t("topbar.stage2Full") : t("topbar.stage1Full");
   if (deepBtn) {
-    deepBtn.hidden = isFull || data?.can_deep_verify === false;
+    // 解析レポートが無い（初期表示・比較表示中）ときは Stage 2 の対象が無いので出さない。
+    deepBtn.hidden = !data || isFull || data.can_deep_verify === false;
   }
 }
 
@@ -1190,6 +1214,22 @@ function hideJobProgress() {
 function showJobError(message) {
   $("status").textContent = message;
   $("status").classList.add("error");
+}
+
+function setStatus(text, isError = false) {
+  const el = $("status");
+  if (!el) return;
+  el.textContent = text;
+  if (isError) el.classList.add("error");
+  else el.classList.remove("error");
+}
+
+// 失敗応答では成功トーストを出さない。detail があればそれを、無ければ汎用文言を出す。
+async function reportFailedResponse(res, fallbackKey = "msg.requestFailed") {
+  const body = await readBody(res);
+  const message = errorDetail(body, `${t(fallbackKey)} (HTTP ${res.status})`);
+  setStatus(message, true);
+  toast(message);
 }
 
 // Stage 2 開始時の表示世代と対象が今も同じときだけ結果を描画する。
@@ -1679,6 +1719,7 @@ async function restoreHistoryEntry(entryId) {
     lastReport = null;
     lastCompareResult = entry.result;
     renderCompare(entry.result);
+    renderAnalysisStage(null);
   }
   updateExportButtons();
   toast(t("overview.historyRestored"));
@@ -1796,6 +1837,7 @@ async function runCompare() {
     lastReport = null;
     lastCompareResult = body;
     renderCompare(body);
+    renderAnalysisStage(null);
     updateExportButtons();
     loadHistoryList();
     toast(t("compare.doneToast"));
@@ -1964,8 +2006,17 @@ function initChrome() {
       const del = ev.target.closest("[data-del-history]");
       if (!del) return;
       const entryId = del.dataset.delHistory || "";
-      await fetch(`/api/history/${encodeURIComponent(entryId)}`, { method: "DELETE" });
-      toast(t("overview.historyDeleted"));
+      try {
+        const res = await fetch(`/api/history/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+        if (!res.ok) {
+          await reportFailedResponse(res);
+        } else {
+          toast(t("overview.historyDeleted"));
+        }
+      } catch {
+        setStatus(t("msg.requestFailed"), true);
+        toast(t("msg.requestFailed"));
+      }
       await loadHistoryList();
     });
   }
@@ -1976,8 +2027,17 @@ function initChrome() {
       if (!btn) return;
       const modelId = decodeURIComponent(btn.dataset.delRef || "");
       if (!modelId || !window.confirm(t("dna.deleteConfirm", { id: modelId }))) return;
-      await fetch(`/api/references/${encodeURIComponent(modelId)}`, { method: "DELETE" });
-      toast(t("common.deleted"));
+      try {
+        const res = await fetch(`/api/references/${encodeURIComponent(modelId)}`, { method: "DELETE" });
+        if (!res.ok) {
+          await reportFailedResponse(res);
+        } else {
+          toast(t("common.deleted"));
+        }
+      } catch {
+        setStatus(t("msg.requestFailed"), true);
+        toast(t("msg.requestFailed"));
+      }
       await loadUserReferences();
     });
   }
@@ -2020,19 +2080,39 @@ function initChrome() {
       const del = ev.target.closest(".theta-del-btn");
       if (dl) await startThetaDownload(dl.dataset.variant);
       if (use) {
-        await fetch("/api/settings/theta/select", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ variant_id: use.dataset.variant }),
-        });
+        try {
+          const res = await fetch("/api/settings/theta/select", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ variant_id: use.dataset.variant }),
+          });
+          if (!res.ok) {
+            await reportFailedResponse(res);
+          } else {
+            toast(t("settings.activated", { id: use.dataset.variant }));
+          }
+        } catch {
+          setStatus(t("msg.requestFailed"), true);
+          toast(t("msg.requestFailed"));
+        }
         await loadThetaSettings();
-        toast(t("settings.activated", { id: use.dataset.variant }));
       }
       if (del) {
         if (!window.confirm(t("settings.deleteConfirm", { id: del.dataset.variant }))) return;
-        await fetch(`/api/settings/theta/${encodeURIComponent(del.dataset.variant)}`, { method: "DELETE" });
+        try {
+          const res = await fetch(`/api/settings/theta/${encodeURIComponent(del.dataset.variant)}`, {
+            method: "DELETE",
+          });
+          if (!res.ok) {
+            await reportFailedResponse(res);
+          } else {
+            toast(t("common.deleted"));
+          }
+        } catch {
+          setStatus(t("msg.requestFailed"), true);
+          toast(t("msg.requestFailed"));
+        }
         await loadThetaSettings();
-        toast(t("common.deleted"));
       }
     });
   }
@@ -2153,7 +2233,15 @@ function initChrome() {
     $("shutdown-btn").disabled = true;
     setStatus(t("shutdown.progress"), false);
     try {
-      await fetch("/api/shutdown", { method: "POST" });
+      const res = await fetch("/api/shutdown", { method: "POST" });
+      if (!res.ok) {
+        // 停止要求が拒否されたらサーバは動いたまま。終了済みと表示せず、再操作できるよう戻す。
+        $("shutdown-yes").disabled = false;
+        $("shutdown-no").disabled = false;
+        $("shutdown-btn").disabled = false;
+        await reportFailedResponse(res);
+        return;
+      }
     } catch {
       // 応答直前に終了した場合も正常扱いとする。
     }
@@ -2200,6 +2288,7 @@ function boot() {
   renderPatches();
   renderOverview();
   renderDrawer();
+  renderAnalysisStage(null);
   setDrawerTab("detail");
   initChrome();
   loadVersion();

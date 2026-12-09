@@ -3,10 +3,11 @@ from __future__ import annotations
 import math
 import mmap
 import re
+from collections.abc import Sequence
 
 from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
 from llm_dna.scan.dequant import dequant_row, row_l2_norm
-from llm_dna.scan.vocab_probe import build_token_centroid
+from llm_dna.scan.vocab_probe import ShardView, build_token_centroid
 from llm_dna.schema.report import ExpertAnalysisSummary, ExpertCell
 
 GENRES = (
@@ -32,7 +33,7 @@ _MAX_EXPERTS_PER_LAYER = 64
 _MAX_EXPERT_CELLS = 256
 _MAX_GATE_HIDDEN = 1 << 16
 _SUPPORTED_GATE_TYPES = frozenset(
-    {"Q4_0", "Q4_K", "Q6_K", "Q8_0", "F32", "F16", "BF16"}
+    {"Q4_0", "IQ4_NL", "Q4_K", "Q6_K", "Q8_0", "F32", "F16", "BF16"}
 )
 
 
@@ -131,13 +132,13 @@ def _impact_label(genre: str, row_norm: float) -> str:
 
 
 def _genre_anchors(
-    gf: GGUFFile, mm: mmap.mmap, hidden: int
+    gf: GGUFFile, mm: mmap.mmap, hidden: int, fallbacks: Sequence[ShardView] = ()
 ) -> tuple[list[list[float]], list[list[str]], str]:
     centroids: list[list[float]] = []
     matched: list[list[str]] = []
     any_vocab = False
     for genre in GENRES:
-        res = build_token_centroid(gf, mm, GENRE_ANCHOR_TOKENS[genre])
+        res = build_token_centroid(gf, mm, GENRE_ANCHOR_TOKENS[genre], fallbacks=fallbacks)
         if res.centroid and len(res.centroid) == hidden:
             centroids.append(res.centroid)
             matched.append(res.matched_tokens)
@@ -150,18 +151,36 @@ def _genre_anchors(
     return centroids, matched, method
 
 
-def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], ExpertAnalysisSummary]:
+def map_experts(
+    gf: GGUFFile | None,
+    mm: mmap.mmap,
+    *,
+    shards: Sequence[ShardView] | None = None,
+) -> tuple[list[ExpertCell], ExpertAnalysisSummary]:
+    """Static router-gate genre map.
+
+    Args:
+        gf: Parsed GGUF of the selected file.
+        mm: Mapping of ``gf``.
+        shards: Every present shard of a split GGUF as ``(GGUFFile, mmap)``.
+            Gates are collected from all of them and the vocab may come from any.
+    """
     if gf is None:
         return [], ExpertAnalysisSummary()
+    views: list[ShardView] = list(shards) if shards else [(gf, mm)]
+    if not any(view_gf is gf for view_gf, _m in views):
+        views.insert(0, (gf, mm))
+    fallbacks = [view for view in views if view[0] is not gf]
     gate_pattern = re.compile(r"ffn_gate_inp(?:_shexp)?\.weight$")
-    gates: list[tuple[int, TensorInfo]] = []
-    for tensor in gf.tensors:
-        if not gate_pattern.search(tensor.name):
-            continue
-        layer_m = re.search(r"blk\.(\d+)", tensor.name)
-        layer = int(layer_m.group(1)) if layer_m else 0
-        gates.append((layer, tensor))
-    selected = set(_sample_layers([layer for layer, _tensor in gates]))
+    gates: list[tuple[int, TensorInfo, GGUFFile, mmap.mmap]] = []
+    for view_gf, view_mm in views:
+        for tensor in view_gf.tensors:
+            if not gate_pattern.search(tensor.name):
+                continue
+            layer_m = re.search(r"blk\.(\d+)", tensor.name)
+            layer = int(layer_m.group(1)) if layer_m else 0
+            gates.append((layer, tensor, view_gf, view_mm))
+    selected = set(_sample_layers([item[0] for item in gates]))
     gates.sort(key=lambda item: (item[0], item[1].name))
 
     cells: list[ExpertCell] = []
@@ -169,7 +188,9 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
     dist: dict[str, int] = {g: 0 for g in GENRES}
     affinity_method = "structural_fallback"
     genre_matched: list[list[str]] = [[] for _ in GENRES]
-    for layer, tensor in gates:
+    # 全層で hidden は同じ。層ごとに 24 万語彙を引き直すと Stage 1 が数秒伸びる。
+    anchor_cache: dict[int, tuple[list[list[float]], list[list[str]], str]] = {}
+    for layer, tensor, gate_gf, gate_mm in gates:
         if layer not in selected or len(cells) >= _MAX_EXPERT_CELLS:
             continue
         room = _MAX_EXPERTS_PER_LAYER - per_layer.get(layer, 0)
@@ -178,14 +199,16 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
         need = _gate_prefix_bytes(tensor)
         if need is None:
             continue
-        raw = gf.read_tensor_prefix(mm, tensor, need)
+        raw = gate_gf.read_tensor_prefix(gate_mm, tensor, need)
         if raw is None:
             continue
         rows = _expert_vectors(tensor, raw)
         if not rows:
             continue
         hidden = int(tensor.shape[0])
-        anchors, genre_matched, affinity_method = _genre_anchors(gf, mm, hidden)
+        if hidden not in anchor_cache:
+            anchor_cache[hidden] = _genre_anchors(gf, mm, hidden, fallbacks)
+        anchors, genre_matched, affinity_method = anchor_cache[hidden]
         mean_row = [sum(row[j] for row in rows) / len(rows) for j in range(hidden)]
         mean_norm = row_l2_norm(mean_row) + 1e-9
         base = per_layer.get(layer, 0)

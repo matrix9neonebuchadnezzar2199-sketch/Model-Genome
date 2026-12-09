@@ -9,6 +9,7 @@ from collections.abc import Callable
 from typing import Any
 
 from llm_dna.history import record_analysis, record_compare
+from llm_dna.jsonstore import finite_json
 from llm_dna.paths import resolve_model_path
 from llm_dna.scan.compare import compare_models
 from llm_dna.scan.pipeline import analyze_path
@@ -192,7 +193,7 @@ def start_deep_analyze(path: str) -> str:
         if cancel_ev.is_set():
             raise InterruptedError("cancelled")
         _record_history(lambda: record_analysis(result, path=str(resolved)), job_id)
-        return result.model_dump()
+        return finite_json(result.model_dump())
 
     threading.Thread(
         target=_run_wrapper,
@@ -226,7 +227,7 @@ def start_deep_compare(path_a: str, path_b: str) -> str:
             _jobs[job_id].progress_pct = 100.0
             _jobs[job_id].bytes_processed = pa.stat().st_size + pb.stat().st_size
         _record_history(lambda: record_compare(out, path_a=str(pa), path_b=str(pb)), job_id)
-        return out.model_dump()
+        return finite_json(out.model_dump())
 
     threading.Thread(
         target=_run_wrapper,

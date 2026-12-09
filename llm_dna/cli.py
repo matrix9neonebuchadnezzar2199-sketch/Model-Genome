@@ -183,26 +183,37 @@ def _serve_in_window(app, port: int, version: str) -> None:
         background_color="#080c14",
     )
 
-    from llm_dna.applog import shutdown_logging
+    from llm_dna.applog import disable_crash_dump, shutdown_logging
     from llm_dna.scan.jobs import active_jobs, cancel_all_active
 
-    close_state = {"by_api": False}
+    close_state = {"by_api": False, "destroying": False}
 
     def _request_close() -> None:
+        # /api/shutdown は Timer スレッドから来る。連打されても destroy は 1 回だけにする。
+        if close_state["destroying"]:
+            _logger.info("shutdown already in progress; ignoring repeated request")
+            return
         close_state["by_api"] = True
+        close_state["destroying"] = True
         server.should_exit = True
+        disable_crash_dump()
         try:
             window.destroy()
         except Exception:
+            # 失敗したら再試行できるよう戻す。ウィンドウは開いたまま残る。
+            close_state["destroying"] = False
             _logger.warning("window.destroy failed during /api/shutdown", exc_info=True)
 
     def _on_closing() -> bool:
-        return _decide_close(
+        allowed = _decide_close(
             active_jobs(),
             requested_by_api=close_state["by_api"],
             ask=_ask_close_during_job,
             cancel_all=cancel_all_active,
         )
+        if allowed:
+            disable_crash_dump()
+        return allowed
 
     window.events.closing += _on_closing
     register_shutdown_hook(_request_close)
@@ -223,6 +234,8 @@ def _serve_in_window(app, port: int, version: str) -> None:
         # private_mode=True keeps dist/ clean without creating WebView2 cache folders beside the EXE.
         webview.start(_boot, gui="edgechromium", private_mode=True)
         started_ok = True
+        # WebView2 の後始末で出る無害な COM 例外を crash log に「致命的例外」として残さない。
+        disable_crash_dump()
     finally:
         register_shutdown_hook(None)
         server.should_exit = True

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LLM-DNA capability probes (PROBE-01 .. PROBE-27)."""
+"""LLM-DNA capability probes (PROBE-01 .. PROBE-28)."""
 from __future__ import annotations
 
 import contextlib
@@ -51,27 +51,35 @@ def probe_03_patch_signatures() -> None:
     ref_path = ROOT / "data" / "references" / "refusal_direction.json"
     ref_path.parent.mkdir(parents=True, exist_ok=True)
     direction = [1.0] + [0.0] * 31
+    # 同梱辞書（refusal_tokens / compliance_tokens 付き）を上書きしたまま残さない。
+    original = ref_path.read_bytes() if ref_path.is_file() else None
     ref_path.write_text(
         __import__("json").dumps({"direction": direction}),
         encoding="utf-8",
     )
-    with tempfile.TemporaryDirectory() as td:
-        p = Path(td) / "abl.gguf"
-        write_minimal_gguf(
-            p,
-            tensor_name="blk.0.attn_output.weight",
-            n_elems=32,
-            extra_tensors=[
-                ("blk.1.attn_output.weight", 32),
-                ("blk.2.attn_output.weight", 32),
-            ],
-        )
-        r = analyze_path(str(p))
-        assert r.axes.patch_findings.value in (
-            "abliteration_signature",
-            "none_observed",
-            "unknown_tensor_delta",
-        )
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "abl.gguf"
+            write_minimal_gguf(
+                p,
+                tensor_name="blk.0.attn_output.weight",
+                n_elems=32,
+                extra_tensors=[
+                    ("blk.1.attn_output.weight", 32),
+                    ("blk.2.attn_output.weight", 32),
+                ],
+            )
+            r = analyze_path(str(p))
+            assert r.axes.patch_findings.value in (
+                "abliteration_signature",
+                "none_observed",
+                "unknown_tensor_delta",
+            ), r.axes.patch_findings.value
+    finally:
+        if original is None:
+            ref_path.unlink(missing_ok=True)
+        else:
+            ref_path.write_bytes(original)
     print("PROBE-03 OK (heuristic)")
 
 
@@ -876,6 +884,68 @@ def probe_27_ggml_q8_0_q4_0_block_layout() -> None:
     print("PROBE-27 OK")
 
 
+def probe_28_v115_bypass_shards_iq4nl_nan() -> None:
+    """Pickle/ZIP バイパス阻止・分割 GGUF 統合・IQ4_NL 復号・NaN/Inf の JSON 安全化を一括で確認する。"""
+    import json
+    import os
+    import pickle
+    import zipfile
+    from collections import OrderedDict
+
+    from fastapi.testclient import TestClient
+
+    from llm_dna.broker.app import app
+    from llm_dna.scan.dequant import KVALUES_IQ4NL, dequant_row
+    from llm_dna.scan.security import run_security_guard
+    from llm_dna.schema.report import Coverage, SecurityAssessment
+    from tests.test_v115_bugfixes import _iq4_nl_reference_block, _nan_report, _write_shard_pair
+
+    # protocol 0 の INST、STOP 後の連結 pickle、ZIP 内 data.pkl はいずれも旧スキャナを素通りしていた。
+    assert not scan_pickle_bytes(b"(S'calc'\nios\nsystem\n.").ok
+    joined = pickle.dumps({"ok": 1}, protocol=2) + b"\x80\x02cposix\nsystem\nX\x02\x00\x00\x00idt\x85R."
+    assert any(hit.startswith("pickle#2:") for hit in scan_pickle_bytes(joined).hits)
+    assert scan_pickle_bytes(pickle.dumps(OrderedDict(w=1), protocol=4)).ok
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        evil_zip = root / "evil.pt"
+        with zipfile.ZipFile(evil_zip, "w") as archive:
+            archive.writestr("archive/data.pkl", b"\x80\x02cnt\nsystem\nX\x01\x00\x00\x00x\x85R.")
+        assert run_security_guard(evil_zip, None)[0] == SecurityAssessment.malicious_opcode_detected
+
+        shards = _write_shard_pair(root)
+        stage1 = analyze_path(str(shards[0]), ref_db={"models": {}, "bases": {}})
+        assert stage1.metadata["tensor_count"] == 2, stage1.metadata
+        stage2 = analyze_path(str(shards[0]), deep_verify=True, ref_db={})
+        assert stage2.axes.coverage == Coverage.full_tensors
+        assert {s["name"] for s in stage2.tensors_sample} == {"blk.0.attn_q.weight", "per_layer_token_embd.2.weight"}
+
+        raw, expected = _iq4_nl_reference_block(0.5)
+        assert dequant_row("IQ4_NL", raw, 32) == expected
+        assert expected[0] == 0.5 * KVALUES_IQ4NL[0]
+
+        previous = os.environ.get("LLM_DNA_MODELS_DIR")
+        os.environ["LLM_DNA_MODELS_DIR"] = str(root)
+        try:
+            import llm_dna.broker.app as broker
+
+            original = broker.analyze_path
+            broker.analyze_path = lambda _path: _nan_report()
+            try:
+                response = TestClient(app).post("/api/analyze", json={"path": str(shards[0])})
+            finally:
+                broker.analyze_path = original
+            assert response.status_code == 200, response.text
+            assert response.json()["layer_deltas"][0]["refusal_projection"] is None
+            assert "NaN" not in (root / ".llm-dna-history.json").read_text(encoding="utf-8")
+            json.loads((root / ".llm-dna-history.json").read_text(encoding="utf-8"))
+        finally:
+            if previous is None:
+                os.environ.pop("LLM_DNA_MODELS_DIR", None)
+            else:
+                os.environ["LLM_DNA_MODELS_DIR"] = previous
+    print("PROBE-28 OK")
+
+
 def main() -> int:
     probe_01_non_execution()
     probe_02_dangerous_files()
@@ -904,6 +974,7 @@ def main() -> int:
     probe_25_persistent_log_and_crash_hooks()
     probe_26_unknown_quant_type_inference()
     probe_27_ggml_q8_0_q4_0_block_layout()
+    probe_28_v115_bypass_shards_iq4nl_nan()
     print("ALL PROBES PASSED")
     return 0
 

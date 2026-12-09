@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -16,6 +17,8 @@ logger = logging.getLogger(__name__)
 
 # 一覧に出す重みファイル。README などの案内文は対象外。
 _MODEL_SUFFIXES = frozenset({".gguf", ".safetensors", ".pt", ".bin", ".pth", ".ckpt"})
+# \\?\C:\... はローカルドライブの長パス表記なので許す。\\?\UNC\ や \\.\ デバイスは許さない。
+_LOCAL_EXTENDED_RE = re.compile(r"^[\\/]{2}\?[\\/][A-Za-z]:[\\/]")
 
 
 def is_frozen() -> bool:
@@ -79,6 +82,14 @@ def pyproject_path() -> Path:
     return bundle_root() / "pyproject.toml"
 
 
+def is_network_path(raw: str) -> bool:
+    """True for UNC shares and device namespaces (``\\\\host\\share``, ``//host/share``, ``\\\\.\\``)."""
+    text = raw.strip()
+    if text[:2] not in ("\\\\", "//", "\\/", "/\\"):
+        return False
+    return not _LOCAL_EXTENDED_RE.match(text)
+
+
 def resolve_model_path(raw: str) -> Path:
     """Resolve a model path, keeping relative paths inside the models directory.
 
@@ -92,8 +103,12 @@ def resolve_model_path(raw: str) -> Path:
         The absolute input, or the resolved path inside the models directory.
 
     Raises:
-        ValueError: If a relative path escapes the models directory via ``..``.
+        ValueError: If a relative path escapes the models directory via ``..``,
+            or the path is a UNC / device path (``\\\\server\\share``, ``//server/share``).
     """
+    if is_network_path(raw):
+        # SMB を開くと NTLM 認証が外部ホストへ飛ぶ。解析対象はローカルファイルだけ。
+        raise ValueError("UNC / network paths are not allowed")
     candidate = Path(raw)
     if candidate.is_absolute():
         return candidate

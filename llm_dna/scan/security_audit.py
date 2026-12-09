@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 
 from llm_dna.parsers.gguf_reader import GGUFFile
+from llm_dna.parsers.shard_set import MergedTensors
 from llm_dna.schema.report import (
     DnaLineageResult,
     PatchFindings,
@@ -11,10 +12,33 @@ from llm_dna.schema.report import (
     SecurityInspectionReport,
 )
 
+# llama.cpp の LLM_TENSOR_NAMES 由来の既知名。前方一致だけだと output_backdoor / attn_evil も標準扱いになるため、
+# attn_ / ffn_ と全体テンソルは語を列挙し、末尾を .weight 等で閉じる。
+_SUFFIX = r"(?:\.(?:weight|bias|scale|scales))?"
+_GLOBAL_NAMES = (
+    r"(?:token_embd|token_embd_norm|token_types|pos_embd|output|output_norm|rope_freqs|rope_factors_long|"
+    r"rope_factors_short|per_layer_token_embd|per_layer_model_proj|per_layer_proj_norm|altup_proj|"
+    r"altup_unembd_proj|cls|cls\.output|output_hc_[a-z0-9_]+)"
+)
+_ATTN_NAMES = (
+    r"attn_(?:q|k|v|qkv|qkv_gate|output|out|gate|norm|norm_2|q_norm|k_norm|post_norm|out_norm|sub_norm|"
+    r"sinks|q_a|q_b|q_a_norm|kv_a_mqa|kv_a_norm|kv_b|k_b|v_b|rot_embd|rel_b)"
+)
+_FFN_NAMES = (
+    r"ffn_(?:norm|pre_norm|post_norm|sub_norm|norm_exps|gate|down|up|act|gate_inp|gate_inp_shexp|gate_inp_b|"
+    r"gate_exps|down_exps|up_exps|gate_up_exps|gate_shexp|down_shexp|up_shexp|exp_probs_b)"
+)
+_BLOCK_MISC = (
+    r"(?:post_attention_norm|post_ffw_norm|layer_output_norm|layer_out_norm|exp_probs_b|inp_gate|proj|"
+    r"laurel_l|laurel_r|laurel_post_norm|altup_correct_coef|altup_correct_scale|altup_predict_coef|"
+    r"altup_router|altup_router_norm|per_layer_inp_gate|per_layer_proj|per_layer_post_norm|"
+    r"ssm_[a-z0-9_]+|hc_[a-z0-9_]+|ple_[a-z0-9_]+|nextn\.[a-z0-9_]+|indexer\.[a-z0-9_]+|"
+    r"time_mix_[a-z0-9_]+|channel_mix_[a-z0-9_]+)"
+)
 STANDARD_TENSOR_RE = re.compile(
-    r"^(direction\.\d+|token_embd|output|output_norm|output_hc_|per_layer_token_embd|rope_freqs|mtp\.|"
-    r"blk\.\d+\.(nextn\.|attn_|ffn_|ssm_|hc_|ple_|indexer\.)|"
-    r"(v|mm|vision|visual)\.)"
+    rf"^(?:direction\.\d+|{_GLOBAL_NAMES}{_SUFFIX}|"
+    rf"blk\.\d+\.(?:{_ATTN_NAMES}|{_FFN_NAMES}|{_BLOCK_MISC}){_SUFFIX}|"
+    r"mtp\.[\w.]+|(?:v|mm|vision|visual)\.[\w.]+)$"
 )
 OUTPUT_ALTERING_RE = re.compile(r"(output\.weight|output_hc_|hc_ffn_inject|hc_attn_inject|lm_head|mtp\.)", re.IGNORECASE)
 
@@ -50,7 +74,7 @@ def _custom_safetensors(safetensors_meta: dict | None) -> list[str]:
 
 def build_security_inspection(
     *,
-    gf: GGUFFile | None,
+    gf: GGUFFile | MergedTensors | None,
     security: SecurityAssessment,
     patch: PatchFindings,
     dna_lineage: DnaLineageResult,
@@ -58,7 +82,15 @@ def build_security_inspection(
     patch_notes: list[str],
     guard_ok: bool,
     safetensors_meta: dict | None = None,
+    refusal_measured: bool = True,
 ) -> SecurityInspectionReport:
+    """Five security findings. ``gf`` may be a merged view over every shard.
+
+    Args:
+        refusal_measured: False when no residual tensor could be projected onto
+            a refusal direction. The uncensored item is then ``not_applicable``
+            instead of claiming ``clean`` without evidence.
+    """
     findings: list[SecurityFindingItem] = []
 
     # 1. 無検閲（Abliteration / Refusal Suppression）
@@ -74,6 +106,20 @@ def build_security_inspection(
                 affected_layers=["L04–L44"],
                 affected_tensors=["blk.*.attn_output.weight", "blk.*.ssm_out.weight", "blk.*.ffn_down_shexp.weight"],
                 evidence="; ".join(patch_notes) or "拒否方向ベクトルとの射影残存率が閾値を下回る層を検出",
+                target_block_id="blocks",
+            )
+        )
+    elif not refusal_measured:
+        uncensored_status = "not_applicable"
+        findings.append(
+            SecurityFindingItem(
+                category="uncensored",
+                title="無検閲化（Abliteration / 拒否方向射影欠落）",
+                status="not_applicable",
+                severity="info",
+                impact_scope="残差書き戻し層全体",
+                evidence="拒否方向との射影を計測できた残差テンソルが 0 本のため判定対象外"
+                "（対応外の量子化型・次元不一致・拒否方向辞書なし）",
                 target_block_id="blocks",
             )
         )

@@ -5,15 +5,30 @@ import re
 import struct
 import uuid
 from collections.abc import Callable
+from contextlib import nullcontext
 from pathlib import Path
 
 from llm_dna.guard.file_guard import GuardedHandle
 from llm_dna.guard.safetensors_scan import scan_safetensors_header
 from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.parsers.gguf_shard import combined_shard_bytes, discover_shard_siblings
+from llm_dna.parsers.gguf_shard import (
+    combined_shard_bytes,
+    discover_shard_siblings,
+    parse_shard_suffix,
+)
+from llm_dna.parsers.shard_set import (
+    MergedTensors,
+    ShardSet,
+    mapped_views,
+    open_shard_set,
+)
 from llm_dna.scan.dna_diff import scan_lineage
 from llm_dna.scan.expert_genre import map_experts
-from llm_dna.scan.patch_probes import scan_patches_by_layer
+from llm_dna.scan.patch_probes import (
+    model_hidden_size,
+    projection_floor,
+    scan_patches_by_layer,
+)
 from llm_dna.scan.security import detect_format, run_security_guard
 from llm_dna.scan.security_audit import build_security_inspection
 from llm_dna.scan.theta_adapter import run_theta_panel
@@ -118,7 +133,7 @@ def _classify_tensor_name(name: str) -> str:
     return "blocks"
 
 
-def _named_tensors(gf: GGUFFile | None, safetensors_meta: dict | None) -> list[tuple[str, str]]:
+def _named_tensors(gf: GGUFFile | MergedTensors | None, safetensors_meta: dict | None) -> list[tuple[str, str]]:
     if gf is not None:
         return [(tensor.name, tensor.type_name) for tensor in gf.tensors]
     meta = safetensors_meta or {}
@@ -218,7 +233,7 @@ def _block_copy(
 
 
 def _build_flow(
-    gf: GGUFFile | None,
+    gf: GGUFFile | MergedTensors | None,
     sparkline: list[float],
     patch: PatchFindings,
     safetensors_meta: dict | None = None,
@@ -262,15 +277,17 @@ def _build_flow(
 
 
 def _build_layer_deltas(
-    gf: GGUFFile | None,
+    gf: GGUFFile | MergedTensors | None,
     projections: dict[int, float],
     patch: PatchFindings,
+    floor: float = 0.02,
 ) -> list[LayerDeltaItem]:
     """One item per block layer. No GGUF tensors means an empty list, not an error.
 
     Refusal flags come from measured projection keyed by layer. Unmeasured
     layers keep ``refusal_projection=None``. ``patch`` only marks an
-    unknown-delta layer that also carries a custom tensor name.
+    unknown-delta layer that also carries a custom tensor name. ``floor`` is
+    ``patch_probes.projection_floor`` for the model's residual width.
     """
     if gf is None:
         return []
@@ -286,7 +303,7 @@ def _build_layer_deltas(
         residual = [name for name in names if _RESIDUAL_RE.search(name)]
         projection = projections.get(layer)
         # patch_probes が拒否射影欠落とみなす閾値。未計測の欠測は 0 扱いにしない。
-        flagged = projection is not None and projection < 0.02
+        flagged = projection is not None and projection < floor
         custom_hit = patch == PatchFindings.unknown_tensor_delta and any("custom" in name.lower() for name in names)
         if projection is None:
             refusal = None
@@ -366,12 +383,35 @@ def _merge_theta_lineage(
     return lineage
 
 
-def _architecture_from_primary_shard(shard_path: Path) -> tuple[object, str | None]:
-    """第1シャードのヘッダだけ読む。重みは実行しない。"""
-    try:
-        return GGUFFile(shard_path).metadata.get("general.architecture"), None
-    except (OSError, ValueError) as exc:
-        return None, str(exc)
+def _is_secondary_shard(path: Path) -> bool:
+    parsed = parse_shard_suffix(path)
+    return parsed is not None and parsed[0] > 1 and parsed[1] > 1
+
+
+def _shard_metadata(gf: GGUFFile, shard_set: ShardSet, path: Path, notes: list[str]) -> dict:
+    """Model-level metadata for the whole split set (tensor counts and quant histogram of every shard)."""
+    arch_val = gf.metadata.get("general.architecture")
+    is_secondary = shard_set.is_split and _is_secondary_shard(path)
+    # 第2シャード以降を単体で開くと architecture が欠ける。第1シャードのヘッダで補う。
+    if is_secondary and not arch_val:
+        arch_val = shard_set.metadata_value("general.architecture")
+        if not arch_val:
+            notes.append("第1シャードのアーキテクチャ補完に失敗: 第1シャードが無いか読めません")
+    meta: dict = {
+        "tensor_count": shard_set.tensor_count(),
+        "quant_hist": shard_set.quant_hist(),
+        "architecture": arch_val,
+    }
+    if shard_set.is_split:
+        meta["shard_tensor_counts"] = {m.path.name: len(m.gf.tensors) for m in shard_set.members}
+    if shard_set.missing:
+        meta["missing_shards"] = [p.name for p in shard_set.missing]
+    if is_secondary:
+        meta["shard_role"] = "secondary_shard"
+        notes.append("第2シャード以降を単体指定: 第1シャードからアーキテクチャ・全体構成を補完")
+    if str(arch_val or "").lower() == "controlvector":
+        meta["role"] = "refusal_controlvector"
+    return meta
 
 
 def _raise_if_cancelled(cancel_check: Callable[[], bool] | None) -> None:
@@ -407,45 +447,54 @@ def analyze_path(
             fmt = "safetensors"
         # GGUF 以外でヘッダを読むのは safetensors だけ。16MiB で切る。
         safetensors_meta: dict = _read_safetensors_meta(mm) if fmt == "safetensors" else {}
-        security, sec_notes = run_security_guard(p, mm)
+        # 分割 GGUF は全シャードのヘッダを 1 回だけ読み、検疫・系統・プローブで共有する。
+        shard_set: ShardSet | None = open_shard_set(p) if fmt == "gguf" else None
+        selected_member = shard_set.selected_member() if shard_set is not None else None
+        gf: GGUFFile | None = selected_member.gf if selected_member is not None else None
+        security, sec_notes = run_security_guard(p, mm, shard_set=shard_set)
         notes.extend(sec_notes)
-        gf: GGUFFile | None = None
         coverage = Coverage.unsupported_format
         capability = Capability.pickle_guard_only
         if fmt == "gguf":
-            try:
-                gf = GGUFFile(p)
+            if gf is not None:
                 coverage = Coverage.header_and_sampled_layers
                 capability = Capability.tier1_gguf_only
-            except ValueError as exc:
-                notes.append(str(exc))
+            else:
+                if shard_set is not None:
+                    notes.extend(msg for err_path, msg in shard_set.errors.items() if err_path == p.resolve())
                 coverage = Coverage.header_only
         elif fmt == "safetensors":
             coverage = Coverage.header_only
             capability = Capability.tier1_and_theta
-        elif fmt == "pickle":
+        elif fmt in ("pickle", "pickle_legacy"):
             coverage = Coverage.header_only
             capability = Capability.pickle_guard_only
 
-        lineage, tensor_sample, dna_lineage, lin_notes = scan_lineage(
-            p,
-            mm,
-            gf,
-            ref_db=ref_db,
-            deep_verify=deep_verify,
-            structure_anomaly=(security == SecurityAssessment.structure_anomaly),
-            safetensors_meta=safetensors_meta,
-            on_progress=on_progress,
-            cancel_check=cancel_check,
-        )
-        notes.extend(lin_notes)
-        # ハッシュ後の各プローブは数秒かかる。キャンセル直後に次ジョブと重ならないよう区切りで見る。
-        _raise_if_cancelled(cancel_check)
-        patch, sparkline, layer_projections, patch_notes = scan_patches_by_layer(p, mm, gf)
-        notes.extend(patch_notes)
-        _raise_if_cancelled(cancel_check)
-        experts, expert_summary = map_experts(gf, mm) if gf else ([], ExpertAnalysisSummary())
-        _raise_if_cancelled(cancel_check)
+        views_cm = mapped_views(shard_set, mm) if shard_set is not None and gf is not None else nullcontext([])
+        with views_cm as views:
+            shard_maps = {Path(view_gf.path).resolve(): view_mm for view_gf, view_mm in views}
+            lineage, tensor_sample, dna_lineage, lin_notes = scan_lineage(
+                p,
+                mm,
+                gf,
+                ref_db=ref_db,
+                deep_verify=deep_verify,
+                structure_anomaly=(security == SecurityAssessment.structure_anomaly),
+                safetensors_meta=safetensors_meta,
+                on_progress=on_progress,
+                cancel_check=cancel_check,
+                shard_set=shard_set,
+                shard_maps=shard_maps,
+            )
+            notes.extend(lin_notes)
+            # ハッシュ後の各プローブは数秒かかる。キャンセル直後に次ジョブと重ならないよう区切りで見る。
+            _raise_if_cancelled(cancel_check)
+            patch, sparkline, layer_projections, patch_notes = scan_patches_by_layer(p, mm, gf, shards=views or None)
+            notes.extend(patch_notes)
+            projection_cut = projection_floor(model_hidden_size(views or ([(gf, mm)] if gf else [])))
+            _raise_if_cancelled(cancel_check)
+            experts, expert_summary = map_experts(gf, mm, shards=views or None) if gf else ([], ExpertAnalysisSummary())
+            _raise_if_cancelled(cancel_check)
         # キャンセルは InterruptedError のまま出す。finally が mmap とハンドルを閉じる。
         theta = run_theta_panel(
             p,
@@ -460,29 +509,11 @@ def analyze_path(
         lineage = _merge_theta_lineage(lineage, dna_lineage, theta)
 
         meta: dict = {}
-        if gf:
-            arch_val = gf.metadata.get("general.architecture")
-            # 第2シャード以降を単体で開くと architecture が欠ける。第1シャードのヘッダで補う。
-            if len(shard_paths) > 1 and p.resolve() != shard_paths[0].resolve():
-                if not arch_val:
-                    recovered, err = _architecture_from_primary_shard(shard_paths[0])
-                    if err:
-                        notes.append(f"第1シャードのアーキテクチャ補完に失敗: {err}")
-                    elif recovered:
-                        arch_val = recovered
-                meta_is_secondary = True
-            else:
-                meta_is_secondary = False
-            meta = {
-                "tensor_count": len(gf.tensors),
-                "quant_hist": gf.by_type(),
-                "architecture": arch_val,
-            }
-            if meta_is_secondary:
-                meta["shard_role"] = "secondary_shard"
-                notes.append("第2シャード以降を単体指定: 第1シャードからアーキテクチャ・全体構成を補完")
-            if str(arch_val or "").lower() == "controlvector":
-                meta["role"] = "refusal_controlvector"
+        tensor_view: GGUFFile | MergedTensors | None = gf
+        if gf and shard_set is not None:
+            meta = _shard_metadata(gf, shard_set, p, notes)
+            notes.extend(shard_set.coverage_notes())
+            tensor_view = shard_set.merged()
         elif safetensors_meta:
             meta = dict(safetensors_meta)
             tensor_sample = _safetensors_tensor_sample(safetensors_meta)
@@ -500,7 +531,7 @@ def analyze_path(
 
         guard_report = handle.verify_unchanged()
         sec_inspection = build_security_inspection(
-            gf=gf,
+            gf=tensor_view,
             security=security,
             patch=patch,
             dna_lineage=dna_lineage,
@@ -508,9 +539,16 @@ def analyze_path(
             patch_notes=patch_notes,
             guard_ok=bool(guard_report.get("unchanged")),
             safetensors_meta=safetensors_meta,
+            refusal_measured=bool(layer_projections),
         )
         stage = "stage2_full" if deep_verify else "stage1_sampled"
-        cov = Coverage.full_tensors if deep_verify and gf else axes.coverage
+        shards_complete = shard_set is None or shard_set.complete
+        cov = axes.coverage
+        if deep_verify and gf:
+            # 欠損・読込失敗シャードのテンソルはハッシュしていない。全量検証済みとは表示しない。
+            cov = Coverage.full_tensors if shards_complete else Coverage.partial
+            if not shards_complete:
+                notes.append("Stage 2: 欠損または読込失敗のシャードがあるため coverage=partial（存在シャードのみ全量検証）")
         if deep_verify and gf:
             axes = FiveAxisReport(
                 coverage=cov,
@@ -529,8 +567,8 @@ def analyze_path(
             dna_lineage=dna_lineage,
             metadata=meta,
             tensors_sample=tensor_sample,
-            flow=_build_flow(gf, sparkline, patch, safetensors_meta or None),
-            layer_deltas=_build_layer_deltas(gf, layer_projections, patch),
+            flow=_build_flow(tensor_view, sparkline, patch, safetensors_meta or None),
+            layer_deltas=_build_layer_deltas(tensor_view, layer_projections, patch, projection_cut),
             experts=experts[:256],
             expert_summary=expert_summary,
             security_inspection=sec_inspection,

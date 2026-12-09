@@ -157,6 +157,24 @@ def teardown_logging() -> None:
             threading.excepthook = threading.__excepthook__
 
 
+def disable_crash_dump() -> None:
+    """Stop faulthandler before the WebView2 window is torn down.
+
+    On Windows faulthandler installs a vectored exception handler that also
+    dumps *handled* exceptions. Closing WebView2 raises a harmless COM
+    ``RPC_E_DISCONNECTED`` (0x80010108), which otherwise fills
+    ``model-genome-crash.log`` with a fake "fatal exception" on every exit.
+    """
+    if faulthandler.is_enabled():
+        faulthandler.disable()
+    stream = _crash_stream
+    if stream is not None:
+        try:
+            stream.flush()
+        except (OSError, ValueError):
+            pass
+
+
 def shutdown_logging() -> None:
     """Flush the file log before ``os._exit``, which skips atexit handlers."""
     handler = _handler

@@ -1,11 +1,15 @@
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections.abc import Callable
+from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -17,6 +21,7 @@ from llm_dna.history import (
     record_analysis,
     record_compare,
 )
+from llm_dna.jsonstore import finite_json
 from llm_dna.paths import (
     ensure_models_dir,
     list_model_files,
@@ -50,6 +55,71 @@ from llm_dna.version import __version__
 logger = logging.getLogger(__name__)
 
 _shutdown_hook: Callable[[], None] | None = None
+
+# DNS リバインディング対策。サーバは 127.0.0.1 にだけ bind するので、正規の Host はこれ以外にならない。
+# testserver は starlette TestClient の既定 Host（公開 DNS では解決されない）。
+_LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
+_STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+class SafeJSONResponse(JSONResponse):
+    """JSONResponse that turns NaN / ±Inf into ``null`` instead of raising (HTTP 500)."""
+
+    def render(self, content: Any) -> bytes:
+        return json.dumps(
+            finite_json(content), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode("utf-8")
+
+
+def _split_host(value: str) -> tuple[str, str | None]:
+    """Split a ``Host`` header into lowercase hostname and port (IPv6 brackets removed)."""
+    text = value.strip().lower()
+    if text.startswith("["):
+        host, _, rest = text[1:].partition("]")
+        return host, rest[1:] if rest.startswith(":") else None
+    host, sep, port = text.rpartition(":")
+    if sep and port.isdigit():
+        return host, port
+    return text, None
+
+
+def _origin_allowed(origin: str, port: str | None) -> bool:
+    """Same loopback host:port as the request. ``null`` and foreign origins are refused."""
+    parts = urlsplit(origin)
+    if parts.scheme not in ("http", "https") or not parts.hostname:
+        return False
+    if parts.hostname.lower() not in _LOOPBACK_HOSTS:
+        return False
+    # Host 側は呼び出し前に loopback 検証済み。127.0.0.1 と localhost の表記揺れは同一サーバとして許す。
+    origin_port = str(parts.port) if parts.port is not None else None
+    return origin_port == port
+
+
+async def _loopback_guard(request: Request, call_next):
+    """Reject non-loopback ``Host`` on every request, and cross-origin state-changing requests.
+
+    CORS only stops a foreign page from *reading* the response. A simple
+    ``POST`` (or a DNS-rebound hostname) would still run the analysis or
+    delete history, so the request itself is refused here.
+    """
+    host, port = _split_host(request.headers.get("host", ""))
+    if host not in _LOOPBACK_HOSTS:
+        logger.warning("rejected request with non-loopback Host %r %s %s", host, request.method, request.url.path)
+        return JSONResponse({"detail": "non-loopback Host rejected"}, status_code=403)
+    if request.method in _STATE_CHANGING_METHODS:
+        origin = request.headers.get("origin")
+        if origin is not None and not _origin_allowed(origin, port):
+            logger.warning("rejected cross-origin %s %s from Origin %r", request.method, request.url.path, origin)
+            return JSONResponse({"detail": "cross-origin request rejected"}, status_code=403)
+    return await call_next(request)
+
+
+def _record_safely(record: Callable[[], str]) -> None:
+    # 履歴の保存失敗（ロック・ディスク満杯）で、解析結果そのものを 500 にしない。
+    try:
+        record()
+    except (OSError, ValueError):
+        logger.warning("history record failed", exc_info=True)
 
 
 def register_shutdown_hook(callback: Callable[[], None] | None) -> None:
@@ -108,7 +178,7 @@ def create_app() -> FastAPI:
     except OSError:
         logger.warning("could not create models directory", exc_info=True)
 
-    app = FastAPI(title="Model-Genome", version=__version__)
+    app = FastAPI(title="Model-Genome", version=__version__, default_response_class=SafeJSONResponse)
     # 任意のローカルパスを読む API。外部サイトから叩かれて結果を読まれないよう loopback だけ許す。
     app.add_middleware(
         CORSMiddleware,
@@ -116,6 +186,8 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "DELETE"],
         allow_headers=["Content-Type"],
     )
+    # 後から足したミドルウェアが外側。CORS より先に Host / Origin を検査する。
+    app.middleware("http")(_loopback_guard)
 
     @app.get("/api/version")
     def version():
@@ -232,7 +304,7 @@ def create_app() -> FastAPI:
             result = analyze_path(str(model_path))
         except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        record_analysis(result, path=str(model_path))
+        _record_safely(lambda: record_analysis(result, path=str(model_path)))
         return result.model_dump()
 
     @app.post("/api/jobs/deep-analyze")
@@ -299,7 +371,7 @@ def create_app() -> FastAPI:
             cmp = compare_models(str(path_a), str(path_b))
         except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        record_compare(cmp, path_a=str(path_a), path_b=str(path_b))
+        _record_safely(lambda: record_compare(cmp, path_a=str(path_a), path_b=str(path_b)))
         return cmp.model_dump()
 
     @app.get("/api/history")

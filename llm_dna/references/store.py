@@ -1,14 +1,24 @@
 from __future__ import annotations
 
-import json
+import logging
 import mmap
 import re
 from pathlib import Path
 from typing import Any
 
 from llm_dna.guard.file_guard import GuardedHandle
+from llm_dna.jsonstore import (
+    path_lock,
+    quarantine_corrupt,
+    read_json,
+    write_json_atomic,
+)
 from llm_dna.parsers.gguf_reader import GGUFFile
+from llm_dna.parsers.gguf_shard import combined_shard_bytes
+from llm_dna.parsers.shard_set import ShardSet, mapped_views, open_shard_set
 from llm_dna.paths import ensure_models_dir, resolve_model_path
+
+logger = logging.getLogger(__name__)
 
 _MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-/]{0,127}$")
 _USER_DB_NAME = ".llm-dna-references.json"
@@ -29,26 +39,37 @@ def _validate_model_id(model_id: str) -> str:
     return mid
 
 
-def load_user_db() -> dict[str, Any]:
-    path = user_references_path()
-    if not path.is_file():
-        return {"schema_version": 2, "models": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict) and isinstance(data.get("models"), dict):
-            return data
-    except json.JSONDecodeError:
-        pass
+def _empty_db() -> dict[str, Any]:
     return {"schema_version": 2, "models": {}}
+
+
+def _is_valid_db(data: Any) -> bool:
+    return isinstance(data, dict) and isinstance(data.get("models"), dict)
+
+
+def load_user_db() -> dict[str, Any]:
+    """Read-only view. A corrupt or locked file reads as empty but stays on disk."""
+    try:
+        data, _corrupt = read_json(user_references_path(), _is_valid_db)
+    except OSError:
+        logger.warning("reference DB unreadable; using empty view", exc_info=True)
+        return _empty_db()
+    return data if data is not None else _empty_db()
+
+
+def _load_for_update(path: Path) -> dict[str, Any]:
+    """Caller holds ``path_lock``. A corrupt DB is moved aside rather than overwritten with ``{}``."""
+    data, corrupt = read_json(path, _is_valid_db)
+    if corrupt:
+        quarantine_corrupt(path)
+    return data if data is not None else _empty_db()
 
 
 def save_user_db(data: dict[str, Any]) -> None:
     path = user_references_path()
     ensure_models_dir()
-    tmp = path.with_suffix(".json.tmp")
-    payload = json.dumps(data, indent=2, ensure_ascii=False)
-    tmp.write_text(payload + "\n", encoding="utf-8")
-    tmp.replace(path)
+    with path_lock(path):
+        write_json_atomic(path, data)
 
 
 def list_user_references() -> list[dict[str, Any]]:
@@ -73,62 +94,65 @@ def list_user_references() -> list[dict[str, Any]]:
 
 def delete_user_reference(model_id: str) -> bool:
     mid = _validate_model_id(model_id)
-    db = load_user_db()
-    models = db.setdefault("models", {})
-    if mid not in models:
-        return False
-    del models[mid]
-    save_user_db(db)
+    path = user_references_path()
+    with path_lock(path):
+        db = _load_for_update(path)
+        models = db.setdefault("models", {})
+        if mid not in models:
+            return False
+        del models[mid]
+        save_user_db(db)
     return True
 
 
-def _collect_hashes_streaming(gf: GGUFFile, path: Path) -> dict[str, str]:
+def _collect_hashes_streaming(gf: GGUFFile, path: Path, observed: dict[str, str]) -> None:
     """全テンソルを 4MiB 読みでハッシュする。mmap 全走査はワーキングセットを膨らませる。"""
-    observed: dict[str, str] = {}
     with path.open("rb") as fh:
         for t in gf.tensors:
             digest = gf.blake2b_tensor_stream(fh, t)
             if digest is not None:
                 observed[t.name] = digest
-    return observed
 
 
-def _collect_hashes(
-    gf: GGUFFile, mm: mmap.mmap, *, deep: bool
-) -> dict[str, str]:
+def _collect_hashes(views: list[tuple[GGUFFile, mmap.mmap]], *, deep: bool) -> dict[str, str]:
+    """Hash every shard as one model: Stage 1 shares the 400-tensor / 64MiB budget across shards."""
     # dna_diff が load_user_db をモジュール先頭で読むため、定数は関数内で取る。
     from llm_dna.scan.dna_diff import MAX_HASH_BYTES, MAX_SINGLE_TENSOR_BYTES
 
-    if deep:
-        return _collect_hashes_streaming(gf, gf.path)
     observed: dict[str, str] = {}
-    total_tensor_bytes = sum(gf.effective_bytes(t) or 0 for t in gf.tensors)
-    budgeted = not deep and total_tensor_bytes > MAX_HASH_BYTES
+    if deep:
+        for gf, _mm in views:
+            _collect_hashes_streaming(gf, gf.path, observed)
+        return observed
+    total_tensor_bytes = sum(gf.effective_bytes(t) or 0 for gf, _mm in views for t in gf.tensors)
+    budgeted = total_tensor_bytes > MAX_HASH_BYTES
     hashed_bytes = 0
-    for t in gf.tensors:
-        if len(observed) >= 400 and not deep:
-            break
-        nb = gf.effective_bytes(t) or 0
-        if budgeted:
-            if hashed_bytes >= MAX_HASH_BYTES:
-                break
-            if nb > MAX_SINGLE_TENSOR_BYTES:
+    for gf, mm in views:
+        for t in gf.tensors:
+            if len(observed) >= 400:
+                return observed
+            nb = gf.effective_bytes(t) or 0
+            if budgeted:
+                if hashed_bytes >= MAX_HASH_BYTES:
+                    return observed
+                if nb > MAX_SINGLE_TENSOR_BYTES:
+                    continue
+            digest = gf.blake2b_tensor(mm, t)
+            if digest is None:
                 continue
-        digest = gf.blake2b_tensor(mm, t)
-        if digest is None:
-            continue
-        observed[t.name] = digest
-        hashed_bytes += nb
+            observed[t.name] = digest
+            hashed_bytes += nb
     return observed
 
 
-def _geometry_from_gf(gf: GGUFFile) -> tuple[str, dict[str, float], int]:
-    arch = str(gf.metadata.get("general.architecture") or "")
+def _geometry_from_shards(shard_set: ShardSet) -> tuple[str, dict[str, float], int]:
+    arch = str(shard_set.metadata_value("general.architecture") or "")
     quant_bytes: dict[str, float] = {}
-    for t in gf.tensors:
-        nb = gf.effective_bytes(t) or 0
-        quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
-    return arch, quant_bytes, len(gf.tensors)
+    for member in shard_set.members:
+        for t in member.gf.tensors:
+            nb = member.gf.effective_bytes(t) or 0
+            quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
+    return arch, quant_bytes, shard_set.tensor_count()
 
 
 def enroll_model(
@@ -150,8 +174,13 @@ def enroll_model(
     try:
         with handle.mmap() as mm:
             gf = GGUFFile(resolved)
-            arch, expert_bytes, tensor_count = _geometry_from_gf(gf)
-            hashes = _collect_hashes(gf, mm, deep=deep)
+            shard_set = open_shard_set(resolved, primary=gf)
+            # 一部シャードだけの指紋は、完全なモデルと構造も件数も合わない誤った基準になる。
+            if shard_set.missing or shard_set.errors:
+                raise ValueError("cannot enroll an incomplete split GGUF: " + "; ".join(shard_set.coverage_notes()))
+            arch, expert_bytes, tensor_count = _geometry_from_shards(shard_set)
+            with mapped_views(shard_set, mm) as views:
+                hashes = _collect_hashes(views, deep=deep)
         verify = handle.verify_unchanged()
         if not verify.get("unchanged"):
             raise ValueError("source file changed during enroll (GuardedHandle)")
@@ -161,7 +190,8 @@ def enroll_model(
     if not hashes:
         raise ValueError("no tensor hashes collected (unsupported or empty GGUF)")
 
-    file_bytes = resolved.stat().st_size
+    shard_paths = [member.path for member in shard_set.members]
+    file_bytes = combined_shard_bytes(shard_paths) or resolved.stat().st_size
     entry = {
         "display_name": mid,
         "arch": arch,
@@ -169,12 +199,14 @@ def enroll_model(
         "bytes": file_bytes,
         "expert_bytes": expert_bytes,
         "repo": repo.strip(),
-        "files": [resolved.name],
+        "files": [p.name for p in shard_paths],
         "tensor_hashes": hashes,
         "source": "user",
         "enrolled_path": str(resolved),
     }
-    db = load_user_db()
-    db.setdefault("models", {})[mid] = entry
-    save_user_db(db)
+    path = user_references_path()
+    with path_lock(path):
+        db = _load_for_update(path)
+        db.setdefault("models", {})[mid] = entry
+        save_user_db(db)
     return {"model_id": mid, "tensor_hashes": len(hashes), "arch": arch, "bytes": file_bytes}

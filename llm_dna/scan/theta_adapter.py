@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,11 @@ _THETA_PROBE_CODE = (
 _EXTERNAL_PY_LOCK = threading.Lock()
 _EXTERNAL_PY_CHECKED = False
 _EXTERNAL_PY_PATH: str | None = None
+_STDERR_READ_CHARS = 8192
+_STDERR_TAIL_CHARS = 64 * 1024
+# 3B 変種でも CPU 符号化は十数分で終わる。これを超えたワーカーはハングとみなして止める。
+_THETA_WORKER_TIMEOUT_S = 30 * 60
+_STDERR_JOIN_TIMEOUT_S = 2.0
 
 
 def _variant_search_order() -> tuple[str, ...]:
@@ -144,13 +150,67 @@ def _probe_theta_python(candidate: str) -> bool:
     return completed.returncode == 0
 
 
+def _safe_search_dirs() -> list[Path]:
+    """Absolute ``PATH`` entries, minus empty / ``.`` / relative entries and the CWD.
+
+    A model folder opened from Explorer can become the CWD. A ``python.exe``
+    planted next to the weights must never be started.
+    """
+    try:
+        cwd = Path.cwd().resolve()
+    except OSError:
+        cwd = None
+    dirs: list[Path] = []
+    for entry in os.environ.get("PATH", "").split(os.pathsep):
+        text = entry.strip().strip('"')
+        if not text or text == os.curdir:
+            continue
+        candidate = Path(text)
+        if not candidate.is_absolute():
+            continue
+        try:
+            if cwd is not None and candidate.resolve() == cwd:
+                continue
+        except OSError:
+            continue
+        dirs.append(candidate)
+    return dirs
+
+
+def _which_without_cwd(name: str) -> str | None:
+    """``shutil.which`` without the current directory (Windows: ``.exe`` only)."""
+    dirs = _safe_search_dirs()
+    if os.name == "nt":
+        # shutil.which は path= を渡しても Windows ではカレントを先頭に足し、.bat / .cmd も拾う。
+        for directory in dirs:
+            exe = directory / f"{name}.exe"
+            if exe.is_file():
+                return str(exe)
+        return None
+    return shutil.which(name, path=os.pathsep.join(str(d) for d in dirs))
+
+
+def _env_python_override() -> str | None:
+    env_py = os.environ.get("LLM_DNA_THETA_PYTHON", "").strip().strip('"')
+    if not env_py:
+        return None
+    candidate = Path(env_py)
+    if not candidate.is_absolute() or not candidate.is_file():
+        _log.warning("LLM_DNA_THETA_PYTHON ignored (must be an absolute path to a file): %s", env_py)
+        return None
+    if os.name == "nt" and candidate.suffix.lower() != ".exe":
+        _log.warning("LLM_DNA_THETA_PYTHON ignored (Windows requires a .exe): %s", env_py)
+        return None
+    return str(candidate)
+
+
 def _external_python_candidates() -> list[str]:
     raw: list[str] = []
-    env_py = os.environ.get("LLM_DNA_THETA_PYTHON", "").strip().strip('"')
+    env_py = _env_python_override()
     if env_py:
         raw.append(env_py)
     for name in ("python", "python3"):
-        found = shutil.which(name)
+        found = _which_without_cwd(name)
         if found:
             raw.append(found)
     ordered: list[str] = []
@@ -391,16 +451,26 @@ def _read_stdout(proc: subprocess.Popen[str], sink: queue.Queue[str | None]) -> 
 
 
 def _read_stderr(proc: subprocess.Popen[str], chunks: list[str]) -> None:
+    """Drain stderr to EOF, keeping only the last ``_STDERR_TAIL_CHARS``.
+
+    Reading a fixed 64KiB once left the pipe full on a chatty worker, which
+    then blocked on its next stderr write and never finished.
+    """
+    tail = ""
     try:
         stderr = proc.stderr
         if stderr is None:
             return
-        text = stderr.read(65536)
+        while True:
+            block = stderr.read(_STDERR_READ_CHARS)
+            if not block:
+                break
+            tail = (tail + block)[-_STDERR_TAIL_CHARS:]
     except (OSError, ValueError) as exc:
         _log.warning("Theta stderr read failed: %s", exc)
-        return
-    if text:
-        chunks.append(text[-2000:])
+    finally:
+        if tail:
+            chunks.append(tail)
 
 
 def _panel_from_worker(payload: object) -> ThetaPanel:
@@ -480,7 +550,8 @@ def _run_external_theta(
         lines: queue.Queue[str | None] = queue.Queue()
         err_chunks: list[str] = []
         threading.Thread(target=_read_stdout, args=(proc, lines), daemon=True).start()
-        threading.Thread(target=_read_stderr, args=(proc, err_chunks), daemon=True).start()
+        err_reader = threading.Thread(target=_read_stderr, args=(proc, err_chunks), daemon=True)
+        err_reader.start()
         try:
             assert proc.stdin is not None
             proc.stdin.write(payload)
@@ -489,10 +560,15 @@ def _run_external_theta(
             _stop_theta_process(proc)
             return _unavailable(f"Theta 実行エラー: {exc}")
         panel: dict[str, Any] | None = None
+        deadline = time.monotonic() + _THETA_WORKER_TIMEOUT_S
         while True:
             if cancel_check is not None and cancel_check():
                 _stop_theta_process(proc)
                 raise InterruptedError("cancelled")
+            if time.monotonic() > deadline:
+                _stop_theta_process(proc)
+                _log.warning("Theta worker exceeded %ss for %s; stopped", _THETA_WORKER_TIMEOUT_S, path.name)
+                return _unavailable(f"Theta 実行エラー: worker が {_THETA_WORKER_TIMEOUT_S} 秒以内に終了しません")
             try:
                 line = lines.get(timeout=0.1)
             except queue.Empty:
@@ -534,8 +610,11 @@ def _run_external_theta(
             _stop_theta_process(proc)
             return _unavailable("Theta 実行エラー: worker が終了しません")
         if panel is None:
+            # プロセス終了後も stderr スレッドが末尾を書き終えるまで少し待つ。
+            err_reader.join(timeout=_STDERR_JOIN_TIMEOUT_S)
             err = err_chunks[0].strip() if err_chunks else ""
-            detail = err[:300] if err else f"exit {proc.returncode}"
+            # トレースバックは最後の行が原因。末尾側を残す。
+            detail = err[-300:] if err else f"exit {proc.returncode}"
             return _unavailable(f"Theta 実行エラー: {detail}")
         return _panel_from_worker(panel)
     except InterruptedError:

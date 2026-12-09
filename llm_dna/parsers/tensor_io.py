@@ -48,9 +48,13 @@ def blake2b_streaming(
 
 
 def fingerprint_3point(fh: BinaryIO, start: int, end: int) -> str | None:
-    """Hash head/mid/tail 64KiB plus span length — Stage 1 compare fingerprint."""
+    """Hash head/mid/tail 64KiB plus span length — Stage 1 compare fingerprint.
+
+    A zero-length span (0-element tensor) still gets a digest so two identical
+    empty tensors compare equal instead of being reported as modified.
+    """
     span = end - start
-    if span <= 0:
+    if span < 0:
         return None
     hasher = hashlib.blake2b(digest_size=16)
     hasher.update(span.to_bytes(8, "little", signed=False))

@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any, BinaryIO
 
 from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
-from llm_dna.parsers.gguf_shard import combined_shard_bytes, discover_shard_siblings
+from llm_dna.parsers.gguf_shard import combined_shard_bytes
+from llm_dna.parsers.shard_set import ShardMember, ShardSet, open_shard_set
 from llm_dna.paths import references_dir
 from llm_dna.references.store import load_user_db
 from llm_dna.schema.report import (
@@ -155,21 +156,31 @@ def _record_digest(
         samples.append({"name": t.name, "blake2b": digest, "type": t.type_name})
 
 
+class _BudgetState:
+    """Stage 1 の上限（400 本・合計 64MiB）をシャードをまたいで共有する。"""
+
+    def __init__(self, budgeted: bool) -> None:
+        self.budgeted = budgeted
+        self.hashed_bytes = 0
+        self.exhausted = False
+
+
 def _hash_budgeted_mmap(
     gf: GGUFFile,
-    mm: mmap.mmap,
-    budgeted: bool,
+    mm: mmap.mmap | None,
+    state: _BudgetState,
     observed: dict[str, str],
     samples: list[dict],
 ) -> None:
     """Stage 1: 最大 400 本、巨大ファイルは合計 64MiB までを mmap で読む。"""
-    hashed_bytes = 0
     for t in gf.tensors:
-        if len(observed) >= 400:
+        if len(observed) >= 400 or state.exhausted:
+            state.exhausted = True
             break
         nb = gf.effective_bytes(t) or 0
-        if budgeted:
-            if hashed_bytes >= MAX_HASH_BYTES:
+        if state.budgeted:
+            if state.hashed_bytes >= MAX_HASH_BYTES:
+                state.exhausted = True
                 break
             if nb > MAX_SINGLE_TENSOR_BYTES:
                 continue
@@ -177,7 +188,7 @@ def _hash_budgeted_mmap(
         if digest is None:
             continue
         _record_digest(t, digest, observed, samples)
-        hashed_bytes += nb
+        state.hashed_bytes += nb
 
 
 def _hash_all_streaming(
@@ -199,6 +210,60 @@ def _hash_all_streaming(
         _record_digest(t, digest, observed, samples)
 
 
+def _lineage_members(path: Path, gf: GGUFFile, shard_set: ShardSet | None) -> tuple[list[ShardMember], ShardSet | None]:
+    """Members to hash. ``gf`` stays the object the caller passed (tests use a duck-typed fake)."""
+    if shard_set is None and path.is_file():
+        shard_set = open_shard_set(path, primary=gf)
+    if shard_set is None or not shard_set.members:
+        return [ShardMember(path, gf)], shard_set
+    selected = path.resolve() if path.exists() else path
+    members = [
+        ShardMember(m.path, gf) if (m.path.resolve() == selected) else m for m in shard_set.members
+    ]
+    if not any(m.gf is gf for m in members):
+        members.insert(0, ShardMember(path, gf))
+    return members, shard_set
+
+
+def _hash_members_stage1(
+    members: list[ShardMember],
+    selected_gf: GGUFFile,
+    selected_mm: mmap.mmap | None,
+    shard_maps: dict[Path, mmap.mmap] | None,
+    budgeted: bool,
+    observed: dict[str, str],
+    samples: list[dict],
+) -> None:
+    state = _BudgetState(budgeted)
+    for member in members:
+        if state.exhausted:
+            break
+        if member.gf is selected_gf:
+            _hash_budgeted_mmap(member.gf, selected_mm, state, observed, samples)
+            continue
+        mapped = (shard_maps or {}).get(member.path.resolve())
+        if mapped is not None:
+            _hash_budgeted_mmap(member.gf, mapped, state, observed, samples)
+            continue
+        with member.path.open("rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as view:
+            _hash_budgeted_mmap(member.gf, view, state, observed, samples)
+
+
+def _hash_members_stage2(
+    members: list[ShardMember],
+    selected_path: Path,
+    selected_gf: GGUFFile,
+    progress: _DeepHashProgress,
+    observed: dict[str, str],
+    samples: list[dict],
+) -> None:
+    for member in members:
+        source = selected_path if member.gf is selected_gf else member.path
+        # mmap 全走査は触れた全ページがワーキングセットに載り、51GB ファイルでは空き RAM をほぼ使い切る。
+        with source.open("rb") as fh:
+            _hash_all_streaming(member.gf, fh, progress, observed, samples)
+
+
 def scan_lineage(
     path: Path,
     mm: mmap.mmap,
@@ -210,7 +275,16 @@ def scan_lineage(
     safetensors_meta: dict[str, Any] | None = None,
     on_progress: Callable[[float, int, str], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
+    shard_set: ShardSet | None = None,
+    shard_maps: dict[Path, mmap.mmap] | None = None,
 ) -> tuple[LineageIdentification, list[dict], DnaLineageResult, list[str]]:
+    """Static lineage: tensor blake2b against references, then quant-structure similarity.
+
+    A split GGUF is treated as one model: tensor counts, quantization bytes and
+    hashes cover every present shard. ``shard_set`` / ``shard_maps`` let the
+    caller reuse already-parsed headers and mappings (keyed by resolved path);
+    otherwise siblings are discovered and opened here.
+    """
     notes: list[str] = []
     samples: list[dict] = []
 
@@ -286,65 +360,49 @@ def scan_lineage(
             notes,
         )
 
-    shard_paths = discover_shard_siblings(path) if path.is_file() else []
-    effective_file_size = combined_shard_bytes(shard_paths) if shard_paths else gf.file_size
+    members, shard_set = _lineage_members(path, gf, shard_set)
+    shard_paths = [m.path for m in members]
+    effective_file_size = combined_shard_bytes(shard_paths) if len(members) > 1 else gf.file_size
     if effective_file_size <= 0:
         effective_file_size = gf.file_size
-    combined_tensors = len(gf.tensors)
-    # 兄弟シャード分を先に積み、直後の自ファイル加算でリセットしない。
-    quant_bytes: dict[str, float] = {}
-    if len(shard_paths) > 1:
-        extra = 0
-        primary = shard_paths[0]
-        current_resolved = path.resolve()
-        primary_resolved = primary.resolve()
-        borrowed_arch = False
-        borrowed_quant = False
-        for sp in shard_paths:
-            if sp.resolve() == current_resolved:
-                continue
-            try:
-                sibling = GGUFFile(sp)
-            except (ValueError, OSError) as exc:
-                # 壊れた兄弟は件数と量子化だけ飛ばすが、黙殺せずノートへ残す。
-                notes.append(f"shard warning: skipped {sp.name} ({exc})")
-                continue
-            extra += len(sibling.tensors)
-            if sp.resolve() == primary_resolved:
-                borrowed_quant = True
-                if not arch:
-                    recovered = str(sibling.metadata.get("general.architecture") or "")
-                    if recovered:
-                        arch = recovered
-                        borrowed_arch = True
-            for sib in sibling.tensors:
-                sib_bytes = sibling.effective_bytes(sib) or 0
-                quant_bytes[sib.type_name] = quant_bytes.get(sib.type_name, 0.0) + float(sib_bytes)
-        combined_tensors += extra
-        notes.append(f"shard merge: {len(shard_paths)} parts, {combined_tensors} tensors, {effective_file_size} bytes")
-        if current_resolved != primary_resolved and (borrowed_arch or borrowed_quant):
-            if borrowed_arch:
+    if len(members) > 1:
+        primary = members[0]
+        if primary.gf is not gf and not arch:
+            recovered = str(primary.gf.metadata.get("general.architecture") or "")
+            if recovered:
+                arch = recovered
                 notes.append("二次シャードのため shard 1 から architecture と量子化構成を補完")
             else:
                 notes.append("二次シャードのため shard 1 から量子化構成を補完")
+        elif primary.gf is not gf:
+            notes.append("二次シャードのため shard 1 から量子化構成を補完")
+    if shard_set is not None:
+        # 壊れた兄弟は件数と量子化だけ飛ばすが、黙殺せずノートへ残す。
+        notes.extend(f"shard warning: skipped {p.name} ({msg})" for p, msg in shard_set.errors.items())
+        notes.extend(f"shard warning: missing {p.name}" for p in shard_set.missing)
 
-    # 量子化構成は全テンソル。ハッシュだけ、合計が上限を超えたファイルで読み取りを切る。
-    # total_tensor_bytes は今開いているファイルだけ。ハッシュ予算と Stage 2 進捗の分母。
-    observed: dict[str, str] = {}
+    # 量子化構成・テンソル数・ハッシュ予算・Stage 2 進捗の分母は、全シャードを 1 つのモデルとして数える。
+    quant_bytes: dict[str, float] = {}
     total_tensor_bytes = 0
-    for t in gf.tensors:
-        nb = gf.effective_bytes(t) or 0
-        total_tensor_bytes += nb
-        quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
+    combined_tensors = 0
+    all_tensor_names: set[str] = set()
+    for member in members:
+        combined_tensors += len(member.gf.tensors)
+        for t in member.gf.tensors:
+            nb = member.gf.effective_bytes(t) or 0
+            total_tensor_bytes += nb
+            quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
+            all_tensor_names.add(t.name)
+    if len(members) > 1:
+        notes.append(f"shard merge: {len(members)} parts, {combined_tensors} tensors, {effective_file_size} bytes")
 
+    observed: dict[str, str] = {}
     budgeted = not deep_verify and total_tensor_bytes > MAX_HASH_BYTES
     if deep_verify:
         progress = _DeepHashProgress(total_tensor_bytes, on_progress, cancel_check)
-        # mmap 全走査は触れた全ページがワーキングセットに載り、51GB ファイルでは空き RAM をほぼ使い切る。
-        with path.open("rb") as fh:
-            _hash_all_streaming(gf, fh, progress, observed, samples)
+        _hash_members_stage2(members, path, gf, progress, observed, samples)
     else:
-        _hash_budgeted_mmap(gf, mm, budgeted, observed, samples)
+        _hash_members_stage1(members, gf, mm, shard_maps, budgeted, observed, samples)
     if budgeted:
         notes.append("巨大ファイルのため blake2b を合計 64MiB・単一 8MiB 以下に制限（量子化構成は全テンソル）")
 
@@ -359,7 +417,7 @@ def scan_lineage(
             hash_tables[model_id] = (str(spec.get("repo") or ""), {str(k): str(v) for k, v in th.items()})
 
     hash_candidates: list[DnaCandidate] = []
-    best_breakdown: dict[str, int] = {}
+    breakdowns: dict[str, dict[str, Any]] = {}
     total_checked = len(observed)
 
     for model_id, (repo, table) in hash_tables.items():
@@ -394,17 +452,20 @@ def scan_lineage(
             evidence=f"blake2b 一致 {matched}/{comparable} (残差差分 {residual_diff}, Head差分 {head_diff}, 他 {other_diff})",
         )
         hash_candidates.append(cand)
-        if not best_breakdown or matched > best_breakdown.get("matched", -1):
-            best_breakdown = {
-                "model_id": model_id,
-                "matched": matched,
-                "comparable": comparable,
-                "residual_diff": residual_diff,
-                "head_diff": head_diff,
-                "other_diff": other_diff,
-            }
+        # 予算で読まなかった参照テンソルが残っていると、全一致でも「完全一致」とは言えない。
+        unhashed = sum(1 for tname in table if tname in all_tensor_names and tname not in observed)
+        breakdowns[model_id] = {
+            "matched": matched,
+            "comparable": comparable,
+            "residual_diff": residual_diff,
+            "head_diff": head_diff,
+            "other_diff": other_diff,
+            "unhashed": unhashed,
+        }
 
-    hash_candidates.sort(key=lambda c: c.similarity_pct, reverse=True)
+    # 同率なら一致本数の多い方。構成バーは必ず先頭候補と同じモデルの内訳から描く。
+    hash_candidates.sort(key=lambda c: (c.similarity_pct, c.matched_tensors), reverse=True)
+    best_breakdown: dict[str, Any] = breakdowns[hash_candidates[0].model_id] if hash_candidates else {}
 
     # 2) Structural / quantization-geometry similarity (always available for strata-imported models)
     struct_candidates = _score_structure(
@@ -485,10 +546,15 @@ def scan_lineage(
             )
 
         notes.append(f"DNA鑑定(blake2b): {top.model_id} と {top.similarity_pct}% 一致 ({top.matched_tensors}/{top.total_tensors})")
-        if top.matched_tensors == top.total_tensors:
+        if top.matched_tensors != top.total_tensors:
+            lineage = LineageIdentification.tensor_transplant_derivative
+        elif best_breakdown["unhashed"] == 0:
             lineage = LineageIdentification.exact_base_match
         else:
-            lineage = LineageIdentification.tensor_transplant_derivative
+            notes.append(
+                f"DNA鑑定: 比較対象 {best_breakdown['unhashed']} 本を Stage 1 予算で未ハッシュ。"
+                "完全一致の確定は Stage 2 厳密検証で行う"
+            )
     elif struct_candidates:
         top = struct_candidates[0]
         primary_match = top.model_id
@@ -498,7 +564,7 @@ def scan_lineage(
             DnaCompositionSegment(
                 label=f"{top.model_id} 構造近傍 (推定)",
                 pct=primary_pct,
-                tensor_count=len(gf.tensors),
+                tensor_count=combined_tensors,
                 role="base",
                 color_hint="#38bdf8",
             )
