@@ -21,8 +21,19 @@ def _fp16_to_float(h: int) -> float:
 
 
 def dequant_q4_0(raw: bytes, n_elems: int) -> list[float] | None:
-    """Dequantize GGUF Q4_0 bytes to ``n_elems`` floats (no numpy)."""
+    """Dequantize GGUF Q4_0 bytes to ``n_elems`` floats (no numpy).
+
+    Layout follows ggml ``block_q4_0 { ggml_half d; uint8_t qs[16]; }`` (18 bytes).
+
+    Args:
+        raw: Concatenated Q4_0 blocks.
+        n_elems: Number of output floats (multiple of 32).
+
+    Returns:
+        Decoded floats, or ``None`` when ``n_elems`` is not block-aligned or ``raw`` is short.
+    """
     block_elems, block_bytes = 32, 18
+    half = block_elems // 2
     if n_elems % block_elems:
         return None
     n_blocks = n_elems // block_elems
@@ -34,18 +45,26 @@ def dequant_q4_0(raw: bytes, n_elems: int) -> list[float] | None:
     for _ in range(n_blocks):
         block = raw[pos : pos + block_bytes]
         pos += block_bytes
-        scale = _fp16_to_float(struct.unpack("<H", block[16:18])[0])
-        qs = block[:16]
-        for j in range(16):
-            x0 = (qs[j] & 0x0F) - 8
-            x1 = (qs[j] >> 4) - 8
-            out.append(x0 * scale)
-            out.append(x1 * scale)
-    return out[:n_elems]
+        scale = _fp16_to_float(struct.unpack("<H", block[0:2])[0])
+        qs = block[2:block_bytes]
+        # dequantize_row_q4_0 は下位ニブルを y[0..15]、上位ニブルを y[16..31] へ書く（交互ではない）。
+        out.extend(((qs[j] & 0x0F) - 8) * scale for j in range(half))
+        out.extend(((qs[j] >> 4) - 8) * scale for j in range(half))
+    return out
 
 
 def dequant_q8_0(raw: bytes, n_elems: int) -> list[float] | None:
-    """Dequantize GGUF Q8_0 bytes to float list (no numpy)."""
+    """Dequantize GGUF Q8_0 bytes to float list (no numpy).
+
+    Layout follows ggml ``block_q8_0 { ggml_half d; int8_t qs[32]; }`` (34 bytes).
+
+    Args:
+        raw: Concatenated Q8_0 blocks.
+        n_elems: Number of output floats (multiple of 32).
+
+    Returns:
+        Decoded floats, or ``None`` when ``n_elems`` is not block-aligned or ``raw`` is short.
+    """
     block_elems, block_bytes = 32, 34
     if n_elems % block_elems:
         return None
@@ -58,8 +77,9 @@ def dequant_q8_0(raw: bytes, n_elems: int) -> list[float] | None:
     for _ in range(n_blocks):
         block = raw[pos : pos + block_bytes]
         pos += block_bytes
-        scale = _fp16_to_float(struct.unpack("<H", block[32:34])[0])
-        quants = struct.unpack("<32b", block[:32])
+        # スケール d は先頭 2 B。末尾から読むと qs[30..31] を fp16 と誤読し、1e4 級や NaN が出る。
+        scale = _fp16_to_float(struct.unpack("<H", block[0:2])[0])
+        quants = struct.unpack("<32b", block[2:block_bytes])
         out.extend(q * scale for q in quants)
     return out
 

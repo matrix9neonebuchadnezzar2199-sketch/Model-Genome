@@ -20,6 +20,25 @@ def _pack_metadata_value(value: str | list[str]) -> bytes:
     return payload
 
 
+Q8_0_BLOCK_ELEMS = 32
+
+
+def q8_0_block(quants: bytes | list[int] = bytes(Q8_0_BLOCK_ELEMS), scale: float = 1.0) -> bytes:
+    """One ggml ``block_q8_0``: fp16 ``d`` in the first 2 bytes, then ``int8_t qs[32]`` (34 bytes).
+
+    Args:
+        quants: 32 raw bytes, or 32 signed ints in ``-128..127``.
+        scale: Block scale ``d`` stored as fp16.
+
+    Returns:
+        The 34-byte block.
+    """
+    qs = bytes(quants) if isinstance(quants, bytes) else struct.pack(f"<{Q8_0_BLOCK_ELEMS}b", *quants)
+    if len(qs) != Q8_0_BLOCK_ELEMS:
+        raise ValueError(f"Q8_0 block needs {Q8_0_BLOCK_ELEMS} quants, got {len(qs)}")
+    return struct.pack("<e", scale) + qs
+
+
 def write_gguf(
     path: Path,
     *,
@@ -115,6 +134,5 @@ def write_minimal_gguf(
     for _, elems in tensor_specs:
         n_blocks = elems // 32
         for _ in range(n_blocks):
-            tensor_data += bytes(32)
-            tensor_data += struct.pack("<e", 1.0)
+            tensor_data += q8_0_block()
     path.write_bytes(bytes(header) + bytes(tensor_data))

@@ -13,7 +13,7 @@ from llm_dna.scan.compare import compare_models
 from llm_dna.scan.jobs import cancel_job, get_job, start_deep_compare
 from llm_dna.scan.pipeline import analyze_path
 from llm_dna.scan.theta_adapter import run_theta_panel
-from tests.fixtures.gguf_builder import write_minimal_gguf
+from tests.fixtures.gguf_builder import q8_0_block, write_minimal_gguf
 
 
 def _pack_str(text: str) -> bytes:
@@ -39,8 +39,7 @@ def _write_gguf(path: Path, *, architecture: str | None) -> None:
     header += struct.pack("<IQ", 8, 0)  # Q8_0
     pad = (32 - (len(header) % 32)) % 32
     header += b"\x00" * pad
-    block = bytes(32) + struct.pack("<e", 1.0)
-    path.write_bytes(bytes(header) + block)
+    path.write_bytes(bytes(header) + q8_0_block())
 
 
 def _write_dflash2(path: Path) -> None:

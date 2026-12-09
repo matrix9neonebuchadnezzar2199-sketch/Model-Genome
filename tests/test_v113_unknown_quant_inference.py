@@ -11,7 +11,7 @@ from llm_dna.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile, Te
 from llm_dna.scan.compare import compare_models
 from llm_dna.scan.pipeline import analyze_path
 from llm_dna.scan.security import run_security_guard
-from tests.fixtures.gguf_builder import write_gguf, write_minimal_gguf
+from tests.fixtures.gguf_builder import q8_0_block, write_gguf, write_minimal_gguf
 
 _Q8_0 = 8
 # ggml.h に存在しない将来型を想定した ID。256 要素を 70B に詰める 2.1875bpw のブロック型として振る舞わせる。
@@ -36,7 +36,7 @@ def _unknown_tensor(name: str, rows: int, seed: int) -> tuple[str, list[int], in
 
 
 def _q8_tensor(name: str, n_blocks: int, seed: int) -> tuple[str, list[int], int, bytes]:
-    blocks = b"".join(bytes([(seed + i) % 251]) * 32 + struct.pack("<e", 1.0) for i in range(n_blocks))
+    blocks = b"".join(q8_0_block(bytes([(seed + i) % 251]) * 32) for i in range(n_blocks))
     return (name, [32, n_blocks], _Q8_0, blocks)
 
 

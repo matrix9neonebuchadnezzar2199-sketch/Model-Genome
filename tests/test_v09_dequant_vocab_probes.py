@@ -22,10 +22,13 @@ _GGML_Q4_1 = 3
 
 
 def q4_0_reference_block() -> tuple[bytes, list[float]]:
-    """1 ブロック。先頭ニブル 8/0、残り 0。スケール 0.5 → 0, -4, 以降 -4。"""
-    qs = bytes([0x08]) + bytes(15)
-    raw = qs + struct.pack("<e", 0.5)
-    expected = [0.0, -4.0] + [-4.0] * 30
+    """ggml block_q4_0（先頭 fp16 d=0.5、続く qs[16]）。qs[j] は下位 j・上位 15-j。
+
+    dequantize_row_q4_0 どおり y[j]=(j-8)*0.5、y[j+16]=(7-j)*0.5 になる。
+    """
+    qs = bytes(j | ((15 - j) << 4) for j in range(16))
+    raw = struct.pack("<e", 0.5) + qs
+    expected = [(j - 8) * 0.5 for j in range(16)] + [(7 - j) * 0.5 for j in range(16)]
     return raw, expected
 
 

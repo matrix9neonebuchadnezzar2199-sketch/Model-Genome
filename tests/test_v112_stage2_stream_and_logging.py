@@ -5,7 +5,6 @@ import faulthandler
 import logging
 import mmap
 import shutil
-import struct
 import subprocess
 import threading
 import time
@@ -20,14 +19,14 @@ from llm_dna.scan import jobs
 from llm_dna.scan.dna_diff import scan_lineage
 from llm_dna.scan.pipeline import analyze_path
 from llm_dna.scan.security import run_security_guard
-from tests.fixtures.gguf_builder import write_gguf, write_minimal_gguf
+from tests.fixtures.gguf_builder import q8_0_block, write_gguf, write_minimal_gguf
 
 _Q8_0 = 8
 _F32 = 0
 
 
 def _q8_payload(n_blocks: int, seed: int) -> bytes:
-    return b"".join(bytes([(seed + i) % 251]) * 32 + struct.pack("<e", 1.0) for i in range(n_blocks))
+    return b"".join(q8_0_block(bytes([(seed + i) % 251]) * 32) for i in range(n_blocks))
 
 
 def _write_three_tensor_gguf(path: Path, *, big_f32_elems: int = 4096) -> None:

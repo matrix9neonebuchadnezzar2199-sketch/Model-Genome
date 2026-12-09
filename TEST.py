@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LLM-DNA capability probes (PROBE-01 .. PROBE-26)."""
+"""LLM-DNA capability probes (PROBE-01 .. PROBE-27)."""
 from __future__ import annotations
 
 import contextlib
@@ -664,14 +664,12 @@ def probe_22_stage2_streaming_chunk_progress_cancel() -> None:
 
 
 def probe_23_q2_0_geometry_and_overlap_warning() -> None:
-    import struct
-
     from llm_dna.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
-    from tests.fixtures.gguf_builder import write_gguf
+    from tests.fixtures.gguf_builder import q8_0_block, write_gguf
 
     assert GGML_TYPES[42] == "Q2_0"
     assert TensorInfo("q2", [640, 2560, 512], 42, "Q2_0", 0).expected_bytes() == 235_929_600
-    block = bytes(32) + struct.pack("<e", 1.0)
+    block = q8_0_block()
     with tempfile.TemporaryDirectory() as td:
         model = Path(td) / "overlap.gguf"
         write_gguf(
@@ -785,7 +783,7 @@ def probe_26_unknown_quant_type_inference() -> None:
     """未登録の型 ID でも Stage 1/2・比較が完走し、切り詰めと密度矛盾だけは structure_anomaly になる。"""
     from llm_dna.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile
     from llm_dna.scan.compare import compare_models
-    from tests.fixtures.gguf_builder import write_gguf
+    from tests.fixtures.gguf_builder import q8_0_block, write_gguf
 
     official = {34: "TQ1_0", 35: "TQ2_0", 39: "MXFP4", 40: "NVFP4", 41: "Q1_0", 42: "Q2_0", 43: "F8_E4M3"}
     assert all(GGML_TYPES[type_id] == name for type_id, name in official.items())
@@ -796,7 +794,7 @@ def probe_26_unknown_quant_type_inference() -> None:
         payload = bytes((seed * 31 + i * 7) % 251 + 1 for i in range(blocks * 70))
         return (name, [256, blocks], 99, payload)
 
-    q8_block = bytes(32) + b"\x00\x3c"
+    q8_block = q8_0_block()
     tensors = [
         ("token_embd.weight", [32, 4], 8, q8_block * 4),
         unknown("blk.0.attn_q.weight", 33, 1),
@@ -844,6 +842,40 @@ def probe_26_unknown_quant_type_inference() -> None:
     print("PROBE-26 OK")
 
 
+def probe_27_ggml_q8_0_q4_0_block_layout() -> None:
+    """Q8_0 / Q4_0 は ggml の block_q8_0 / block_q4_0（先頭 fp16 d）とニブル順どおりに復号する。"""
+    import math
+
+    from llm_dna.parsers.gguf_reader import GGUFFile
+    from llm_dna.scan.dequant import dequant_row
+    from tests.fixtures.gguf_builder import q8_0_block, write_gguf
+    from tests.test_v09_dequant_vocab_probes import mapped, q4_0_reference_block
+
+    q8_quants = [-128, 127] + list(range(-15, 15))
+    q4_raw, q4_expected = q4_0_reference_block()
+    # 旧実装が fp16 スケールと誤読していた末尾 2 B に 0x7C7C（fp16 で NaN）を置く。
+    nan_tail = q8_0_block([1] * 30 + [0x7C, 0x7C], 0.5)
+    with tempfile.TemporaryDirectory() as td:
+        model = Path(td) / "layout.gguf"
+        write_gguf(
+            model,
+            tensors=[
+                ("blk.0.attn_q.weight", [32, 2], 8, q8_0_block(q8_quants, 0.25) + nan_tail),
+                ("blk.0.attn_k.weight", [32, 1], 2, q4_raw),
+            ],
+            pad_tensors=True,
+        )
+        gf = GGUFFile(model)
+        with mapped(model) as view:
+            q8 = dequant_row("Q8_0", gf.read_tensor_slice(view, gf.tensors[0], 0, 68) or b"", 64)
+            q4 = dequant_row("Q4_0", gf.read_tensor_slice(view, gf.tensors[1], 0, 18) or b"", 32)
+        assert q8 == [q * 0.25 for q in q8_quants] + [0.5] * 30 + [62.0, 62.0], q8
+        assert all(math.isfinite(x) for x in q8)
+        assert q4 == q4_expected, q4
+        assert analyze_path(str(model)).job["status"] == "completed"
+    print("PROBE-27 OK")
+
+
 def main() -> int:
     probe_01_non_execution()
     probe_02_dangerous_files()
@@ -871,6 +903,7 @@ def main() -> int:
     probe_24_stage2_job_lifecycle_and_listing()
     probe_25_persistent_log_and_crash_hooks()
     probe_26_unknown_quant_type_inference()
+    probe_27_ggml_q8_0_q4_0_block_layout()
     print("ALL PROBES PASSED")
     return 0
 
