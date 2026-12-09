@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.3-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.3" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.4-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.4" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%20124%20%7C%20PROBE%2026%2F26-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20136%20%7C%20PROBE%2027%2F27-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
 </p>
 
 <p>
@@ -58,7 +58,7 @@
 | 4 | [Architecture &amp; How It Works](#architecture) | Mermaid diagram, Stage 0/1/2 pipeline, Zero-Execution Guard, Theta worker &amp; EXE bridge, 7-View UI |
 | 5 | [Quickstart &amp; Usage](#usage) | Running from source, portable WebView2 EXE, CLI, optional Theta setup, and safe shutdown |
 | 6 | [Configuration &amp; REST API Reference](#api-and-config) | Environment variables and all 25 FastAPI endpoints |
-| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest` (124), `PROBE-01–26`, All_Status (24), and JS polling harness |
+| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest` (136), `PROBE-01–27`, All_Status (25), and JS polling harness |
 | 8 | [Repository Layout &amp; Docs Index](#repo-layout) | Directory structure and design documentation links |
 | 9 | [Official Theta Links, Papers &amp; Credits](#theta-references) | Weight Space Labs links, checkpoints, dataset, related papers, and BibTeX |
 | 10 | [Limitations, Security Policy &amp; Versioning](#policy) | Static estimation boundaries, offline guarantees, and version source of truth |
@@ -427,13 +427,13 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax &amp; polling harness checks.
 
 ```powershell
-# 1. Unit & API integration suite (124 tests)
+# 1. Unit & API integration suite (136 tests)
 python -m pytest -q
 
-# 2. Capability probes (PROBE-01–26: zero-execution, immutability, MoE, compare, EXE bridge, Stage 2 stream/logs, Q2_0, unknown-quant inference)
+# 2. Capability probes (PROBE-01–27: zero-execution, immutability, MoE, compare, EXE bridge, Stage 2 stream/logs, Q2_0, unknown-quant inference, ggml Q8_0/Q4_0 block layout)
 python TEST.py
 
-# 3. All_Status user-story runner (DNA-001–024)
+# 3. All_Status user-story runner (DNA-001–025)
 python scripts/run-user-story-tests.py
 
 # 4. Frontend JS syntax & polling harness verification
@@ -468,10 +468,10 @@ LLM-DNA/
 ├── web/                # 3-Pane, 7-View SF Cyber UI (index.html, styles.css, app.js, schematic.js, i18n.js)
 ├── data/references/    # Reference fingerprints (fingerprints.json) & refusal vectors (refusal_direction.json)
 ├── scripts/            # build_exe.py, launcher.py, user_story_catalog.py, run-user-story-tests.py
-├── tests/              # pytest test suite (124 tests), JS polling harness, synthetic GGUF fixture builder
+├── tests/              # pytest test suite (136 tests), JS polling harness, synthetic GGUF fixture builder
 ├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
-├── TEST.py             # Capability probes (PROBE-01–26)
-├── pyproject.toml      # Single source of truth for version (`v1.1.3`) & dependencies
+├── TEST.py             # Capability probes (PROBE-01–27)
+├── pyproject.toml      # Single source of truth for version (`v1.1.4`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -546,7 +546,7 @@ LLM-DNA/
 
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.3`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.4`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

@@ -9,6 +9,24 @@ code { background: #eee; padding: 2px 4px; }
 </style>
 </head>
 <body class="diary">
+<h1>Model-Genome v1.1.4（Q8_0 / Q4_0 復号の公式 ggml 準拠修正・全型参照一致確認）</h1>
+<h3>概要</h3>
+<p><code>llm_dna/scan/dequant.py</code> の <code>Q8_0</code> / <code>Q4_0</code> 復号が fp16 スケール <code>d</code> をブロック末尾 2 B から誤読し、<code>Q4_0</code> のニブル配置も交互になっていた実バグを、公式 <code>ggml-common.h</code> / <code>ggml-quants.c</code> 仕様（先頭 2 B が <code>d</code>、<code>Q4_0</code> は前半 16 下位ニブル＋後半 16 上位ニブル）へ修正。あわせて全テストフィクスチャを公式配置へ統一し、実装済み全型（<code>Q8_0</code>/<code>Q4_0</code>/<code>Q6_K</code>/<code>Q4_K</code>/<code>BF16</code>/<code>F16</code>/<code>F32</code>）を <code>gguf-py</code> 参照実装と照合して最大差 <strong>0（完全一致）</strong> を検証、<code>dist/Model-Genome.exe</code> v1.1.4 を再ビルドして GitHub へ push。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>llm_dna/scan/dequant.py</code> — <code>Q8_0</code> / <code>Q4_0</code> のスケール位置・ニブル並び順を公式 ggml 仕様へ修正</li>
+<li><code>tests/fixtures/gguf_builder.py</code> / <code>tests/test_v114_ggml_block_layout.py</code>（新規 12 件）/ 既存 Q8_0・Q4_0 テスト群</li>
+<li><code>TEST.py</code>（PROBE-27）/ <code>scripts/user_story_catalog.py</code>（DNA-025）/ <code>docs/user-stories/*</code></li>
+<li><code>pyproject.toml</code> (<code>1.1.4</code>) / <code>CHANGELOG.md</code> / <code>README.md</code> / <code>README.en.md</code> / <code>dist/Model-Genome.exe</code> / <code>.cursor/カタログ.html</code> / <code>.cursor/docs/mistakes.md</code></li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li>実機 <code>Q8_0</code> 5 テンソル（Qwen4-35B-A3B / IQ3_S）: 修正前 finite 92.2〜94.9%・値域 ±8.32e6・行 L2=NaN → 修正後 <strong>finite 100%</strong>・最大 |w|=2.39・<code>gguf-py</code> 参照との最大差 <strong>0</strong></li>
+<li>実機重み再量子化 <code>Q4_0</code> 2 テンソル＋実機 <code>Q6_K</code>/<code>Q4_K</code>/<code>BF16</code>/<code>F16</code>: <code>gguf-py</code> 参照との最大差 <strong>0</strong></li>
+<li><code>uvx ruff check llm_dna</code> — 0 errors / <code>pytest</code> — 136 passed / <code>TEST.py</code> — PROBE-01〜27 OK / <code>run-user-story-tests.py</code> — 25/25 pass</li>
+<li><code>dist/Model-Genome.exe</code> v1.1.4 スモーク（<code>--version</code>=<code>1.1.4</code>, <code>/api/version</code>=<code>1.1.4</code>, <code>/api/shutdown</code> rc=0）</li>
+</ul>
+<hr />
 <h1>Model-Genome v1.1.3（未知量子化型の自律構造推論・ruff 0 件・Q6_K 復号修正）</h1>
 <h3>概要</h3>
 <p>型表に無い未知量子化型でも「未知モデル」として止まらず解析できるよう、<code>gguf_reader.py</code> にオフセット配置とアライメントからブロック長／要素密度を動的推論する構造推論アルゴリズムを実装（末尾切り詰め・密度矛盾・境界ずれ・EOF 超過・<code>.part</code> は厳密に構造異常検知）。公式最新型 6 種（<code>TQ1_0</code>/<code>TQ2_0</code>/<code>MXFP4</code>/<code>NVFP4</code>/<code>Q1_0</code>/<code>F8_E4M3</code>）も 3 資料照合のうえ追加。あわせて <code>uvx ruff check llm_dna</code> の全 54 指摘を 0 件へ解消し、その調査過程で判明した <code>dequant.py</code> の <code>Q6_K</code> 復号バグ（並び順・符号付きスケール）を修正、<code>dist/Model-Genome.exe</code> v1.1.3 を再ビルドして GitHub へ push。</p>
