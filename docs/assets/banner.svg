@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="LLM-DNA — Zero-Execution Static LLM Weight Inspector &amp; Theta 128D DNA">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Model-Genome — Zero-Execution Static LLM Weight Inspector &amp; Theta 128D DNA">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#060a12" />
@@ -90,7 +90,7 @@
     <text x="30" y="19" fill="#a5f3fc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.2">ZERO-EXECUTION STATIC WEIGHT INSPECTOR</text>
 
     <!-- Main Title -->
-    <text x="0" y="96" fill="url(#titleGrad)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="68" font-weight="800" letter-spacing="2">LLM-DNA</text>
+    <text x="0" y="96" fill="url(#titleGrad)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="56" font-weight="800" letter-spacing="2">Model-Genome</text>
 
     <!-- Subtitle -->
     <text x="2" y="132" fill="#cbd5e1" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="19" font-weight="400">
@@ -119,6 +119,6 @@
     <rect x="18" y="14" width="52" height="6" rx="3" fill="#8b5cf6" fill-opacity="0.7" />
     <rect x="6" y="28" width="64" height="6" rx="3" fill="#34d399" fill-opacity="0.7" />
     <rect x="28" y="42" width="42" height="6" rx="3" fill="#00d4ff" fill-opacity="0.5" />
-    <text x="70" y="76" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="12">v0.8.2</text>
+    <text x="70" y="76" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="12">v1.0.0</text>
   </g>
 </svg>

@@ -30,6 +30,9 @@ models/**/model.safetensors
 models/**/population.parquet
 models/**/lape.safetensors
 models/.llm-dna-theta.json
+models/.llm-dna-history.json
+models/.llm-dna-references.json
+models/model-genome*.log*
 
 # Analysis targets / outputs (never commit user weights)
 output/

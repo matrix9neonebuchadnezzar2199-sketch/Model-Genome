@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v0.8.2-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v0.8.2" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.2-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.2" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%2066%20%7C%20PROBE%2017%2F17-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20109%20%7C%20PROBE%2025%2F25-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
 </p>
 
 <p>
@@ -57,8 +57,8 @@
 | 3 | [Origin Story — Why Theta Alone Wasn't Enough for LLM Forensics](#origin-story) | Initial hypothesis, **5 real-world barriers**, and the hybrid breakthrough |
 | 4 | [Architecture &amp; How It Works](#architecture) | Mermaid diagram, Stage 0/1/2 pipeline, Zero-Execution Guard, Theta worker &amp; EXE bridge, 7-View UI |
 | 5 | [Quickstart &amp; Usage](#usage) | Running from source, portable WebView2 EXE, CLI, optional Theta setup, and safe shutdown |
-| 6 | [Configuration &amp; REST API Reference](#api-and-config) | Environment variables and all 17 FastAPI endpoints |
-| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest`, `PROBE-01–17`, and All_Status user-story QA |
+| 6 | [Configuration &amp; REST API Reference](#api-and-config) | Environment variables and all 25 FastAPI endpoints |
+| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest` (109), `PROBE-01–25`, All_Status (23), and JS polling harness |
 | 8 | [Repository Layout &amp; Docs Index](#repo-layout) | Directory structure and design documentation links |
 | 9 | [Official Theta Links, Papers &amp; Credits](#theta-references) | Weight Space Labs links, checkpoints, dataset, related papers, and BibTeX |
 | 10 | [Limitations, Security Policy &amp; Versioning](#policy) | Static estimation boundaries, offline guarantees, and version source of truth |
@@ -70,7 +70,7 @@
 <a id="overview"></a>
 ## 1. Overview
 
-**LLM-DNA** is a local desktop &amp; CLI forensic static inspector for distributed LLM weight files (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`). **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), security &amp; tampering (abliteration / added layers / output-altering layers / malicious payloads), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
+**Model-Genome** (repo `LLM-DNA`) is a local desktop &amp; CLI forensic static inspector for distributed LLM weight files (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`). **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), security &amp; tampering (abliteration / added layers / output-altering layers / malicious payloads), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
 
 <table>
   <tr>
@@ -98,10 +98,10 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🖥 Standalone WebView2 EXE &amp; 3-Pane UI</h3>
+      <h3>🖥 Standalone WebView2 EXE &amp; 3-Pane SF Cyber UI</h3>
       <ul>
-        <li>~32 MB standalone <code>LLM-DNA.exe</code> (PyInstaller + <strong>Edge WebView2</strong>) — no external browser needed; closing the window cleanly shuts down the backend</li>
-        <li>7 specialized views (Overview, Architecture, DNA, Security, MoE Experts, Layer Diff &amp; Compare, Patches) + 3-tab right drawer + ⚙ Theta Settings</li>
+        <li>~34 MB standalone <code>Model-Genome.exe</code> (PyInstaller + <strong>Edge WebView2</strong>) — no external browser needed; clean shutdown with Stage 2 exit guard and rotating persistent logs</li>
+        <li>Top-of-Overview <strong>2D SVG SF Schematic</strong> (5-block pipeline, MoE hex matrix, expert donut), <strong>JP/EN toggle</strong>, refined Dark/Light surfaces, 7 views + 3-tab drawer + ⚙ Theta Settings, reference enrollment, HTML/JSON export, and 50-entry history</li>
       </ul>
     </td>
   </tr>
@@ -202,7 +202,7 @@ flowchart TB
     end
 
     subgraph App["Broker &amp; UI"]
-        API["FastAPI Broker (llm_dna/broker/app.py)<br/>17 REST Endpoints + Shutdown Hook"]
+        API["FastAPI Broker (llm_dna/broker/app.py)<br/>25 REST Endpoints + Shutdown Hook"]
         UI["3-Pane Cyber UI (web/)<br/>Native Edge WebView2 EXE / Browser / CLI"]
     end
 
@@ -225,15 +225,15 @@ flowchart TB
 | Stage | Name | Memory / I/O Budget | Latency | Mode | Operations |
 |---:|---|---|---|---|---|
 | **Stage 0** | **Header Triage** | A few MB | `< 0.2 s` | Sync | Format detection, GGUF/safetensors header bounds, split-shard discovery, corrupted `.gguf.part` check, Jinja AST audit, `controlvector` / `dflash2` classification |
-| **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | Sync (`/api/analyze`, `/api/compare`) | Partial MoE gate decode (`F32`/`BF16`/`F16`/`Q8_0`), sampled residual refusal projection, shard-merged DNA matching, 3-point seek compare (23 GB × 2 in ~2s / 235 MB RSS). Theta stays unloaded (`ready`) |
-| **Stage 2** | **Deep Verify** | 4 MiB stream / 64 MiB cap | Async (progress + cancel) | Async Jobs (`/api/jobs/deep-*`) | Full 4 MiB streamed `blake2b` verification/comparison and **Theta 128D nearest-neighbor matching** for safetensors. Strictly serialized (1 concurrent job; HTTP 409 if busy) |
+| **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | Sync (`/api/analyze`, `/api/compare`) | Partial MoE gate decode (`F32`/`BF16`/`F16`/`Q8_0`/`Q4_0`/`Q4_K`/`Q6_K`) + real-vocab probes, sampled residual refusal projection, shard-merged DNA matching, 3-point seek compare (23 GB × 2 in ~2s / 235 MB RSS). Theta stays unloaded (`ready`) |
+| **Stage 2** | **Deep Verify** | 4 MiB stream / 64 MiB cap | Async (progress + cancel) | Async Jobs (`/api/jobs/deep-*`) | **No-mmap 4 MiB streamed full `blake2b`** for both single-model verification and 2-model comparison (~62 MiB working-set delta on 51 GB GGUF, chunk progress &amp; instant cancel) plus **Theta 128D matching** for safetensors. Strictly serialized (1 concurrent job; HTTP 409 while active or `cancelling`) |
 
 ### Production Theta Engineering (`worker.py` &amp; `theta_adapter.py`)
 
 - **Strict Offline Direct Loader**: Sets `HF_HUB_OFFLINE=1` / `TRANSFORMERS_OFFLINE=1` and bypasses `from_pretrained`, instantiating `ThetaModel` on `torch.device("meta")` and loading local `model.safetensors` with `load_state_dict(..., strict=True, assign=True)` (~0.06s load, full `transformers v5` compatibility).
 - **Zero-LAPE Fallback**: Any tensor key absent from the bundled `LAPEStore` (e.g., novel architectures or draft modules) gracefully falls back to a zero vector (`lape_dim=512`) instead of crashing offline runs.
 - **Bounded Sampling**: Reads at most **64 floating-point tensors / 64 MiB** from the target safetensors onto CPU without executing target weights, deterministically samples windows (up to 8 CPU / 32 CUDA), mean-pools &amp; L2-normalizes to 128D, and computes Top-5 cosine neighbors against `population.parquet`.
-- **Frozen EXE `external_python` Bridge**: `dist/LLM-DNA.exe` (~32 MB) omits heavy `torch`/`wsl-theta`/`pyarrow` wheels and bundles only the dependency-free `worker.py`. When a host Python with `wsl-theta` + `pyarrow` is detected (or configured via `LLM_DNA_THETA_PYTHON`), it streams JSONL progress events and cleanly terminates the subprocess on cancellation.
+- **Frozen EXE `external_python` Bridge**: `dist/Model-Genome.exe` (~34 MB) omits heavy `torch`/`wsl-theta`/`pyarrow` wheels and bundles only the dependency-free `worker.py`. When a host Python with `wsl-theta` + `pyarrow` is detected (or configured via `LLM_DNA_THETA_PYTHON`), it streams JSONL progress events and cleanly terminates the subprocess on cancellation.
 
 #### Gate C2 Runtime States
 
@@ -248,14 +248,14 @@ flowchart TB
 
 - **Left Sidebar**: Brand &amp; version header, live Theta status pill, 7-view navigation, **⚙ Settings**, persistent Security summary card, Metadata card (`▶ Stage 2 Deep Verify`, progress bar, cancel, copy hash), MoE mini-preview, `⏻ Shutdown` button, and collapsible rail toggle.
 - **Center Pane (7 Views)**:
-  1. **Overview** — 4 KPI cards, DNA summary &amp; composition bar, 5-Axis summary, File Immutability Guard, Gate C1/C2/C3 status
+  1. **Overview** — **Interactive 2D SVG SF Schematic** (5-block pipeline, `ROUTER / GATING`, `RESIDUAL STREAM`, 6-genre hex MoE matrix, expert donut, click-synced), 4 KPI cards, DNA summary &amp; composition bar, 5-Axis summary, File Immutability Guard, Gate C1/C2/C3 status
   2. **Architecture** — Interactive `embed` / `ple` / `blocks` / `norm` / `head` block diagram synced with the right drawer
-  3. **DNA Lineage** — Top-5 neighbor table with match basis (`exact hash` / `quant structure` / `draft`) and DNA composition bar
+  3. **DNA Lineage** — Top-5 neighbor table with match basis (`exact hash` / `quant structure` / `draft`), DNA composition bar, and **local reference fingerprint enrollment / deletion**
   4. **Security Audit** — 5 independent categories with one-click jump to the implicated architecture block
   5. **MoE Experts** — Layer selector, 4 visualization modes (Genre / Index / Modification Heatmap / Output Impact), 6 genre filter chips, per-expert inspector &amp; JSON copy
   6. **Layer Diff &amp; Compare** — Per-layer delta table + 2-model static comparison form (Stage 1 instant / Stage 2 full stream)
   7. **Abliteration &amp; Language Patches** — Refusal-direction projection profile &amp; vocabulary/LoRA/template evidence cards
-- **Right Drawer (3 Tabs)**: `Detail` (selected block + 5-Axis report) · `Weight &amp; Patch Evidence` · `Lineage &amp; Safety` (Theta Gate C2 panel with one-click Stage 2 trigger + File Guard). Includes Dark/Light theme and `A+`/`A-` font scaling.
+- **Right Drawer (3 Tabs)**: `Detail` (selected block + 5-Axis report) · `Weight &amp; Patch Evidence` · `Lineage &amp; Safety` (Theta Gate C2 panel with one-click Stage 2 trigger + File Guard). Top bar includes **JP/EN toggle**, refined Dark/Light themes, `A+`/`A-` scaling, HTML/JSON export, and 50-entry history.
 
 ---
 
@@ -305,29 +305,34 @@ Output layout:
 
 ```text
 dist/
-├── LLM-DNA.exe       # ~32 MB, --noconsole, native WebView2 window
-└── models/           # Optional Theta checkpoint directory (select target LLMs via 📂 picker)
+├── Model-Genome.exe  # ~34 MB, --noconsole, native WebView2 window
+└── models/           # Optional Theta checkpoints, logs, history, and local reference DB
     └── README.txt
 ```
 
-- **Double-click `dist\LLM-DNA.exe`** to open the dedicated app window (no console flash).
+- **Double-click `dist\Model-Genome.exe`** to open the dedicated app window (no console flash).
 - **CLI invocations via EXE**:
 
 ```powershell
-dist\LLM-DNA.exe --version
-dist\LLM-DNA.exe --serve --port 8765 --no-browser
-dist\LLM-DNA.exe --analyze "D:\models\example.gguf"
-dist\LLM-DNA.exe --compare "D:\models\base.gguf" "D:\models\patched.gguf"
+dist\Model-Genome.exe --version
+dist\Model-Genome.exe --serve --port 8765 --no-browser
+dist\Model-Genome.exe --analyze "D:\models\example.gguf"
+dist\Model-Genome.exe --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 ```
 
-### C. CLI One-Shot Analysis &amp; 2-Model Comparison
+### C. CLI One-Shot Analysis, 2-Model Compare, Enrollment &amp; HTML/JSON Export
+
+Both `model-genome` and `llm-dna` entrypoints are installed.
 
 ```powershell
-# Single-file static inspection (prints Stage 0+1 InspectionJobResult JSON)
-llm-dna --analyze "D:\models\example.gguf"
+# Single-file static inspection (Stage 0+1 JSON + self-contained HTML report)
+model-genome --analyze "D:\models\example.gguf" --out-json report.json --out-html report.html
 
 # Two-model static comparison (verifies SHA-256 immutability for both files)
-llm-dna --compare "D:\models\base.gguf" "D:\models\patched.gguf"
+model-genome --compare "D:\models\base.gguf" "D:\models\patched.gguf"
+
+# Enroll a local GGUF into the user reference DB (--deep uses 4 MiB streamed full blake2b)
+model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 ```
 
 ### D. Optional Tier 2 (Theta 128D) Setup
@@ -359,11 +364,12 @@ llm-dna --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 
 ### Safe Shutdown
 
-- **Native WebView2 Window (default / EXE double-click)**: Closing the window via `×` automatically stops `uvicorn` and exits cleanly with zero orphan processes or lingering ports.
+- **Native WebView2 Window (default / EXE double-click)**: Closing the window via `×` automatically stops `uvicorn` and exits cleanly with zero orphan processes or lingering ports. While a Stage 2 job runs, a confirmation dialog appears first (default "No"; "Yes" cancels the job, then exits).
+- **Logs**: In resident mode, `models/model-genome.log` (2 MiB × 2 generations) records startup, exceptions, Stage 2 start/finish/failure/cancel, and the exit reason. Native crash stacks go to `models/model-genome-crash.log`. Check these first when the window disappears unexpectedly.
 - **External Browser Mode (`--browser`)**:
   - **Closing the browser tab alone does not stop the backend server.**
   - Click **`⏻ Shutdown`** at the bottom of the left sidebar (with inline confirmation) or press <kbd>Ctrl</kbd>+<kbd>C</kbd> in the console.
-  - If a port-in-use error occurs, stop any existing `LLM-DNA.exe` (or `python.exe` during development) via Task Manager before restarting.
+  - If a port-in-use error occurs, stop any existing `Model-Genome.exe` (or `python.exe` during development) via Task Manager before restarting.
 
 ---
 
@@ -378,7 +384,7 @@ llm-dna --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 | `LLM_DNA_THETA_CACHE` | *(unset)* | Highest-priority Theta checkpoint lookup root (order: `LLM_DNA_THETA_CACHE` → `models_dir()` → `~/.cache/wsl-theta`) |
 | `LLM_DNA_THETA_PYTHON` | *(unset)* | Explicit path to external Python interpreter used by the frozen EXE for `worker.py` |
 
-### REST API Endpoints (17 Total)
+### REST API Endpoints (25 Total)
 
 <details>
 <summary><strong>Expand full endpoint table (FastAPI Broker: <code>llm_dna/broker/app.py</code>)</strong></summary>
@@ -389,12 +395,20 @@ llm-dna --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 | `GET` | `/api/diagnose` | Environment &amp; Gate C1 / C2 (Theta runtime state) / C3 diagnostics |
 | `GET` | `/api/models` | Recursive listing of model weight files under `models/` (up to 200) |
 | `POST` | `/api/pick-file` | Opens native Windows file picker (WebView2 modal parent / Win32 `GetOpenFileNameW`) |
+| `GET` | `/api/references` | Lists built-in and user-enrolled reference fingerprints |
+| `POST` | `/api/references/enroll` | Enrolls a local GGUF into the user reference DB (supports 4 MiB full streaming) |
+| `DELETE` | `/api/references/{model_id}` | Deletes a user-enrolled reference fingerprint |
 | `POST` | `/api/analyze` | Synchronous **Stage 0+1** single-model inspection (`InspectionJobResult`) |
 | `POST` | `/api/compare` | Synchronous **Stage 1** 3-point fingerprint comparison (`ModelCompareResult`) |
 | `POST` | `/api/jobs/deep-analyze` | Starts async **Stage 2** deep verify + Theta 128D job (HTTP `409` if another Stage 2 job is active) |
 | `POST` | `/api/jobs/deep-compare` | Starts async **Stage 2** streamed full 2-model comparison (HTTP `409` if busy) |
-| `GET` | `/api/jobs/{job_id}` | Polls Stage 2 job status, real-time progress, and final result |
+| `GET` | `/api/jobs` | Lists Stage 2 jobs, newest first, without `result` (used to reconnect after a UI reload) |
+| `GET` | `/api/jobs/{job_id}` | Polls Stage 2 job status (`queued` / `running` / `cancelling` / `completed` / `cancelled` / `failed`), real-time progress, and final result |
 | `POST` | `/api/jobs/{job_id}/cancel` | Requests cancellation of active Stage 2 job (terminates external Theta subprocess) |
+| `GET` | `/api/history` | Lists persisted analysis/compare history (up to 50 recent entries) |
+| `GET` | `/api/history/{entry_id}` | Fetches a saved history entry |
+| `DELETE` | `/api/history/{entry_id}` | Deletes a saved history entry |
+| `POST` | `/api/export/html` | Generates a self-contained HTML forensic report |
 | `GET` | `/api/settings/theta` | Lists Theta catalog (`200M` / `1B` / `3B`), disk footprint, and active variant |
 | `POST` | `/api/settings/theta/select` | Selects active Theta variant |
 | `POST` | `/api/settings/theta/download` | Starts explicit user-initiated download of a Theta variant from Hugging Face |
@@ -410,20 +424,21 @@ llm-dna --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 <a id="verification"></a>
 ## 7. Verification &amp; Quality Assurance
 
-All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax checks.
+All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax &amp; polling harness checks.
 
 ```powershell
-# 1. Unit & API integration suite (66 tests)
+# 1. Unit & API integration suite (109 tests)
 python -m pytest -q
 
-# 2. Capability probes (PROBE-01–17: zero-execution, immutability, MoE, compare, EXE bridge, 409 guard)
+# 2. Capability probes (PROBE-01–25: zero-execution, immutability, MoE, compare, EXE bridge, Stage 2 stream/logs, Q2_0)
 python TEST.py
 
-# 3. All_Status user-story runner (DNA-001–015)
+# 3. All_Status user-story runner (DNA-001–023)
 python scripts/run-user-story-tests.py
 
-# 4. Frontend JS syntax verification
-node --check web/app.js
+# 4. Frontend JS syntax & polling harness verification
+node --check web/i18n.js web/schematic.js web/app.js
+node tests/js/poll_job_harness.js
 ```
 
 ---
@@ -438,21 +453,25 @@ node --check web/app.js
 LLM-DNA/
 ├── llm_dna/
 │   ├── guard/          # Zero-execution guards (file_guard, pickle_scan, safetensors_scan, jinja_scan)
-│   ├── parsers/        # GGUF v2/v3 reader, multi-shard resolver, tensor I/O
-│   ├── scan/           # DNA lineage, 2-model compare, MoE affinity, patch probes, security audit, Stage 2 jobs, Theta adapter
+│   ├── parsers/        # GGUF v2/v3 reader (Q2_0 64/18), multi-shard resolver, 4 MiB streaming tensor I/O
+│   ├── scan/           # DNA lineage, 2-model compare, MoE (dequant/vocab_probe), patch probes, security audit, Stage 2 jobs, Theta adapter
+│   ├── references/     # Local reference fingerprint enrollment & store (store.py)
 │   ├── theta/          # Self-contained Theta 128D worker (worker.py), catalog, prefs, explicit downloader
 │   ├── schema/         # Pydantic data contracts (report.py)
-│   ├── broker/         # FastAPI local broker (app.py)
-│   ├── cli.py          # CLI & native WebView2 window entrypoint
+│   ├── broker/         # FastAPI local broker (app.py, 25 endpoints)
+│   ├── applog.py       # Rotating persistent log (model-genome.log) & faulthandler crash log
+│   ├── history.py      # 50-entry analysis history persistence
+│   ├── report_export.py# Self-contained HTML report exporter
+│   ├── cli.py          # CLI (`model-genome` / `llm-dna`) & native WebView2 window entrypoint
 │   ├── file_dialog.py  # Native modal file dialog
 │   └── paths.py        # Source checkout & frozen PyInstaller path resolution
-├── web/                # 3-Pane, 7-View Cyber UI (index.html, styles.css, app.js)
+├── web/                # 3-Pane, 7-View SF Cyber UI (index.html, styles.css, app.js, schematic.js, i18n.js)
 ├── data/references/    # Reference fingerprints (fingerprints.json) & refusal vectors (refusal_direction.json)
 ├── scripts/            # build_exe.py, launcher.py, user_story_catalog.py, run-user-story-tests.py
-├── tests/              # pytest test suite (66 tests) & synthetic GGUF fixture builder
-├── docs/               # Architecture docs, Phase 00–07 plans, ER design board, All_Status QA, dev diaries
-├── TEST.py             # Capability probes (PROBE-01–17)
-├── pyproject.toml      # Single source of truth for version & dependencies
+├── tests/              # pytest test suite (109 tests), JS polling harness, synthetic GGUF fixture builder
+├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
+├── TEST.py             # Capability probes (PROBE-01–25)
+├── pyproject.toml      # Single source of truth for version (`v1.1.2`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -467,6 +486,8 @@ LLM-DNA/
 - 📜 **Data &amp; API Contracts**: [`docs/02-data-contracts.md`](docs/02-data-contracts.md)
 - ⚙️ **Phase 06 (Progressive Stage 0/1/2)**: [`docs/PHASE-06-progressive-and-accuracy.md`](docs/PHASE-06-progressive-and-accuracy.md)
 - 🧠 **Phase 07 (Theta Runtime &amp; EXE Bridge)**: [`docs/PHASE-07-runtime-and-precision.md`](docs/PHASE-07-runtime-and-precision.md)
+- 🔬 **Phase 08–11 (Quant Dequant, Enrollment, Export/History, v1.0)**: [`PHASE-08`](docs/PHASE-08-dequant-and-probes.md) · [`PHASE-09`](docs/PHASE-09-reference-enrollment.md) · [`PHASE-10`](docs/PHASE-10-export-and-history.md) · [`PHASE-11`](docs/PHASE-11-v1-release.md)
+- 🛰 **Phase 12 (Model-Genome UI, 2D SVG SF Schematic, JP/EN)**: [`docs/PHASE-12-model-genome-ui.md`](docs/PHASE-12-model-genome-ui.md)
 - ✅ **All_Status User-Story QA**: [`docs/user-stories/README.md`](docs/user-stories/README.md)
 - 📝 **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -525,7 +546,7 @@ LLM-DNA/
 
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v0.8.2`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.2`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

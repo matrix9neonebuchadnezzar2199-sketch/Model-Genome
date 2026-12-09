@@ -12,6 +12,7 @@
 | `POST` | `/api/compare` | `{"path_a": "...", "path_b": "..."}` | `ModelCompareResult`（Stage 1・3 点指紋） |
 | `POST` | `/api/jobs/deep-analyze` | `{"path": "..."}` | `{"job_id": "uuid"}` |
 | `POST` | `/api/jobs/deep-compare` | `{"path_a": "...", "path_b": "..."}` | `{"job_id": "uuid"}` |
+| `GET` | `/api/jobs` | — | `{"jobs": [AsyncJobStatus（result なし）…]}`（新しい順、v1.1.2） |
 | `GET` | `/api/jobs/{job_id}` | — | `AsyncJobStatus`（進捗・結果・`status`） |
 | `POST` | `/api/jobs/{job_id}/cancel` | — | `{"status": "cancel_requested"}` |
 | `GET` | `/api/fixture/qwen38fn` | `?variant=orig\|swift_abl\|ja_patch` | `InspectionJobResult` (`is_fixture=true`) |
@@ -184,8 +185,13 @@
   "bytes_processed": 12000000000,
   "current_label": "blk.12.attn_q.weight",
   "result": null,
-  "error": null
+  "error": null,
+  "target_paths": ["H:\\models\\model.gguf"]
 }
 ```
 
-`status`: `queued` | `running` | `completed` | `cancelled` | `failed`
+`status`: `queued` | `running` | `cancelling` | `completed` | `cancelled` | `failed`
+
+- `cancelling`（v1.1.2）: キャンセル要求後、ワーカースレッドが抜けるまで。同時実行枠を占有し、この間の新規 Stage 2 は HTTP 409。
+- `error`（v1.1.2）: `"{例外型名}: {メッセージ}"`。メッセージが空でも型名は入る（例: `"MemoryError"`）。
+- `bytes_processed`（v1.1.2）: Stage 2 単体解析は 4 MiB チャンクごとに更新。

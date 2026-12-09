@@ -9,6 +9,70 @@ code { background: #eee; padding: 2px 4px; }
 </style>
 </head>
 <body class="diary">
+<h1>Model-Genome v1.1.2（Stage 2 ストリーム化・永続ログ・ポーリング耐性・Q2_0 修正）</h1>
+<h3>概要</h3>
+<p>51.05 GiB 実機 GGUF（<code>Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf</code>）での Stage 2 途中終了報告を受け、Opus 5.5 high により全経路トレースおよび修正を実施。単体 Stage 2（<code>dna_diff.py</code>）と厳密登録（<code>references/store.py</code>）の <code>mmap</code> 全走査を 4 MiB ストリーム読込（<code>blake2b_streaming</code>）＋チャンク単位進捗/キャンセルへ刷新し、4 秒走査時のワーキングセット増分を <strong>+2,027 MiB → +62 MiB</strong> へ削減。あわせて <code>llm_dna/applog.py</code>（<code>models/model-genome.log</code>＋別ファイル <code>model-genome-crash.log</code>）、Stage 2 実行中のウィンドウ閉鎖確認、<code>cancelling</code> 状態と <code>GET /api/jobs</code>、<code>web/app.js</code> の 5 回リトライ・再読込復帰、<code>gguf_reader.py</code> の <code>Q2_0</code> ブロック長修正（<code>(32,10)</code> → <code>(64,18)</code>）＋重なり警告を実装し、<code>dist/Model-Genome.exe</code> v1.1.2 を再ビルド。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li>新規: <code>llm_dna/applog.py</code> / <code>tests/test_v112_stage2_stream_and_logging.py</code> / <code>tests/js/poll_job_harness.js</code></li>
+<li>バックエンド: <code>llm_dna/parsers/gguf_reader.py</code> / <code>scan/dna_diff.py</code> / <code>scan/pipeline.py</code> / <code>scan/security.py</code> / <code>scan/jobs.py</code> / <code>references/store.py</code> / <code>schema/report.py</code> / <code>broker/app.py</code> / <code>cli.py</code></li>
+<li>フロント・ドキュメント: <code>web/app.js</code> / <code>web/i18n.js</code> / <code>pyproject.toml</code> (<code>1.1.2</code>) / <code>CHANGELOG.md</code> / <code>README*.md</code> / <code>docs/02-data-contracts.md</code> / <code>docs/user-stories/*</code></li>
+<li>成果物・メタ: <code>dist/Model-Genome.exe</code>（v1.1.2）/ <code>.cursor/カタログ.html</code> / <code>.cursor/docs/mistakes.md</code></li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>node --check</code> web/*.js — OK / <code>tests/js/poll_job_harness.js</code> — 7/7 pass</li>
+<li><code>python -m pytest -q</code> — 109 passed / <code>python TEST.py</code> — PROBE-01〜25 ALL PASSED / <code>run-user-story-tests.py</code> — 23/23 pass</li>
+<li>実機 <code>dist/Model-Genome.exe</code> v1.1.2 で 51.05 GiB GGUF の Stage 2 起動→進捗・低 RSS 維持→即キャンセル→<code>dist/models/model-genome.log</code> 出力→<code>/api/shutdown</code> rc=0 を確認</li>
+</ul>
+<hr />
+<h1>Model-Genome v1.1.1（近未来 SF 構成図・完全 EN 化・dist EXE 再ビルド）</h1>
+<h3>概要</h3>
+<p>v1.1.0 への視覚フィードバックを受け、概要トップ 2D SVG 構成図を <code>viewBox="0 0 1120 486"</code> の近未来 SF HUD 風へ全面刷新（コーナーブラケット・サイバーグリッド・対称 5 ブロックパイプライン・上段 <code>ROUTER / GATING</code>・<code>RESIDUAL STREAM</code> 回路トレース・下段全幅 <code>MOE EXPERT MATRIX</code> 二重六角形）。エキスパート構成ドーナツと層スキャン・セキュリティ状態は構成図下の 2 カラムへ分離。さらに EN モードの全辞書化（右ドロワー要約・ポップオーバー・エキスパートツールチップの日本語残り解消）、解析完了直後に <code>Scanning...</code> が残る <code>setLoading(false)</code> 順序バグ修正、左サイドバー諸元行間調整を実施し、<code>dist/Model-Genome.exe</code> v1.1.1（34.2 MB）を再ビルド。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>web/schematic.js</code> / <code>web/styles.css</code> / <code>web/index.html</code> / <code>web/i18n.js</code> / <code>web/app.js</code></li>
+<li><code>pyproject.toml</code> (<code>1.1.1</code>) / <code>CHANGELOG.md</code> / <code>README.md</code> / <code>README.en.md</code> / <code>tests/test_dna_lineage.py</code></li>
+<li><code>dist/Model-Genome.exe</code>（v1.1.1 再ビルド）/ <code>.cursor/カタログ.html</code>（<code>version: "1.1.1"</code>）</li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>node --check</code> web/i18n.js・schematic.js・app.js — OK</li>
+<li><code>python -m pytest -q</code> — 93 passed / <code>python TEST.py</code> — PROBE-01〜21 ALL PASSED / <code>run-user-story-tests.py</code> — exit 0</li>
+<li>実機 <code>dist/Model-Genome.exe</code> v1.1.1 スモーク: <code>--version</code> → <code>1.1.1</code>、<code>GET /api/version</code> → <code>1.1.1</code>、<code>/api/shutdown</code> → exit 0</li>
+<li>実機 EXE 1600×1080 ヘッドレス Edge 視覚＆ジオメトリ監査（Dark+JP / Dark+EN / Light+EN）: 全 39 SVG テキスト要素で <code>svgIssues: []</code>（潰れ・重なり・はみ出し 0 件）、<code>htmlIssues: []</code>、EN モード <code>jpLeaks: []</code></li>
+</ul>
+<hr />
+<h1>Model-Genome v1.1.0（UI リブランド・構成図・i18n）</h1>
+<h3>概要</h3>
+<p>Plan Phase 12: ブランド <code>Model-Genome</code>（v1.1.0）、<code>web/schematic.js</code> 静的構成図、<code>web/i18n.js</code> JP/EN、<code>styles.css</code> サーフェス階層、<code>dist/Model-Genome.exe</code>。パッケージ <code>llm_dna</code>・CLI <code>llm-dna</code> 互換維持。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>pyproject.toml</code> / <code>llm_dna/cli.py</code> / <code>broker/app.py</code> / <code>report_export.py</code> / <code>scripts/build_exe.py</code></li>
+<li><code>web/index.html</code> / <code>app.js</code> / <code>styles.css</code> / 新規 <code>i18n.js</code> / <code>schematic.js</code></li>
+<li><code>CHANGELOG.md</code> / <code>README*.md</code> / <code>docs/PHASE-12-model-genome-ui.md</code> / <code>docs/assets/banner.svg</code> / <code>.cursor/カタログ.html</code></li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>node --check</code> web/*.js — OK</li>
+<li><code>python -m pytest -q</code> — 93 passed</li>
+<li><code>python TEST.py</code> — PROBE-01〜21 ALL PASSED</li>
+<li><code>dist/Model-Genome.exe --version</code> → 1.1.0</li>
+<li>ブラウザ: Model-Genome・v1.1.0・構成図ノード・JP/EN・Light テーマ確認</li>
+</ul>
+<hr />
+<h1>LLM-DNA v1.0.0（Phase 08–11 完成）</h1>
+<h3>概要</h3>
+<p>Plan Phase 08–11 を実装: <code>read_tensor_slice</code> / Q4_0・Q4_K・Q6_K <code>dequant</code> / <code>vocab_probe</code>、MoE <code>affinity_method</code>、埋め込み差分拒否プローブ、<code>references/store.py</code> と <code>/api/references/*</code>・DNA 登録 UI、<code>report_export</code>・<code>history</code>・出力/履歴 UI、PROBE-18〜21・<code>test_v09</code>/<code>test_v10</code>/<code>test_ui_e2e</code>。版 <code>1.0.0</code>、<code>pytest</code> 93 passed、<code>TEST.py</code> 全 PROBE、user-stories fail=0。</p>
+<h3>検証</h3>
+<ul>
+<li><code>python -m pytest -q</code> — 93 passed</li>
+<li><code>python TEST.py</code> — PROBE-01〜21 ALL PASSED</li>
+<li><code>python scripts/run-user-story-tests.py</code> — exit 0</li>
+<li><code>node --check web/app.js</code> — OK</li>
+<li><code>dist/LLM-DNA.exe --version</code> → 1.0.0；ヘッドレス <code>/api/version</code>・<code>/api/references</code>・<code>/api/history</code>・<code>/api/shutdown</code> スモーク OK</li>
+</ul>
+<hr />
 <h1>LLM-DNA v0.8.2（GitHub Private 保管 &amp; JP/EN README 刷新）</h1>
 <h3>概要</h3>
 <p><code>H:\CURSOR\LLM-DNA</code> に重み・PyInstaller 成果物除外の <code>.gitignore</code> を追加し、GitHub Private リポジトリ（<code>matrix9neonebuchadnezzar2199-sketch/LLM-DNA</code>）へ初期 push（<code>d2c0c22</code>）＋<code>.cursor/カタログ.html</code> の <code>repo</code> URL を同期。続いて <code>docs/assets/banner.svg</code>・日本語正本 <code>README.md</code>・完全対訳 <code>README.en.md</code> を新設し、HTML タグ／GitHub Alerts／明示アンカー目次／Mermaid 構成図・Weight Space Labs Theta 概要・Theta 単体では配布 LLM 解析に使えない 5 つの障壁とハイブリッド設計の経緯・Stage 0/1/2 と <code>worker.py</code> の仕組み・起動/EXE/CLI/Theta 導入手順・全 17 API・公式リンク＆BibTeX を整備（<code>1d2c712</code>）。</p>

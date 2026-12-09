@@ -2,6 +2,55 @@
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-09
+
+### Fixed
+
+- Stage 2 単体解析（`deep_verify=True`）と厳密登録（`--enroll --deep`）のテンソル全量ハッシュを、ファイル全体の `mmap` 走査から 4 MiB ストリーム読込（`blake2b_streaming`）へ変更。実機 51 GB GGUF で 4 秒（約 2 GB）走査時のワーキングセット増加が mmap 方式の 2,027 MiB から 62 MiB に減少（mmap 方式は読んだ量と 1:1 で増え、全量では空き RAM をほぼ使い切る）。ダイジェストは従来と同一
+- Stage 2 の進捗とキャンセルをテンソル単位から 4 MiB チャンク単位へ細分化（26.8 GB の単一テンソルでも進捗が進み、即座に止まる）。ハッシュ後のプローブ間にもキャンセル確認を追加
+- `Q2_0`（ggml `GGML_TYPE_Q2_0 = 42`）のブロック定義を `(32, 10)` から公式 `block_q2_0` の `(64, 18)` へ修正。実機 GGUF で 9 テンソルが次のテンソルへ 26,214,400 B ずつ食い込み、blake2b が誤っていた
+- キャンセル直後に旧スレッドが動いたまま次の Stage 2 を受け付ける競合を修正（スレッド終了まで `cancelling` として同時実行枠を占有）
+- Stage 2 失敗時の `error` に例外型名を含め、`MemoryError` でも空文字にならないよう修正。`BaseException` でもジョブが `running` のまま残らない
+- 進捗ポーリングが 1 回の取得失敗で追跡を打ち切る問題を修正（連続 5 回まで再試行、404 は即終了）。結果描画の例外を通信エラーと分離。初回で完了したときにタイマーが空回りする問題を修正
+- Stage 2 実行中に別ファイルを Stage 1 解析すると、完了時に古い結果で画面が上書きされる問題を修正（表示世代とパスで照合）
+
+### Added
+
+- 永続ログ `models/model-genome.log`（2 MiB × 2 世代ローテーション、UTF-8）。起動・未捕捉例外（`sys.excepthook` / `threading.excepthook`）・Stage 2 の開始/完了/失敗/キャンセル・ウィンドウ終了理由を記録。ネイティブクラッシュ時の C/Python スタックは `faulthandler` で `models/model-genome-crash.log` へ
+- Stage 2 実行中にウィンドウを閉じようとすると確認ダイアログを表示（既定は「いいえ」）。閉じる場合はジョブをキャンセルしてから終了
+- `GET /api/jobs`（`result` を含まないジョブ一覧）と `AsyncJobStatus.target_paths`。画面再読込時に実行中の Stage 2 へ自動再接続
+- Stage 2 の完了結果を解析履歴へ保存（`deep-analyze` / `deep-compare`）
+- GGUF のテンソル範囲の重なり検出（`GGUFFile.overlap_warnings`）。判定は変えず notes に警告として出す
+
+## [1.1.1] - 2026-12-09
+
+### Changed
+
+- 構成図を大型の水平パイプライン＋下部エキスパート構成パネルへ再レイアウト、ビジュアルを刷新
+- UI 文言の JP/EN 対応範囲を全画面・サイドバー・ドロワー中心に拡大
+
+## [1.1.0] - 2026-12-09
+
+### Added
+
+- ブランド表示 **Model-Genome**（CLI `model-genome` エイリアス、`dist/Model-Genome.exe`）
+- 概要画面上部の 2D インタラクティブ SVG 構成図（ホバー要約・クリックでドロワー／エキスパート連動）
+- 右上 JP / EN 言語切替（`localStorage` 永続化）
+
+### Changed
+
+- Dark / Light テーマのサーフェス階層トークンとカードコントラストを全面改善
+
+## [1.0.0] - 2026-12-09
+
+### Added
+
+- GGUF Q4_0 / Q4_K / Q6_K 行デコード、`read_tensor_slice`、`vocab_probe` による真・語彙 MoE 親和性と埋め込み由来の拒否方向プローブ
+- ローカル基準指紋 DB（`--enroll` / `/api/references/*`）と DNA 鑑定ビュー登録 UI
+- JSON / 自己完結 HTML レポート（`--out-json` / `--out-html` / `/api/export/html`）と解析履歴（最大 50 件）
+- オープンファミリー構造指紋の拡充、PROBE-18〜21、DNA-016〜019、UI E2E 自動テスト
+- Phase 08–11 設計ドキュメント
+
 ## [0.8.2] - 2026-12-09
 
 ### Removed

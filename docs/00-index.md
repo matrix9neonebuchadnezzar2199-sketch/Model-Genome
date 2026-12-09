@@ -1,6 +1,6 @@
-# LLM-DNA 設計書索引（00-index）
+# Model-Genome（LLM-DNA リポジトリ）設計書索引（00-index）
 
-配布 LLM 重み（GGUF / safetensors / LoRA / `.pt`・`.bin`）を**推論実行せず**に静的検査するローカル解析ツール `LLM-DNA` の全体設計および Phase 別実装計画の正本索引です。
+配布 LLM 重み（GGUF / safetensors / LoRA / `.pt`・`.bin`）を**推論実行せず**に静的検査するローカル解析ツール **Model-Genome**（表示名。リポジトリ `LLM-DNA` / パッケージ `llm_dna`）の全体設計および Phase 別実装計画の正本索引です。
 
 ## 全体設計
 
@@ -20,6 +20,11 @@
 | Phase 05 | [PHASE-05-portable-exe.md](./PHASE-05-portable-exe.md) | 完了 (v0.5) | `grok-4.7-high` / `claude-opus-5-5-high` |
 | Phase 06 | [PHASE-06-progressive-and-accuracy.md](./PHASE-06-progressive-and-accuracy.md) | 完了 (v0.7) | `grok-4.7-high` / `claude-opus-5-5-high` |
 | Phase 07 | [PHASE-07-runtime-and-precision.md](./PHASE-07-runtime-and-precision.md) | 完了 (v0.8) | `grok-4.7-high` / `claude-opus-5-5-high` |
+| Phase 08 | [PHASE-08-dequant-and-probes.md](./PHASE-08-dequant-and-probes.md) | 完了 (v1.0) | 量子化行デコード・真語彙 MoE・拒否プローブ |
+| Phase 09 | [PHASE-09-reference-enrollment.md](./PHASE-09-reference-enrollment.md) | 完了 (v1.0) | ローカル指紋登録 API/UI |
+| Phase 10 | [PHASE-10-export-and-history.md](./PHASE-10-export-and-history.md) | 完了 (v1.0) | HTML/JSON 出力・履歴 |
+| Phase 11 | [PHASE-11-v1-release.md](./PHASE-11-v1-release.md) | 完了 (**v1.0.0**) | QA・EXE・文書同期 |
+| Phase 12 | [PHASE-12-model-genome-ui.md](./PHASE-12-model-genome-ui.md) | 完了 (**v1.1.0**) | リブランド・構成図・i18n・コントラスト |
 
 ## 設計ボード・QA・履歴
 
