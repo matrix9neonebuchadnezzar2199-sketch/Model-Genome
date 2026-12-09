@@ -1,7 +1,7 @@
 [project]
 name = "llm-dna"
-version = "0.8.2"
-description = "Static inspection for distributed LLM weights (no inference, no pickle execution)"
+version = "1.1.2"
+description = "Model-Genome — static weight inspection (no inference, no pickle execution)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,7 @@ dev = ["pytest>=8.3.0", "httpx>=0.27.0"]
 
 [project.scripts]
 llm-dna = "llm_dna.cli:main"
+model-genome = "llm_dna.cli:main"
 
 [build-system]
 requires = ["hatchling"]

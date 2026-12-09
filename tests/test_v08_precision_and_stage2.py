@@ -154,7 +154,12 @@ def test_start_deep_compare_cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     assert entered.wait(2.0)
     assert cancel_job(job_id) is True
     assert finished.wait(3.0)
+    # v1.1.2: スレッドが抜けるまでは cancelling。終端の cancelled を待つ。
+    deadline = time.monotonic() + 3.0
     job = get_job(job_id)
+    while job is not None and job.status != "cancelled" and time.monotonic() < deadline:
+        time.sleep(0.01)
+        job = get_job(job_id)
     assert job is not None
     assert job.status == "cancelled"
 

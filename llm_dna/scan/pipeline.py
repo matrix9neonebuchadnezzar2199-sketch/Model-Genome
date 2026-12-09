@@ -374,6 +374,11 @@ def _architecture_from_primary_shard(shard_path: Path) -> tuple[object, str | No
         return None, str(exc)
 
 
+def _raise_if_cancelled(cancel_check: Callable[[], bool] | None) -> None:
+    if cancel_check is not None and cancel_check():
+        raise InterruptedError("cancelled")
+
+
 def analyze_path(
     path: str,
     *,
@@ -434,9 +439,13 @@ def analyze_path(
             cancel_check=cancel_check,
         )
         notes.extend(lin_notes)
+        # ハッシュ後の各プローブは数秒かかる。キャンセル直後に次ジョブと重ならないよう区切りで見る。
+        _raise_if_cancelled(cancel_check)
         patch, sparkline, layer_projections, patch_notes = scan_patches_by_layer(p, mm, gf)
         notes.extend(patch_notes)
+        _raise_if_cancelled(cancel_check)
         experts, expert_summary = map_experts(gf, mm) if gf else ([], ExpertAnalysisSummary())
+        _raise_if_cancelled(cancel_check)
         # キャンセルは InterruptedError のまま出す。finally が mmap とハンドルを閉じる。
         theta = run_theta_panel(
             p,

@@ -12,11 +12,23 @@ from pydantic import BaseModel, Field
 from llm_dna import file_dialog
 from llm_dna.paths import ensure_models_dir, list_model_files, references_dir, resolve_model_path, web_dir
 from llm_dna.scan.compare import compare_models
-from llm_dna.scan.jobs import JobBusyError, cancel_job, get_job, start_deep_analyze, start_deep_compare
+from llm_dna.scan.jobs import (
+    JobBusyError,
+    active_jobs,
+    cancel_job,
+    get_job,
+    list_jobs,
+    start_deep_analyze,
+    start_deep_compare,
+)
 from llm_dna.scan.pipeline import analyze_path
 from llm_dna.scan.theta_adapter import diagnose_theta_gate
 from llm_dna.theta import manager as theta_manager
 from llm_dna.theta.prefs import set_active_variant
+from llm_dna.history import delete_entry, get_entry, list_entries, record_analysis, record_compare
+from llm_dna.report_export import render_analysis_html, render_compare_html
+from llm_dna.references.store import delete_user_reference, enroll_model, list_user_references
+from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
 from llm_dna.version import __version__
 
 logger = logging.getLogger(__name__)
@@ -61,6 +73,18 @@ class ThetaVariantRequest(BaseModel):
     variant_id: str = Field(..., description="theta-200M | theta-1B | theta-3B")
 
 
+class EnrollReferenceRequest(BaseModel):
+    path: str
+    model_id: str
+    repo: str = ""
+    deep: bool = False
+
+
+class ExportHtmlRequest(BaseModel):
+    kind: str = Field(..., description="analyze | compare")
+    payload: dict
+
+
 def create_app() -> FastAPI:
     # 書込不可でも import 自体は落とさない。一覧 API が同じ作成を再試行する。
     try:
@@ -68,7 +92,7 @@ def create_app() -> FastAPI:
     except OSError:
         logger.warning("could not create models directory", exc_info=True)
 
-    app = FastAPI(title="LLM-DNA", version=__version__)
+    app = FastAPI(title="Model-Genome", version=__version__)
     # 任意のローカルパスを読む API。外部サイトから叩かれて結果を読まれないよう loopback だけ許す。
     app.add_middleware(
         CORSMiddleware,
@@ -159,6 +183,27 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=500, detail=str(exc)) from exc
         return {"path": selected, "cancelled": selected is None}
 
+    @app.get("/api/references")
+    def references_list():
+        return {"user": list_user_references()}
+
+    @app.post("/api/references/enroll")
+    def references_enroll(body: EnrollReferenceRequest):
+        try:
+            result = enroll_model(body.path, body.model_id, repo=body.repo, deep=body.deep)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return result
+
+    @app.delete("/api/references/{model_id:path}")
+    def references_delete(model_id: str):
+        try:
+            if not delete_user_reference(model_id):
+                raise HTTPException(status_code=404, detail="not found")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"deleted": model_id}
+
     @app.post("/api/analyze")
     def analyze(body: AnalyzeRequest):
         try:
@@ -171,6 +216,7 @@ def create_app() -> FastAPI:
             result = analyze_path(str(model_path))
         except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        record_analysis(result, path=str(model_path))
         return result.model_dump()
 
     @app.post("/api/jobs/deep-analyze")
@@ -202,6 +248,11 @@ def create_app() -> FastAPI:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"job_id": job_id}
 
+    @app.get("/api/jobs")
+    def jobs_list():
+        # 画面の再読込後に実行中ジョブへ再接続するための一覧。重い result は含めない。
+        return {"jobs": list_jobs()}
+
     @app.get("/api/jobs/{job_id}")
     def jobs_get(job_id: str):
         job = get_job(job_id)
@@ -229,12 +280,48 @@ def create_app() -> FastAPI:
         if path_a.resolve() == path_b.resolve():
             raise HTTPException(status_code=400, detail="path_a and path_b must be different")
         try:
-            return compare_models(str(path_a), str(path_b)).model_dump()
+            cmp = compare_models(str(path_a), str(path_b))
         except (ValueError, OSError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        record_compare(cmp, path_a=str(path_a), path_b=str(path_b))
+        return cmp.model_dump()
+
+    @app.get("/api/history")
+    def history_list():
+        return {"entries": list_entries()}
+
+    @app.get("/api/history/{entry_id}")
+    def history_get(entry_id: str):
+        entry = get_entry(entry_id)
+        if entry is None:
+            raise HTTPException(status_code=404, detail="not found")
+        return entry
+
+    @app.delete("/api/history/{entry_id}")
+    def history_delete(entry_id: str):
+        if not delete_entry(entry_id):
+            raise HTTPException(status_code=404, detail="not found")
+        return {"deleted": entry_id}
+
+    @app.post("/api/export/html")
+    def export_html(body: ExportHtmlRequest):
+        kind = body.kind.strip().lower()
+        try:
+            if kind == "analyze":
+                model = InspectionJobResult.model_validate(body.payload)
+                text = render_analysis_html(model)
+            elif kind == "compare":
+                model = ModelCompareResult.model_validate(body.payload)
+                text = render_compare_html(model)
+            else:
+                raise HTTPException(status_code=400, detail="kind must be analyze or compare")
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"html": text}
 
     @app.post("/api/shutdown")
     def shutdown():
+        logger.info("shutdown requested via /api/shutdown (active Stage 2 jobs: %s)", active_jobs())
         hook = _shutdown_hook
         if hook is not None:
             timer = threading.Timer(0.2, hook)

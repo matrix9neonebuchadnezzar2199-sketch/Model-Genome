@@ -51,6 +51,8 @@ def run_security_guard(path: Path, mm: mmap.mmap | None) -> tuple[SecurityAssess
         except ValueError as exc:
             return SecurityAssessment.structure_anomaly, [str(exc)]
         issues = gf.validate_bounds()
+        # 重なりは型表の誤りでも起きる。判定は変えず、警告として notes にだけ残す。
+        notes.extend(gf.overlap_warnings())
         tpl = gf.metadata.get("tokenizer.chat_template")
         template_bad = False
         if isinstance(tpl, str):

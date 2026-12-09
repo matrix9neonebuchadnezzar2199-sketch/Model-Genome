@@ -10,6 +10,53 @@ def _pack_str(s: str) -> bytes:
     return struct.pack("<Q", len(b)) + b
 
 
+def _pack_metadata_value(value: str | list[str]) -> bytes:
+    """GGUF string、または string 配列 1 個分の型タグ付きペイロード。"""
+    if isinstance(value, str):
+        return struct.pack("<I", 8) + _pack_str(value)
+    payload = struct.pack("<IIQ", 9, 8, len(value))
+    for item in value:
+        payload += _pack_str(item)
+    return payload
+
+
+def write_gguf(
+    path: Path,
+    *,
+    metadata: dict[str, str | list[str]] | None = None,
+    tensors: list[tuple[str, list[int], int, bytes]],
+    alignment: int = 32,
+) -> None:
+    """Write a GGUF v3 file with caller-supplied metadata and tensor payloads.
+
+    Args:
+        path: Destination path.
+        metadata: KV map. Values are strings or string arrays (tokenizer tokens).
+        tensors: ``(name, shape, ggml_type_id, payload)`` in file order.
+        alignment: Data-section alignment. Defaults to 32, matching the reader.
+    """
+    kv = dict(metadata or {"general.architecture": "test"})
+    header = bytearray()
+    header += struct.pack("<I", 0x46554747)
+    header += struct.pack("<IQQ", 3, len(tensors), len(kv))
+    for key, value in kv.items():
+        header += _pack_str(key)
+        header += _pack_metadata_value(value)
+    offset = 0
+    for name, shape, type_id, _payload in tensors:
+        header += _pack_str(name)
+        header += struct.pack("<I", len(shape))
+        header += struct.pack(f"<{len(shape)}Q", *shape)
+        header += struct.pack("<IQ", type_id, offset)
+        offset += len(_payload)
+    pad = (alignment - (len(header) % alignment)) % alignment
+    header += b"\x00" * pad
+    blob = bytes(header)
+    for _name, _shape, _type_id, payload in tensors:
+        blob += payload
+    path.write_bytes(blob)
+
+
 def write_minimal_gguf(
     path: Path,
     *,

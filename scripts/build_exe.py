@@ -1,4 +1,4 @@
-"""Build dist/LLM-DNA.exe and seed the external models directory.
+"""Build dist/Model-Genome.exe and seed the external models directory.
 
 Run from a checkout::
 
@@ -92,7 +92,7 @@ def _pyinstaller_command(repo: Path) -> list[str]:
         "--onefile",
         "--noconsole",
         "--name",
-        "LLM-DNA",
+        "Model-Genome",
         "--clean",
         "--noconfirm",
         "--distpath",

@@ -100,7 +100,7 @@ def test_frozen_bundle_root_and_app_root(tmp_path: Path, monkeypatch) -> None:
 
     bundle = tmp_path / "_MEIPASS"
     bundle.mkdir()
-    exe = tmp_path / "dist" / "LLM-DNA.exe"
+    exe = tmp_path / "dist" / "Model-Genome.exe"
     exe.parent.mkdir()
     monkeypatch.setattr(sys, "frozen", True, raising=False)
     monkeypatch.setattr(sys, "_MEIPASS", str(bundle), raising=False)

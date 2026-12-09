@@ -242,6 +242,78 @@
       ],
       "tensor_hashes": {}
     },
+    "open/llama3-8b-struct": {
+      "display_name": "open/llama3-8b-struct",
+      "arch": "llama",
+      "tensors": 292,
+      "bytes": 4920000000,
+      "expert_bytes": { "Q4_K": 4200000000, "F16": 120000000 },
+      "repo": "meta-llama/Meta-Llama-3-8B-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/qwen2-7b-struct": {
+      "display_name": "open/qwen2-7b-struct",
+      "arch": "qwen2",
+      "tensors": 339,
+      "bytes": 4500000000,
+      "expert_bytes": { "Q4_K": 3900000000 },
+      "repo": "Qwen/Qwen2-7B-Instruct-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/qwen3-14b-struct": {
+      "display_name": "open/qwen3-14b-struct",
+      "arch": "qwen3",
+      "tensors": 443,
+      "bytes": 9000000000,
+      "expert_bytes": { "Q4_K": 8200000000 },
+      "repo": "Qwen/Qwen3-14B-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/gemma2-9b-struct": {
+      "display_name": "open/gemma2-9b-struct",
+      "arch": "gemma2",
+      "tensors": 314,
+      "bytes": 5800000000,
+      "expert_bytes": { "Q4_K": 5100000000 },
+      "repo": "google/gemma-2-9b-it-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/gemma3-12b-struct": {
+      "display_name": "open/gemma3-12b-struct",
+      "arch": "gemma3",
+      "tensors": 378,
+      "bytes": 7500000000,
+      "expert_bytes": { "Q4_K": 6900000000 },
+      "repo": "google/gemma-3-12b-it-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/deepseek2-16b-struct": {
+      "display_name": "open/deepseek2-16b-struct",
+      "arch": "deepseek2",
+      "tensors": 512,
+      "bytes": 11000000000,
+      "expert_bytes": { "Q4_K": 9800000000 },
+      "repo": "deepseek-ai/DeepSeek-V2-Lite-GGUF",
+      "tensor_hashes": {}
+    },
+    "open/phi3-mini-struct": {
+      "display_name": "open/phi3-mini-struct",
+      "arch": "phi3",
+      "tensors": 195,
+      "bytes": 2400000000,
+      "expert_bytes": { "Q4_K": 2100000000 },
+      "repo": "microsoft/Phi-3-mini-4k-instruct-gguf",
+      "tensor_hashes": {}
+    },
+    "open/mistral-7b-struct": {
+      "display_name": "open/mistral-7b-struct",
+      "arch": "mistral",
+      "tensors": 291,
+      "bytes": 4300000000,
+      "expert_bytes": { "Q4_K": 3800000000 },
+      "repo": "mistralai/Mistral-7B-Instruct-v0.3-GGUF",
+      "tensor_hashes": {}
+    },
     "qwen4/UD-Q4_K_XL": {
       "display_name": "qwen4/UD-Q4_K_XL",
       "arch": "qwen4exp",

@@ -135,6 +135,7 @@ class ExpertAnalysisSummary(BaseModel):
     router_entropy: float = 0.0
     genre_distribution: dict[str, int] = Field(default_factory=dict)
     high_impact_count: int = 0
+    affinity_method: str = "vocab_embedding"
     note: str = "静的語彙親和性による推定（実推論発火率ではありません）"
 
 
@@ -175,12 +176,15 @@ class ShardInfo(BaseModel):
 class AsyncJobStatus(BaseModel):
     job_id: str
     kind: str = ""
-    status: str = "queued"  # queued | running | completed | cancelled | failed
+    # queued | running | cancelling | completed | cancelled | failed
+    # cancelling はキャンセル要求後、ワーカースレッドが抜けるまで。同時実行枠を占有し続ける。
+    status: str = "queued"
     progress_pct: float = 0.0
     bytes_processed: int = 0
     current_label: str = ""
     result: dict[str, Any] | None = None
     error: str | None = None
+    target_paths: list[str] = Field(default_factory=list)
 
 
 class InspectionJobResult(BaseModel):

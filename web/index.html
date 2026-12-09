@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>LLM-DNA</title>
+  <title>Model-Genome</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -17,17 +17,21 @@
       <span class="theta-dot" aria-hidden="true"></span>
       <span id="analysis-stage-text">Stage 1</span>
     </button>
-    <input type="text" id="path-input" class="path-input" placeholder="分析対象モデルを選択、またはパスを入力" aria-label="モデルパス" autocomplete="off" />
-    <button type="button" class="btn-ghost" id="pick-file-btn" title="ファイルダイアログから分析対象モデルを選択">📂 ファイル選択</button>
-    <button type="button" class="btn-primary" id="analyze-btn">DNA分析</button>
-    <button type="button" class="btn-ghost" id="theme-btn" title="テーマ">☀/☾</button>
-    <button type="button" class="btn-ghost" id="font-up" title="文字を大きく">A+</button>
-    <button type="button" class="btn-ghost" id="font-down" title="文字を小さく">A−</button>
+    <input type="text" id="path-input" class="path-input" data-i18n-placeholder="topbar.path.placeholder" placeholder="分析対象モデルを選択、またはパスを入力" aria-label="モデルパス" autocomplete="off" />
+    <button type="button" class="btn-ghost" id="pick-file-btn" data-i18n="topbar.pick" data-i18n-title="topbar.pick" title="ファイルダイアログから分析対象モデルを選択">📂 ファイル選択</button>
+    <button type="button" class="btn-primary" id="analyze-btn" data-i18n="topbar.analyze">DNA分析</button>
+    <div class="lang-switch" id="lang-switch" role="group" aria-label="Language">
+      <button type="button" data-lang="ja" class="active">JP</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+    <button type="button" class="btn-ghost" id="theme-btn" data-i18n-title="topbar.theme" title="テーマ">☀/☾</button>
+    <button type="button" class="btn-ghost" id="font-up" data-i18n-title="topbar.fontUp" title="文字を大きく">A+</button>
+    <button type="button" class="btn-ghost" id="font-down" data-i18n-title="topbar.fontDown" title="文字を小さく">A−</button>
   </header>
   <div class="layout" id="layout">
     <aside class="sidebar" id="sidebar">
       <div class="brand">
-        <h1>LLM-DNA</h1>
+        <h1 data-i18n="brand.name">Model-Genome</h1>
         <p class="version" id="app-version">v…</p>
         <button type="button" class="theta-pill sidebar-theta missing" id="sidebar-theta-pill" title="Theta 分析モデルの稼働状態">
           <span class="theta-dot" aria-hidden="true"></span>
@@ -35,35 +39,35 @@
         </button>
       </div>
       <nav class="nav" id="nav-views" aria-label="ビュー"></nav>
-      <button type="button" class="nav-settings-btn" id="open-settings-btn" title="分析用モデル（Theta）のダウンロードと配置">⚙ 設定</button>
+      <button type="button" class="nav-settings-btn" id="open-settings-btn" data-i18n="sidebar.settings" title="分析用モデル（Theta）のダウンロードと配置">⚙ 設定</button>
       <section class="card" id="sidebar-sec-card">
         <div class="card-row">
-          <h2>🛡 セキュリティ検査</h2>
-          <button type="button" class="btn-ghost small" id="open-sec-btn">詳細 →</button>
+          <h2 data-i18n="sidebar.sec">🛡 セキュリティ検査</h2>
+          <button type="button" class="btn-ghost small" id="open-sec-btn" data-i18n="sidebar.secDetail">詳細 →</button>
         </div>
         <div class="sec-mini-list" id="sidebar-sec-list"></div>
       </section>
       <section class="card" id="meta-card" aria-live="polite">
-        <h2>諸元</h2>
+        <h2 data-i18n="sidebar.meta">諸元</h2>
         <pre id="meta-body">ファイルを選択して DNA分析 を実行してください。</pre>
-        <button type="button" class="btn-ghost small" id="deep-verify-btn" hidden title="全テンソル blake2b 厳密検証（バックグラウンド）">▶ Stage 2 厳密検証</button>
+        <button type="button" class="btn-ghost small" id="deep-verify-btn" hidden data-i18n="meta.deepVerify" title="全テンソル blake2b 厳密検証（バックグラウンド）">▶ Stage 2 厳密検証</button>
         <div id="job-progress" class="job-progress" hidden>
           <div class="job-progress-bar"><span id="job-progress-fill"></span></div>
           <p class="muted small" id="job-progress-label">—</p>
-          <button type="button" class="btn-ghost small" id="job-cancel-btn">キャンセル</button>
+          <button type="button" class="btn-ghost small" id="job-cancel-btn" data-i18n="meta.jobCancel">キャンセル</button>
         </div>
-        <button type="button" class="btn-ghost small" id="copy-hash" disabled>📋 ハッシュをコピー</button>
+        <button type="button" class="btn-ghost small" id="copy-hash" disabled data-i18n="meta.hashCopy">📋 ハッシュをコピー</button>
       </section>
       <section class="card">
-        <h2>エキスパート配置（静的推定）</h2>
+        <h2 data-i18n="sidebar.expertPreview">エキスパート配置（静的推定）</h2>
         <div class="expert-grid" id="expert-preview"></div>
       </section>
       <div class="sidebar-footer" id="sidebar-footer">
-        <button type="button" class="btn-danger" id="shutdown-btn" title="バックエンドを終了">⏻ 終了</button>
+        <button type="button" class="btn-danger" id="shutdown-btn" data-i18n-title="sidebar.shutdown" title="バックエンドを終了" data-i18n="sidebar.shutdown">⏻ 終了</button>
         <div class="shutdown-confirm" id="shutdown-confirm" hidden>
-          <span>終了しますか？</span>
-          <button type="button" class="btn-danger small" id="shutdown-yes">はい</button>
-          <button type="button" class="btn-ghost small" id="shutdown-no">戻す</button>
+          <span data-i18n="sidebar.shutdownAsk">終了しますか？</span>
+          <button type="button" class="btn-danger small" id="shutdown-yes" data-i18n="sidebar.shutdownYes">はい</button>
+          <button type="button" class="btn-ghost small" id="shutdown-no" data-i18n="sidebar.shutdownNo">戻す</button>
         </div>
       </div>
       <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="サイドバー折畳" aria-expanded="true">▼</button>
@@ -73,42 +77,81 @@
 
       <section id="view-overview">
         <header class="center-header">
-          <h2>概要</h2>
-          <p class="muted">DNA 一致・セキュリティ・検査規模・MoE 改変を分けて表示します。危険度は 1 本の％に畳みません。</p>
+          <h2 data-i18n="overview.title">概要</h2>
+          <p class="muted" data-i18n="overview.lead">DNA 一致・セキュリティ・検査規模・MoE 改変を分けて表示します。危険度は 1 本の％に畳みません。</p>
         </header>
+        <section class="card schematic-card" id="overview-schematic-card">
+          <div class="card-row">
+            <h2 data-i18n="schematic.title">モデル構成（静的解析マップ）</h2>
+            <span class="mode-pill" id="schematic-mode-pill">—</span>
+          </div>
+          <div class="schematic-legend">
+            <span><span class="legend-dot" style="background:#34d399"></span> <span data-i18n="schematic.legend.ok">正常</span></span>
+            <span><span class="legend-dot" style="background:#fb7185"></span> <span data-i18n="schematic.legend.mod">改変</span></span>
+            <span><span class="legend-dot" style="background:#fbbf24"></span> <span data-i18n="schematic.legend.warn">警告</span></span>
+            <span class="muted" data-i18n="schematic.legend.hint">ホバーで要約・クリックで詳細</span>
+          </div>
+          <div class="schematic-layout">
+            <div class="schematic-stage">
+              <div class="schematic-main" id="schematic-main">
+                <div class="schematic-popover" id="schematic-popover"></div>
+              </div>
+              <div class="schematic-empty" id="schematic-empty" hidden></div>
+            </div>
+            <div class="schematic-bottom">
+              <div class="mini-panel schematic-expert-panel">
+                <h3 class="small" data-i18n="schematic.donut">エキスパート構成</h3>
+                <div id="schematic-donut" class="schematic-donut-host"></div>
+              </div>
+              <div class="mini-panel schematic-depth-panel">
+                <h3 class="small" data-i18n="schematic.depth">層スキャン・セキュリティ</h3>
+                <div id="schematic-depth"></div>
+              </div>
+            </div>
+          </div>
+        </section>
         <div class="kpi-row">
-          <article class="kpi"><div class="k">最有力 DNA 一致率</div><div class="v" id="kpi-dna">—</div></article>
-          <article class="kpi"><div class="k">セキュリティ検出件数</div><div class="v" id="kpi-sec">—</div></article>
-          <article class="kpi"><div class="k">検査テンソル数</div><div class="v" id="kpi-tensors">—</div></article>
-          <article class="kpi"><div class="k">MoE 改変セル数</div><div class="v" id="kpi-moe">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="kpi.dna">最有力 DNA 一致率</div><div class="v" id="kpi-dna">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="kpi.sec">セキュリティ検出件数</div><div class="v" id="kpi-sec">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="kpi.tensors">検査テンソル数</div><div class="v" id="kpi-tensors">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="kpi.moe">MoE 改変セル数</div><div class="v" id="kpi-moe">—</div></article>
         </div>
         <section class="card">
           <div class="card-row">
-            <h2>DNA 鑑定サマリ</h2>
-            <button type="button" class="btn-ghost small" id="btn-open-dna">Top-5 詳細 →</button>
+            <h2 data-i18n="overview.dnaSummary">DNA 鑑定サマリ</h2>
+            <button type="button" class="btn-ghost small" id="btn-open-dna" data-i18n="overview.dnaTop5">Top-5 詳細 →</button>
           </div>
           <p id="overview-dna-primary" class="dna-primary">未解析</p>
           <div class="dna-comp-bar" id="overview-comp-bar"></div>
           <div class="dna-comp-legend" id="overview-comp-legend"></div>
         </section>
         <section class="card">
-          <h2>5軸サマリ</h2>
+          <h2 data-i18n="overview.axes">5軸サマリ</h2>
           <dl class="axis-list" id="overview-axes"></dl>
         </section>
         <section class="card">
-          <h2>ファイル不変ガード</h2>
-          <div id="overview-guard"><p class="muted">解析後に前後 SHA-256 を表示します。</p></div>
+          <h2 data-i18n="overview.guard">ファイル不変ガード</h2>
+          <div id="overview-guard"><p class="muted" data-i18n="overview.guardHint">解析後に前後 SHA-256 を表示します。</p></div>
         </section>
         <section class="card">
-          <h2>Gate C1 / C2 / C3</h2>
-          <div id="overview-gates"><p class="muted">診断を取得しています。</p></div>
+          <h2 data-i18n="overview.gates">Gate C1 / C2 / C3</h2>
+          <div id="overview-gates"><p class="muted" data-i18n="overview.gatesHint">診断を取得しています。</p></div>
+        </section>
+        <section class="card" id="export-history-card">
+          <h2 data-i18n="overview.export">レポート出力・解析履歴</h2>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn-export-json" disabled data-i18n="overview.exportJson">JSON ダウンロード</button>
+            <button type="button" class="btn" id="btn-export-html" disabled data-i18n="overview.exportHtml">HTML レポート</button>
+            <button type="button" class="btn-ghost small" id="btn-refresh-history" data-i18n="overview.refreshHistory">履歴を更新</button>
+          </div>
+          <ul class="history-list" id="history-list"><li class="muted" data-i18n="overview.historyEmpty">履歴はありません。</li></ul>
         </section>
       </section>
 
       <section id="view-architecture" hidden>
         <header class="center-header">
-          <h2>アーキテクチャ</h2>
-          <p class="muted">embed / ple / blocks / norm / head。カードを選ぶと右ドロワーが連動します。</p>
+          <h2 data-i18n="arch.title">アーキテクチャ</h2>
+          <p class="muted" data-i18n="arch.lead">embed / ple / blocks / norm / head。カードを選ぶと右ドロワーが連動します。</p>
         </header>
         <div class="flow" id="flow-canvas"></div>
       </section>
@@ -116,7 +159,7 @@
       <section id="view-dna" hidden>
         <section class="card dna-card" id="dna-match-card">
           <div class="dna-card-hd">
-            <h2>🧬 DNA 鑑定結果（近縁モデル Top-5 ＋ DNA 組成）</h2>
+            <h2 data-i18n="dna.cardTitle">🧬 DNA 鑑定結果（近縁モデル Top-5 ＋ DNA 組成）</h2>
             <span class="dna-primary" id="dna-primary-badge">未解析</span>
           </div>
           <p class="muted" id="dna-method"></p>
@@ -125,10 +168,32 @@
           <div class="table-wrap">
             <table class="dna-table" id="dna-table">
               <thead>
-                <tr><th>#</th><th>近縁モデル</th><th>一致 / 類似度</th><th>照合根拠</th><th>詳細</th></tr>
+                <tr><th data-i18n="dna.table.rank">#</th><th data-i18n="dna.table.model">近縁モデル</th><th data-i18n="dna.table.match">一致 / 類似度</th><th data-i18n="dna.table.method">照合根拠</th><th data-i18n="dna.table.detail">詳細</th></tr>
               </thead>
               <tbody id="dna-table-body">
-                <tr><td colspan="5" class="muted">モデルを解析すると、基準指紋・構造幾何・Theta 近傍による一致率が表示されます。</td></tr>
+                <tr><td colspan="5" class="muted" data-i18n="dna.tableEmpty">モデルを解析すると、基準指紋・構造幾何・Theta 近傍による一致率が表示されます。</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card" id="dna-enroll-card">
+          <h2 data-i18n="dna.enrollTitle">基準指紋 DB に登録</h2>
+          <p class="muted" data-i18n="dna.enrollLead">解析中の GGUF をローカル指紋 DB（models/.llm-dna-references.json）へ登録します。原本は読み取り専用のままです。</p>
+          <div class="enroll-row">
+            <label class="field"><span data-i18n="dna.modelId">モデル ID</span><input id="enroll-model-id" type="text" placeholder="my/vendor-model-q4" autocomplete="off" /></label>
+            <label class="field"><span data-i18n="dna.repo">repo（任意）</span><input id="enroll-repo" type="text" placeholder="org/repo" autocomplete="off" /></label>
+            <label class="field check"><input id="enroll-deep" type="checkbox" /><span data-i18n="dna.deepHash">全量ハッシュ（大型ファイルは時間がかかります）</span></label>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn primary" id="btn-enroll-current" data-i18n="dna.enrollBtn">現在のモデルを登録</button>
+            <button type="button" class="btn" id="btn-refresh-references" data-i18n="dna.refreshRefs">登録一覧を更新</button>
+          </div>
+          <p class="muted" id="enroll-status"></p>
+          <div class="table-wrap">
+            <table class="dna-table" id="references-user-table">
+              <thead><tr><th>model_id</th><th>arch</th><th>hashes</th><th>repo</th><th></th></tr></thead>
+              <tbody id="references-user-body">
+                <tr><td colspan="5" class="muted" data-i18n="dna.noUserRefs">登録済みローカル指紋はありません。</td></tr>
               </tbody>
             </table>
           </div>
@@ -138,10 +203,10 @@
       <section id="view-security" hidden>
         <header class="center-header">
           <div class="card-row">
-            <h2>🛡 セキュリティ検査</h2>
+            <h2 data-i18n="security.title">🛡 セキュリティ検査</h2>
             <span class="dna-primary" id="security-headline">未解析</span>
           </div>
-          <p class="muted">無検閲・追加された層・追加されたパッチ・出力改変層・非実行ガード。各項目は独立です。</p>
+          <p class="muted" data-i18n="security.lead">無検閲・追加された層・追加されたパッチ・出力改変層・非実行ガード。各項目は独立です。</p>
         </header>
         <div id="security-findings-host" class="sec-findings-grid"></div>
       </section>
@@ -149,29 +214,29 @@
       <section id="view-experts" hidden>
         <header class="center-header">
           <div class="card-row">
-            <h2>エキスパート配置</h2>
+            <h2 data-i18n="experts.title">エキスパート配置</h2>
             <span class="muted" id="expert-summary-meta"></span>
           </div>
         </header>
-        <p class="notice" id="expert-static-note">静的語彙親和性による推定 — 実推論発火率ではありません</p>
+        <p class="notice" id="expert-static-note" data-i18n="experts.note">静的語彙親和性による推定 — 実推論発火率ではありません</p>
         <div class="kpi-row">
-          <article class="kpi"><div class="k">総エキスパート数</div><div class="v" id="kpi-exp-total">—</div></article>
-          <article class="kpi"><div class="k">ルータエントロピー bit</div><div class="v" id="kpi-exp-entropy">—</div></article>
-          <article class="kpi"><div class="k">改変セル数</div><div class="v" id="kpi-exp-modified">—</div></article>
-          <article class="kpi"><div class="k">出力影響 HIGH 数</div><div class="v" id="kpi-exp-high">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="experts.kpi.total">総エキスパート数</div><div class="v" id="kpi-exp-total">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="experts.kpi.entropy">ルータエントロピー bit</div><div class="v" id="kpi-exp-entropy">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="experts.kpi.modified">改変セル数</div><div class="v" id="kpi-exp-modified">—</div></article>
+          <article class="kpi"><div class="k" data-i18n="experts.kpi.high">出力影響 HIGH 数</div><div class="v" id="kpi-exp-high">—</div></article>
         </div>
         <section class="card">
           <div class="exp-controls">
-            <label class="layer-label">層
+            <label class="layer-label"><span data-i18n="experts.layer">層</span>
               <select id="exp-layer-sel" aria-label="層切替">
                 <option value="all">all</option>
               </select>
             </label>
             <div class="mini-tabs" id="exp-mode-tabs">
-              <button type="button" class="mini-tab active" data-mode="genre">ジャンル別</button>
-              <button type="button" class="mini-tab" data-mode="index">番号順</button>
-              <button type="button" class="mini-tab" data-mode="heat">改変ヒート図</button>
-              <button type="button" class="mini-tab" data-mode="impact">出力影響・ルータ偏り</button>
+              <button type="button" class="mini-tab active" data-mode="genre" data-i18n="experts.mode.genre">ジャンル別</button>
+              <button type="button" class="mini-tab" data-mode="index" data-i18n="experts.mode.index">番号順</button>
+              <button type="button" class="mini-tab" data-mode="heat" data-i18n="experts.mode.heat">改変ヒート図</button>
+              <button type="button" class="mini-tab" data-mode="impact" data-i18n="experts.mode.impact">出力影響・ルータ偏り</button>
             </div>
           </div>
           <div class="genre-chips" id="exp-genre-chips">
@@ -185,10 +250,10 @@
           <div class="exp-split">
             <div class="expert-fullgrid" id="expert-full-grid"></div>
             <div class="card expert-detail" id="expert-detail-box">
-              <div id="expert-detail-body"><p class="muted">セルをクリックすると各エキスパートの詳細が表示されます。</p></div>
+              <div id="expert-detail-body"><p class="muted" data-i18n="experts.detailHint">セルをクリックすると各エキスパートの詳細が表示されます。</p></div>
               <div class="detail-actions">
-                <button type="button" class="btn-ghost small" id="btn-exp-block" disabled>所属ブロック詳細 →</button>
-                <button type="button" class="btn-ghost small" id="btn-exp-copy" disabled>📋 JSON コピー</button>
+                <button type="button" class="btn-ghost small" id="btn-exp-block" disabled data-i18n="experts.blockJump">所属ブロック詳細 →</button>
+                <button type="button" class="btn-ghost small" id="btn-exp-copy" disabled data-i18n="experts.copyJson">📋 JSON コピー</button>
               </div>
             </div>
           </div>
@@ -197,37 +262,37 @@
 
       <section id="view-layers" hidden>
         <header class="center-header">
-          <h2>レイヤー差分・比較</h2>
-          <p class="muted">現在の解析の層差分と、2 モデルの静的比較です。</p>
+          <h2 data-i18n="layers.title">レイヤー差分・比較</h2>
+          <p class="muted" data-i18n="layers.lead">現在の解析の層差分と、2 モデルの静的比較です。</p>
         </header>
         <section class="card">
-          <h2>現在のレポート</h2>
+          <h2 data-i18n="layers.current">現在のレポート</h2>
           <div class="table-wrap">
             <table class="dna-table">
               <thead>
                 <tr>
-                  <th>層</th><th>ブロック</th><th>テンソル</th><th>改変</th><th>差分</th><th>拒否射影</th><th>タグ</th><th>サンプル</th><th>状態</th>
+                  <th data-i18n="layers.col.layer">層</th><th data-i18n="layers.col.block">ブロック</th><th data-i18n="layers.col.tensors">テンソル</th><th data-i18n="layers.col.modified">改変</th><th data-i18n="layers.col.delta">差分</th><th data-i18n="layers.col.refusal">拒否射影</th><th data-i18n="layers.col.tags">タグ</th><th data-i18n="layers.col.sample">サンプル</th><th data-i18n="layers.col.status">状態</th>
                 </tr>
               </thead>
               <tbody id="layer-delta-body">
-                <tr><td colspan="9" class="muted">解析後に層差分を表示します。</td></tr>
+                <tr><td colspan="9" class="muted" data-i18n="layers.empty">解析後に層差分を表示します。</td></tr>
               </tbody>
             </table>
           </div>
         </section>
         <section class="card">
-          <h2>2 モデル静的比較</h2>
+          <h2 data-i18n="layers.compare">2 モデル静的比較</h2>
           <form id="compare-form" class="compare-form" autocomplete="off">
             <div class="compare-pick">
-              <input type="text" id="compare-path-a" class="path-input" placeholder="モデル A の絶対パス" aria-label="モデル A パス" />
-              <button type="button" class="btn-ghost small" id="compare-pick-a">📂 選択</button>
+              <input type="text" id="compare-path-a" class="path-input" data-i18n-placeholder="layers.pathA" placeholder="モデル A の絶対パス" aria-label="モデル A パス" />
+              <button type="button" class="btn-ghost small" id="compare-pick-a" data-i18n="layers.pick">📂 選択</button>
             </div>
             <div class="compare-pick">
-              <input type="text" id="compare-path-b" class="path-input" placeholder="モデル B の絶対パス" aria-label="モデル B パス" />
-              <button type="button" class="btn-ghost small" id="compare-pick-b">📂 選択</button>
+              <input type="text" id="compare-path-b" class="path-input" data-i18n-placeholder="layers.pathB" placeholder="モデル B の絶対パス" aria-label="モデル B パス" />
+              <button type="button" class="btn-ghost small" id="compare-pick-b" data-i18n="layers.pick">📂 選択</button>
             </div>
-            <button type="submit" class="btn-primary" id="compare-btn">比較実行 (Stage 1)</button>
-            <button type="button" class="btn-ghost" id="deep-compare-btn">▶ Stage 2 厳密比較</button>
+            <button type="submit" class="btn-primary" id="compare-btn" data-i18n="layers.compareBtn">比較実行 (Stage 1)</button>
+            <button type="button" class="btn-ghost" id="deep-compare-btn" data-i18n="layers.deepCompare">▶ Stage 2 厳密比較</button>
           </form>
           <div id="compare-result"></div>
         </section>
@@ -235,34 +300,34 @@
 
       <section id="view-settings" hidden>
         <header class="center-header">
-          <h2>⚙ 設定 — 分析用モデル（Theta）</h2>
-          <p class="muted">Tier 2（Gate C2）で使う Weight Space Labs の Theta を、この PC の <code>models/</code> フォルダへ配置します。分析対象の GGUF はここには置きません（上部のファイル選択を使用）。</p>
+          <h2 data-i18n="settings.title">⚙ 設定 — 分析用モデル（Theta）</h2>
+          <p class="muted" data-i18n="settings.lead">Tier 2（Gate C2）で使う Weight Space Labs の Theta を、この PC の <code>models/</code> フォルダへ配置します。分析対象の GGUF はここには置きません（上部のファイル選択を使用）。</p>
         </header>
         <section class="card">
           <div class="card-row">
-            <h2>配置先</h2>
+            <h2 data-i18n="settings.dest">配置先</h2>
             <span class="muted small" id="theta-models-dir">—</span>
           </div>
-          <p class="muted small" id="theta-settings-hint">一覧を読み込み中…</p>
+          <p class="muted small" id="theta-settings-hint" data-i18n="settings.loadingList">一覧を読み込み中…</p>
         </section>
         <div id="theta-model-list" class="theta-model-list"></div>
         <section class="card" id="theta-download-card" hidden>
-          <h2>ダウンロード</h2>
+          <h2 data-i18n="settings.download">ダウンロード</h2>
           <div class="job-progress">
             <div class="job-progress-bar"><span id="theta-dl-fill"></span></div>
             <p class="muted small" id="theta-dl-label">—</p>
-            <button type="button" class="btn-ghost small" id="theta-dl-cancel-btn">キャンセル</button>
+            <button type="button" class="btn-ghost small" id="theta-dl-cancel-btn" data-i18n="settings.cancel">キャンセル</button>
           </div>
         </section>
       </section>
 
       <section id="view-patches" hidden>
         <header class="center-header">
-          <h2>無検閲・言語パッチ</h2>
-          <p class="muted" id="patch-axis">拒否方向の射影と、無検閲・語彙・LoRA・テンプレートの根拠です。</p>
+          <h2 data-i18n="patches.title">無検閲・言語パッチ</h2>
+          <p class="muted" id="patch-axis" data-i18n="patches.lead">拒否方向の射影と、無検閲・語彙・LoRA・テンプレートの根拠です。</p>
         </header>
         <section class="card">
-          <h2>拒否方向射影プロファイル</h2>
+          <h2 data-i18n="patches.refusal">拒否方向射影プロファイル</h2>
           <div id="refusal-chart" class="chart-box"></div>
         </section>
         <div id="patch-evidence-host" class="sec-findings-grid"></div>
@@ -270,49 +335,51 @@
     </main>
     <aside class="drawer" id="drawer">
       <div class="tabs" id="drawer-tabs">
-        <button type="button" class="tab active" data-tab="detail">詳細</button>
-        <button type="button" class="tab" data-tab="evidence">重み・パッチ根拠</button>
-        <button type="button" class="tab" data-tab="lineage">系譜・安全性</button>
+        <button type="button" class="tab active" data-tab="detail" data-i18n="drawer.tab.detail">詳細</button>
+        <button type="button" class="tab" data-tab="evidence" data-i18n="drawer.tab.evidence">重み・パッチ根拠</button>
+        <button type="button" class="tab" data-tab="lineage" data-i18n="drawer.tab.lineage">系譜・安全性</button>
       </div>
       <div id="drawer-panel-detail">
         <section class="card">
-          <h2 id="drawer-block-title">選択ブロック</h2>
-          <div id="drawer-block-body"><p class="muted">ブロックを選択してください。</p></div>
+          <h2 id="drawer-block-title" data-i18n="drawer.blockTitle">選択ブロック</h2>
+          <div id="drawer-block-body"><p class="muted" data-i18n="drawer.blockSelect">ブロックを選択してください。</p></div>
         </section>
         <section class="card">
-          <h2>5軸レポート</h2>
+          <h2 data-i18n="drawer.axes">5軸レポート</h2>
           <dl class="axis-list" id="axis-list"></dl>
-          <p class="hint">単一の危険度％には畳みません（DNA 系統一致率とは分離表示）。</p>
+          <p class="hint" data-i18n="drawer.axesHint">単一の危険度％には畳みません（DNA 系統一致率とは分離表示）。</p>
         </section>
       </div>
       <div id="drawer-panel-evidence" hidden>
         <section class="card">
-          <h2>重み・パッチ根拠</h2>
-          <div id="drawer-evidence-body"><p class="muted">ブロックを選択してください。</p></div>
+          <h2 data-i18n="drawer.tab.evidence">重み・パッチ根拠</h2>
+          <div id="drawer-evidence-body"><p class="muted" data-i18n="drawer.blockSelect">ブロックを選択してください。</p></div>
         </section>
       </div>
       <div id="drawer-panel-lineage" hidden>
         <section class="card">
-          <h2>系譜</h2>
-          <div id="drawer-lineage-body"><p class="muted">未解析</p></div>
+          <h2 data-i18n="drawer.lineage">系譜</h2>
+          <div id="drawer-lineage-body"><p class="muted" data-i18n="drawer.unanalyzed">未解析</p></div>
         </section>
         <section class="card">
-          <h2>セキュリティ 5 カテゴリ</h2>
+          <h2 data-i18n="drawer.secCats">セキュリティ 5 カテゴリ</h2>
           <div id="drawer-sec-body"></div>
         </section>
         <section class="card" id="theta-card">
           <h2>Theta Gate C2</h2>
-          <div id="theta-body"><p class="muted">診断待ち</p></div>
+          <div id="theta-body"><p class="muted" data-i18n="drawer.waitDiagnose">診断待ち</p></div>
           <div id="drawer-gates"></div>
         </section>
         <section class="card">
-          <h2>ファイル不変ガード</h2>
-          <div id="drawer-guard-body"><p class="muted">未解析</p></div>
+          <h2 data-i18n="drawer.guard">ファイル不変ガード</h2>
+          <div id="drawer-guard-body"><p class="muted" data-i18n="drawer.unanalyzed">未解析</p></div>
         </section>
       </div>
     </aside>
   </div>
   <div id="toast" class="toast" hidden></div>
+  <script src="i18n.js"></script>
+  <script src="schematic.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

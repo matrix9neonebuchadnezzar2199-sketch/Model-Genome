@@ -6,6 +6,7 @@ import re
 
 from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
 from llm_dna.scan.dequant import dequant_row, row_l2_norm
+from llm_dna.scan.vocab_probe import build_token_centroid
 from llm_dna.schema.report import ExpertAnalysisSummary, ExpertCell
 
 GENRES = (
@@ -30,7 +31,9 @@ _MAX_SAMPLED_LAYERS = 6
 _MAX_EXPERTS_PER_LAYER = 64
 _MAX_EXPERT_CELLS = 256
 _MAX_GATE_HIDDEN = 1 << 16
-_SUPPORTED_GATE_TYPES = frozenset({"Q8_0", "F32", "F16", "BF16"})
+_SUPPORTED_GATE_TYPES = frozenset(
+    {"Q4_0", "Q4_K", "Q6_K", "Q8_0", "F32", "F16", "BF16"}
+)
 
 
 def _gguf_matrix_dims(t: TensorInfo) -> tuple[int, int] | None:
@@ -127,6 +130,26 @@ def _impact_label(genre: str, row_norm: float) -> str:
     return "low"
 
 
+def _genre_anchors(
+    gf: GGUFFile, mm: mmap.mmap, hidden: int
+) -> tuple[list[list[float]], list[list[str]], str]:
+    centroids: list[list[float]] = []
+    matched: list[list[str]] = []
+    any_vocab = False
+    for genre in GENRES:
+        res = build_token_centroid(gf, mm, GENRE_ANCHOR_TOKENS[genre])
+        if res.centroid and len(res.centroid) == hidden:
+            centroids.append(res.centroid)
+            matched.append(res.matched_tokens)
+            any_vocab = True
+        else:
+            gi = len(centroids)
+            centroids.append(_anchor_vector(hidden, gi))
+            matched.append(list(GENRE_ANCHOR_TOKENS.get(genre, ())))
+    method = "vocab_embedding" if any_vocab else "structural_fallback"
+    return centroids, matched, method
+
+
 def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], ExpertAnalysisSummary]:
     if gf is None:
         return [], ExpertAnalysisSummary()
@@ -144,6 +167,8 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
     cells: list[ExpertCell] = []
     per_layer: dict[int, int] = {}
     dist: dict[str, int] = {g: 0 for g in GENRES}
+    affinity_method = "structural_fallback"
+    genre_matched: list[list[str]] = [[] for _ in GENRES]
     for layer, tensor in gates:
         if layer not in selected or len(cells) >= _MAX_EXPERT_CELLS:
             continue
@@ -160,7 +185,7 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
         if not rows:
             continue
         hidden = int(tensor.shape[0])
-        anchors = [_anchor_vector(hidden, gi) for gi in range(len(GENRES))]
+        anchors, genre_matched, affinity_method = _genre_anchors(gf, mm, hidden)
         mean_row = [sum(row[j] for row in rows) / len(rows) for j in range(hidden)]
         mean_norm = row_l2_norm(mean_row) + 1e-9
         base = per_layer.get(layer, 0)
@@ -190,7 +215,7 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
                     blake2b_status="unverified",
                     output_impact=impact,
                     block_id="blocks",
-                    anchor_tokens=list(GENRE_ANCHOR_TOKENS.get(best_genre, ())),
+                    anchor_tokens=genre_matched[best_i] or list(GENRE_ANCHOR_TOKENS.get(best_genre, ())),
                 )
             )
             per_layer[layer] = per_layer.get(layer, 0) + 1
@@ -202,5 +227,6 @@ def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], E
         router_entropy=_shannon_entropy(dist),
         genre_distribution=dist,
         high_impact_count=sum(1 for cell in cells if cell.output_impact == "high"),
+        affinity_method=affinity_method,
     )
     return cells, summary

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""LLM-DNA capability probes (PROBE-01 .. PROBE-17)."""
+"""LLM-DNA capability probes (PROBE-01 .. PROBE-25)."""
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import sys
 import tempfile
 from pathlib import Path
@@ -434,6 +436,351 @@ def probe_17_stage2_concurrency_guard() -> None:
     print("PROBE-17 OK")
 
 
+def _push_models_dir(path: Path) -> str | None:
+    import os
+
+    previous = os.environ.get("LLM_DNA_MODELS_DIR")
+    os.environ["LLM_DNA_MODELS_DIR"] = str(path)
+    return previous
+
+
+def _pop_models_dir(previous: str | None) -> None:
+    import os
+
+    if previous is None:
+        os.environ.pop("LLM_DNA_MODELS_DIR", None)
+    else:
+        os.environ["LLM_DNA_MODELS_DIR"] = previous
+
+
+def probe_18_q4k_q6k_and_vocab_moe() -> None:
+    from llm_dna.parsers.gguf_reader import GGUFFile
+    from llm_dna.scan.dequant import dequant_q4_0, dequant_q4_k, dequant_q6_k
+    from llm_dna.scan.expert_genre import map_experts
+    from tests.test_v09_dequant_vocab_probes import (
+        mapped,
+        q4_0_reference_block,
+        q4_k_reference_block,
+        q6_k_reference_block,
+        write_vocab_moe_gguf,
+    )
+
+    raw0, expected0 = q4_0_reference_block()
+    assert dequant_q4_0(raw0, 32) == expected0
+    raw4, expected4 = q4_k_reference_block()
+    assert dequant_q4_k(raw4, 256) == expected4
+    raw6, expected6 = q6_k_reference_block()
+    assert dequant_q6_k(raw6, 256) == expected6
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "moe.gguf"
+        write_vocab_moe_gguf(path)
+        gf = GGUFFile(path)
+        with mapped(path) as view:
+            cells, summary = map_experts(gf, view)
+        assert summary.affinity_method == "vocab_embedding"
+        assert cells and cells[0].genre == "コード・構文"
+        assert len(cells[0].genre_scores) == 6
+    print("PROBE-18 OK")
+
+
+def probe_19_arbitrary_hidden_refusal() -> None:
+    from llm_dna.parsers.gguf_reader import GGUFFile
+    from llm_dna.scan import patch_probes
+    from tests.test_v09_dequant_vocab_probes import mapped, write_refusal_gguf
+
+    cfg = {
+        "refusal_tokens": ["sorry", "cannot"],
+        "compliance_tokens": ["yes", "sure"],
+    }
+    original = patch_probes._load_refusal_config
+    patch_probes._load_refusal_config = lambda: cfg
+    try:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "refusal.gguf"
+            write_refusal_gguf(path)
+            gf = GGUFFile(path)
+            with mapped(path) as view:
+                _finding, spark, layers, notes = patch_probes.scan_patches_by_layer(path, view, gf)
+            assert any("embedding delta" in note for note in notes), notes
+            assert abs(layers[0] - 1.0) < 1e-6
+            assert spark and abs(spark[0] - 1.0) < 1e-6
+    finally:
+        patch_probes._load_refusal_config = original
+    print("PROBE-19 OK")
+
+
+def probe_20_enroll_exact_dna_then_delete() -> None:
+    from fastapi.testclient import TestClient
+
+    from llm_dna.broker.app import app
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        previous = _push_models_dir(root)
+        try:
+            model = root / "enroll.gguf"
+            write_minimal_gguf(model)
+            before = model.read_bytes()
+            client = TestClient(app)
+            enrolled = client.post(
+                "/api/references/enroll",
+                json={"path": str(model), "model_id": "lab/probe-20", "repo": "lab/repo"},
+            )
+            assert enrolled.status_code == 200, enrolled.text
+            listed = client.get("/api/references")
+            assert listed.status_code == 200
+            assert any(row["model_id"] == "lab/probe-20" for row in listed.json()["user"])
+            analyzed = client.post("/api/analyze", json={"path": str(model)})
+            assert analyzed.status_code == 200, analyzed.text
+            lineage = analyzed.json()["dna_lineage"]
+            assert lineage["primary_match"] == "lab/probe-20"
+            assert lineage["primary_pct"] == 100.0
+            assert lineage["method_summary"] == "tensor_blake2b"
+            assert model.read_bytes() == before
+            rejected = client.post(
+                "/api/references/enroll",
+                json={"path": str(model), "model_id": "../escape"},
+            )
+            assert rejected.status_code == 400
+            removed = client.delete("/api/references/lab/probe-20")
+            assert removed.status_code == 200, removed.text
+            after = client.get("/api/references")
+            assert all(row["model_id"] != "lab/probe-20" for row in after.json()["user"])
+        finally:
+            _pop_models_dir(previous)
+    print("PROBE-20 OK")
+
+
+def probe_21_export_and_history() -> None:
+    from llm_dna.history import list_entries, record_analysis
+    from llm_dna.report_export import render_analysis_html
+    from llm_dna.scan.pipeline import analyze_path
+
+    script = "<script>alert(1)</script>"
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        previous = _push_models_dir(root)
+        try:
+            model = root / "hist.gguf"
+            write_minimal_gguf(model)
+            report = analyze_path(str(model))
+            report.notes = [script]
+            report.dna_lineage.primary_match = script
+            page = render_analysis_html(report)
+            assert "<script>" not in page
+            assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+
+            from fastapi.testclient import TestClient
+
+            from llm_dna.broker.app import app
+
+            exported = TestClient(app).post(
+                "/api/export/html",
+                json={"kind": "analyze", "payload": report.model_dump()},
+            )
+            assert exported.status_code == 200, exported.text
+            assert "<script>" not in exported.json()["html"]
+
+            ids = [record_analysis(report, path=f"m-{index}.gguf") for index in range(51)]
+            entries = list_entries()
+            assert len(entries) == 50
+            assert entries[0]["entry_id"] == ids[-1]
+            assert ids[0] not in {row["entry_id"] for row in entries}
+            out_json = root / "out.json"
+            out_html = root / "out.html"
+            out_json.write_text(
+                __import__("json").dumps(report.model_dump(), ensure_ascii=False),
+                encoding="utf-8",
+            )
+            out_html.write_text(page, encoding="utf-8")
+            assert out_json.is_file() and out_html.is_file()
+        finally:
+            _pop_models_dir(previous)
+    print("PROBE-21 OK")
+
+
+def _wait_job(job_id: str, wanted: set[str], timeout: float = 5.0) -> str:
+    import time
+
+    from llm_dna.scan import jobs
+
+    deadline = time.monotonic() + timeout
+    status = ""
+    while time.monotonic() < deadline:
+        job = jobs.get_job(job_id)
+        status = job.status if job else ""
+        if status in wanted:
+            break
+        time.sleep(0.01)
+    return status
+
+
+def probe_22_stage2_streaming_chunk_progress_cancel() -> None:
+    """Stage 2 は mmap 全走査をせず 4MiB 読み。進捗とキャンセルはチャンク単位。"""
+    import mmap
+
+    from llm_dna.parsers import tensor_io
+    from llm_dna.parsers.gguf_reader import GGUFFile
+    from llm_dna.scan.dna_diff import scan_lineage
+    from tests.fixtures.gguf_builder import write_gguf
+
+    with tempfile.TemporaryDirectory() as td:
+        model = Path(td) / "single.gguf"
+        write_gguf(model, tensors=[("per_layer_token_embd.weight", [1024], 0, bytes(range(256)) * 16)])
+        stage1 = analyze_path(str(model))
+        original_mmap_hash = GGUFFile.blake2b_tensor
+        original_chunk = tensor_io._READ_CHUNK
+
+        def forbidden(*_args: object, **_kwargs: object) -> str:
+            raise AssertionError("Stage 2 hashed through mmap")
+
+        GGUFFile.blake2b_tensor = forbidden  # type: ignore[method-assign]
+        tensor_io._READ_CHUNK = 64
+        try:
+            stage2 = analyze_path(str(model), deep_verify=True)
+            assert stage2.tensors_sample[0]["blake2b"] == stage1.tensors_sample[0]["blake2b"]
+            gf = GGUFFile(model)
+            seen: list[int] = []
+            with model.open("rb") as fh, mmap.mmap(fh.fileno(), 0, access=mmap.ACCESS_READ) as mm:
+                try:
+                    scan_lineage(
+                        model,
+                        mm,
+                        gf,
+                        ref_db={},
+                        deep_verify=True,
+                        on_progress=lambda _pct, done, _label: seen.append(done),
+                        cancel_check=lambda: len(seen) >= 3,
+                    )
+                except InterruptedError:
+                    pass
+                else:
+                    raise AssertionError("chunk-level cancel did not interrupt")
+            assert seen == [64, 128, 192], seen
+        finally:
+            GGUFFile.blake2b_tensor = original_mmap_hash  # type: ignore[method-assign]
+            tensor_io._READ_CHUNK = original_chunk
+    print("PROBE-22 OK")
+
+
+def probe_23_q2_0_geometry_and_overlap_warning() -> None:
+    import struct
+
+    from llm_dna.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
+    from tests.fixtures.gguf_builder import write_gguf
+
+    assert GGML_TYPES[42] == "Q2_0"
+    assert TensorInfo("q2", [640, 2560, 512], 42, "Q2_0", 0).expected_bytes() == 235_929_600
+    block = bytes(32) + struct.pack("<e", 1.0)
+    with tempfile.TemporaryDirectory() as td:
+        model = Path(td) / "overlap.gguf"
+        write_gguf(
+            model,
+            tensors=[
+                ("blk.0.attn_q.weight", [32, 2], 8, block),
+                ("blk.0.attn_k.weight", [32, 2], 8, block * 2),
+            ],
+        )
+        assert GGUFFile(model).overlap_warnings()
+        report = analyze_path(str(model))
+        assert report.axes.security_assessment.value != "structure_anomaly"
+        assert any("tensor overlap" in note for note in report.notes)
+    print("PROBE-23 OK")
+
+
+def probe_24_stage2_job_lifecycle_and_listing() -> None:
+    """失敗は型名付き、キャンセル中は 409、完了は履歴と GET /api/jobs に残る。"""
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from llm_dna.broker.app import app
+    from llm_dna.history import get_entry, list_entries
+    from llm_dna.scan import jobs
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        previous = _push_models_dir(root)
+        original = jobs.analyze_path
+        release = threading.Event()
+        try:
+            model = root / "job.gguf"
+            write_minimal_gguf(model)
+            client = TestClient(app)
+
+            def memory_error(*_args: object, **_kwargs: object) -> None:
+                raise MemoryError()
+
+            jobs.analyze_path = memory_error
+            # 意図的な失敗のトレースバックで summary.md の probe 欄を埋めない。
+            with contextlib.redirect_stderr(io.StringIO()):
+                failed_id = client.post("/api/jobs/deep-analyze", json={"path": str(model)}).json()["job_id"]
+                assert _wait_job(failed_id, {"failed"}) == "failed"
+            assert client.get(f"/api/jobs/{failed_id}").json()["error"] == "MemoryError"
+
+            entered = threading.Event()
+
+            def slow_to_stop(*_args: object, **_kwargs: object) -> None:
+                entered.set()
+                release.wait(5.0)
+                raise InterruptedError("cancelled")
+
+            jobs.analyze_path = slow_to_stop
+            slow_id = client.post("/api/jobs/deep-analyze", json={"path": str(model)}).json()["job_id"]
+            assert entered.wait(3.0)
+            assert client.post(f"/api/jobs/{slow_id}/cancel").status_code == 200
+            assert client.get(f"/api/jobs/{slow_id}").json()["status"] == "cancelling"
+            busy = client.post("/api/jobs/deep-analyze", json={"path": str(model)})
+            assert busy.status_code == 409, busy.text
+            release.set()
+            assert _wait_job(slow_id, {"cancelled"}) == "cancelled"
+
+            jobs.analyze_path = original
+            ok_id = client.post("/api/jobs/deep-analyze", json={"path": str(model)}).json()["job_id"]
+            assert _wait_job(ok_id, {"completed", "failed"}) == "completed"
+            listed = {row["job_id"]: row for row in client.get("/api/jobs").json()["jobs"]}
+            assert listed[ok_id]["target_paths"] == [str(model.resolve())]
+            assert "result" not in listed[ok_id]
+            newest = get_entry(list_entries()[0]["entry_id"])
+            assert newest is not None and newest["result"]["analysis_stage"] == "stage2_full"
+        finally:
+            release.set()
+            jobs.analyze_path = original
+            _pop_models_dir(previous)
+    print("PROBE-24 OK")
+
+
+def probe_25_persistent_log_and_crash_hooks() -> None:
+    import faulthandler
+    import threading
+
+    from llm_dna import applog
+
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        previous = _push_models_dir(root)
+        was_enabled = faulthandler.is_enabled()
+        try:
+            log_file = applog.setup_logging()
+            assert log_file == root / "model-genome.log"
+            assert faulthandler.is_enabled()
+            worker = threading.Thread(target=lambda: 1 / 0, name="probe-25-thread")
+            with contextlib.redirect_stderr(io.StringIO()):
+                worker.start()
+                worker.join()
+            applog.shutdown_logging()
+            text = log_file.read_text(encoding="utf-8")
+            assert "start Model-Genome" in text
+            assert "uncaught exception in thread probe-25-thread" in text
+            assert (root / "model-genome-crash.log").is_file()
+        finally:
+            applog.teardown_logging()
+            if was_enabled:
+                faulthandler.enable()
+            _pop_models_dir(previous)
+    print("PROBE-25 OK")
+
+
 def main() -> int:
     probe_01_non_execution()
     probe_02_dangerous_files()
@@ -452,6 +799,14 @@ def main() -> int:
     probe_15_theta_settings_catalog()
     probe_16_corrupt_dna_abort_and_stage2_progress()
     probe_17_stage2_concurrency_guard()
+    probe_18_q4k_q6k_and_vocab_moe()
+    probe_19_arbitrary_hidden_refusal()
+    probe_20_enroll_exact_dna_then_delete()
+    probe_21_export_and_history()
+    probe_22_stage2_streaming_chunk_progress_cancel()
+    probe_23_q2_0_geometry_and_overlap_warning()
+    probe_24_stage2_job_lifecycle_and_listing()
+    probe_25_persistent_log_and_crash_hooks()
     print("ALL PROBES PASSED")
     return 0
 

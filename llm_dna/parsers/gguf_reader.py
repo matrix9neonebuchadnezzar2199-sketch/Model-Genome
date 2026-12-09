@@ -6,7 +6,10 @@ import hashlib
 import mmap
 import pathlib
 import struct
+from collections.abc import Callable
 from typing import Any, BinaryIO
+
+from llm_dna.parsers.tensor_io import blake2b_streaming
 
 GGUF_MAGIC = 0x46554747
 
@@ -92,8 +95,12 @@ BLOCK_GEOMETRY: dict[str, tuple[int, int]] = {
     "IQ1_S": (256, 50),
     "IQ1_M": (256, 56),
     "IQ4_XS": (256, 136),
-    "Q2_0": (32, 10),
+    # ggml-common.h block_q2_0: QK2_0=64 要素を fp16 scale 2B + 2bit×64=16B の 18B に詰める。
+    "Q2_0": (64, 18),
 }
+
+# 重なり警告はファイルごとにこの件数で打ち切る（壊れたヘッダで notes が膨らまないように）。
+_MAX_OVERLAP_WARNINGS = 8
 
 
 @dataclasses.dataclass
@@ -254,6 +261,37 @@ class GGUFFile:
             issues.append("incomplete download extension (.part)")
         return issues
 
+    def overlap_warnings(self) -> list[str]:
+        """Report tensor byte spans that run into the next tensor.
+
+        A real GGUF packs tensors back to back, so an overlap means either a
+        block-geometry table entry is wrong or the header lies. Same-offset
+        pairs are already reported by ``validate_bounds`` as duplicates.
+
+        Returns:
+            Up to ``_MAX_OVERLAP_WARNINGS`` messages plus a count line when
+            more overlaps exist. Empty when spans are disjoint.
+        """
+        spans: list[tuple[int, int, str]] = []
+        for t in self.tensors:
+            rng = self.tensor_byte_range(t)
+            if rng is not None and rng[1] > rng[0]:
+                spans.append((rng[0], rng[1], t.name))
+        spans.sort()
+        warnings: list[str] = []
+        total = 0
+        for (start, end, name), (next_start, _next_end, next_name) in zip(spans, spans[1:]):
+            if next_start >= end or next_start == start:
+                continue
+            total += 1
+            if len(warnings) < _MAX_OVERLAP_WARNINGS:
+                warnings.append(
+                    f"tensor overlap: {name} end={end} runs {end - next_start} bytes into {next_name}"
+                )
+        if total > len(warnings):
+            warnings.append(f"tensor overlap: {total - len(warnings)} more overlapping spans")
+        return warnings
+
     def _mapped_range(self, mm: mmap.mmap, t: TensorInfo) -> tuple[int, int] | None:
         """Byte span only when it lies fully inside the mapping. Past-EOF spans are not read."""
         rng = self.tensor_byte_range(t)
@@ -279,6 +317,34 @@ class GGUFFile:
         start, end = rng
         return mm[start : min(end, start + max(0, nbytes))]
 
+    def read_tensor_slice(
+        self, mm: mmap.mmap, t: TensorInfo, byte_offset: int, byte_len: int
+    ) -> bytes | None:
+        """Copy ``byte_len`` bytes from ``byte_offset`` within a tensor payload.
+
+        Args:
+            mm: Read-only mapping of the GGUF file.
+            t: Tensor index entry.
+            byte_offset: Offset from the start of the tensor data (>= 0).
+            byte_len: Number of bytes to copy (>= 0).
+
+        Returns:
+            Slice bytes, or None when the span is invalid or past EOF.
+        """
+        if byte_offset < 0 or byte_len < 0:
+            return None
+        rng = self._mapped_range(mm, t)
+        if rng is None:
+            return None
+        start, end = rng
+        span = end - start
+        if byte_offset > span:
+            return None
+        slice_end = byte_offset + byte_len
+        if slice_end > span:
+            return None
+        return mm[start + byte_offset : start + slice_end]
+
     def blake2b_tensor(self, mm: mmap.mmap, t: TensorInfo) -> str | None:
         rng = self._mapped_range(mm, t)
         if rng is None:
@@ -291,6 +357,36 @@ class GGUFFile:
             hasher.update(mm[pos:nxt])
             pos = nxt
         return hasher.hexdigest()
+
+    def blake2b_tensor_stream(
+        self,
+        fh: BinaryIO,
+        t: TensorInfo,
+        *,
+        cancel: Callable[[], bool] | None = None,
+        on_chunk: Callable[[int], None] | None = None,
+    ) -> str | None:
+        """Hash one tensor with 4MiB reads instead of mmap page faults.
+
+        Same digest as ``blake2b_tensor``. Used for full-file Stage 2 so a
+        51GB GGUF does not pull every touched page into the working set.
+
+        Args:
+            fh: Binary handle on the same file this header was read from.
+            t: Tensor index entry.
+            cancel: Polled before each chunk. It may raise ``InterruptedError``.
+            on_chunk: Called with each chunk length. It may raise to abort.
+
+        Returns:
+            Hex digest, or None for unknown geometry, a past-EOF span, or a short read.
+        """
+        rng = self.tensor_byte_range(t)
+        if rng is None:
+            return None
+        start, end = rng
+        if start < 0 or end > self.file_size or start > end:
+            return None
+        return blake2b_streaming(fh, start, end, cancel=cancel, on_chunk=on_chunk)
 
     def by_type(self) -> dict[str, int]:
         out: dict[str, int] = {}

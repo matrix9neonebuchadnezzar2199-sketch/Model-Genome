@@ -1,12 +1,10 @@
-const VIEWS = [
-  "概要",
-  "アーキテクチャ",
-  "DNA 鑑定（系統・近縁）",
-  "🛡 セキュリティ検査",
-  "エキスパート配置",
-  "レイヤー差分・比較",
-  "無検閲・言語パッチ",
-];
+function t(key, vars) {
+  return window.ModelGenomeI18n ? window.ModelGenomeI18n.t(key, vars) : key;
+}
+
+function viewLabel(index) {
+  return window.ModelGenomeI18n ? window.ModelGenomeI18n.viewLabel(index) : String(index);
+}
 
 let settingsOpen = false;
 let thetaSettingsCache = null;
@@ -44,11 +42,11 @@ const GENRE_COLORS = {
 const EXPERT_MODES = ["genre", "index", "heat", "impact"];
 
 const AXIS_ORDER = [
-  ["coverage", "検査範囲"],
-  ["security_assessment", "安全性評価"],
-  ["lineage_identification", "系統同定"],
-  ["patch_findings", "パッチ所見"],
-  ["capability", "能力ティア"],
+  ["coverage", "axis.coverage"],
+  ["security_assessment", "axis.security"],
+  ["lineage_identification", "axis.lineage"],
+  ["patch_findings", "axis.patch"],
+  ["capability", "axis.capability"],
 ];
 
 const METHOD_LABELS = {
@@ -70,19 +68,42 @@ const STATUS_LABEL = {
 const PILL_CLASS = ["detected", "warning", "clean", "not_applicable", "modified", "matched", "unverified"];
 
 const SEC_MINI = [
-  ["無検閲", "uncensored_status"],
-  ["追加された層", "added_layers_status"],
-  ["追加されたパッチ", "added_patches_status"],
-  ["出力改変層", "output_altering_status"],
+  ["sec.uncensored", "uncensored_status"],
+  ["sec.addedLayers", "added_layers_status"],
+  ["sec.addedPatches", "added_patches_status"],
+  ["sec.outputAlter", "output_altering_status"],
 ];
 
 const SEC_CATS = [
-  { category: "uncensored", title: "無検閲", statusKey: "uncensored_status", fallbackBlock: "blocks" },
-  { category: "added_layer", title: "追加された層", statusKey: "added_layers_status", fallbackBlock: "ple" },
-  { category: "added_patch", title: "追加されたパッチ", statusKey: "added_patches_status", fallbackBlock: "head" },
-  { category: "output_altering", title: "出力改変層", statusKey: "output_altering_status", fallbackBlock: "blocks" },
-  { category: "file_guard", title: "非実行ガード", statusKey: "file_guard_status", fallbackBlock: "embed" },
+  { category: "uncensored", titleKey: "sec.uncensored", statusKey: "uncensored_status", fallbackBlock: "blocks" },
+  { category: "added_layer", titleKey: "sec.addedLayers", statusKey: "added_layers_status", fallbackBlock: "ple" },
+  { category: "added_patch", titleKey: "sec.addedPatches", statusKey: "added_patches_status", fallbackBlock: "head" },
+  { category: "output_altering", titleKey: "sec.outputAlter", statusKey: "output_altering_status", fallbackBlock: "blocks" },
+  { category: "file_guard", titleKey: "sec.fileGuard", statusKey: "file_guard_status", fallbackBlock: "embed" },
 ];
+
+function methodLabel(key) {
+  const ik = `method.${key}`;
+  const tr = t(ik);
+  return tr !== ik ? tr : key;
+}
+
+function blockLabel(blockId) {
+  const ik = `block.${blockId}`;
+  const tr = t(ik);
+  if (tr !== ik) return tr;
+  const def = BLOCK_DEFS.find((b) => b.id === blockId);
+  return def?.label || blockId;
+}
+
+function syncGenreChips() {
+  document.querySelectorAll(".genre-chip[data-genre]").forEach((btn) => {
+    const labelSpan = btn.querySelector("span:not(.chip-count)");
+    if (labelSpan && window.ModelGenomeI18n) {
+      labelSpan.textContent = window.ModelGenomeI18n.genreLabel(btn.dataset.genre || "");
+    }
+  });
+}
 
 let lastReport = null;
 let activeJobId = null;
@@ -159,6 +180,9 @@ function layerLabel(layer) {
 
 function statusLabel(status) {
   if (!status) return "—";
+  const key = `status.${status}`;
+  const translated = t(key);
+  if (translated !== key) return translated;
   return STATUS_LABEL[status] || String(status);
 }
 
@@ -210,10 +234,10 @@ function applyViewVisibility() {
 }
 
 function updateCrumb() {
-  const name = lastLabel || "（未選択）";
+  const name = lastLabel || t("brand.unselected");
   $("breadcrumb").textContent = settingsOpen
-    ? "LLM-DNA > 設定（分析用モデル）"
-    : `Model > ${name} > ${VIEWS[activeView]}`;
+    ? t("crumb.settings")
+    : t("crumb.pattern", { name, view: viewLabel(activeView) });
 }
 
 function setView(index) {
@@ -222,6 +246,7 @@ function setView(index) {
   renderNav();
   applyViewVisibility();
   updateCrumb();
+  if (index === 2) loadUserReferences();
 }
 
 function openSettings() {
@@ -247,7 +272,7 @@ function formatBytes(n) {
 
 async function loadThetaSettings() {
   const hint = $("theta-settings-hint");
-  if (hint) hint.textContent = "一覧を読み込み中…";
+  if (hint) hint.textContent = t("settings.loadingList");
   try {
     const res = await fetch("/api/settings/theta");
     if (!res.ok) throw new Error("settings failed");
@@ -255,7 +280,7 @@ async function loadThetaSettings() {
     renderThetaSettings();
     await loadDiagnose();
   } catch {
-    if (hint) hint.textContent = "設定の取得に失敗しました。バックエンドを確認してください。";
+    if (hint) hint.textContent = t("settings.loadError");
   }
 }
 
@@ -267,39 +292,37 @@ function renderThetaSettings() {
   if (dirEl) dirEl.textContent = thetaSettingsCache.models_dir || "—";
   const active = thetaSettingsCache.active_variant;
   if (hint) {
-    hint.textContent = active
-      ? `使用中: ${active}（サイドバーの Theta バッジに反映）`
-      : "未選択 — 配置済みモデルを「使用する」で有効化してください。";
+    hint.textContent = active ? t("settings.activeHint", { active }) : t("settings.inactiveHint");
   }
   host.innerHTML = (thetaSettingsCache.models || [])
     .map((m) => {
       const deployed = m.installed || m.state === "deployed";
       const partial = m.state === "partial";
       const badge = deployed
-        ? '<span class="badge ok">配置済み</span>'
+        ? `<span class="badge ok">${escHtml(t("settings.badge.deployed"))}</span>`
         : partial
-          ? '<span class="badge warn">未完了</span>'
-          : '<span class="badge muted">未配置</span>';
-      const rec = m.recommended ? '<span class="badge rec">推奨</span>' : "";
-      const activeMark = m.active ? '<span class="badge active">使用中</span>' : "";
-      const disk = m.bytes_on_disk ? `ディスク: ${formatBytes(m.bytes_on_disk)}` : "";
+          ? `<span class="badge warn">${escHtml(t("settings.badge.partial"))}</span>`
+          : `<span class="badge muted">${escHtml(t("settings.badge.missing"))}</span>`;
+      const rec = m.recommended ? `<span class="badge rec">${escHtml(t("settings.badge.rec"))}</span>` : "";
+      const activeMark = m.active ? `<span class="badge active">${escHtml(t("settings.badge.active"))}</span>` : "";
+      const disk = m.bytes_on_disk ? t("settings.disk", { size: formatBytes(m.bytes_on_disk) }) : "";
       const dlBtn = deployed
         ? ""
-        : `<button type="button" class="btn-primary small theta-dl-btn" data-variant="${escHtml(m.variant_id)}">ダウンロード</button>`;
+        : `<button type="button" class="btn-primary small theta-dl-btn" data-variant="${escHtml(m.variant_id)}">${escHtml(t("settings.download"))}</button>`;
       const useBtn =
         deployed && !m.active
-          ? `<button type="button" class="btn-ghost small theta-use-btn" data-variant="${escHtml(m.variant_id)}">使用する</button>`
+          ? `<button type="button" class="btn-ghost small theta-use-btn" data-variant="${escHtml(m.variant_id)}">${escHtml(t("settings.use"))}</button>`
           : "";
       const delBtn = deployed || partial
-        ? `<button type="button" class="btn-danger small theta-del-btn" data-variant="${escHtml(m.variant_id)}">削除</button>`
+        ? `<button type="button" class="btn-danger small theta-del-btn" data-variant="${escHtml(m.variant_id)}">${escHtml(t("common.delete"))}</button>`
         : "";
       return `<article class="card theta-settings-card" data-variant="${escHtml(m.variant_id)}">
         <div class="card-row">
           <h2>${escHtml(m.title)} ${rec} ${badge} ${activeMark}</h2>
-          <span class="muted small">約 ${escHtml(String(m.size_gb))} GB</span>
+          <span class="muted small">${escHtml(t("settings.approxGb", { gb: String(m.size_gb) }))}</span>
         </div>
         <p class="muted">${escHtml(m.effect)}</p>
-        <p class="muted small">${escHtml(m.hf_model_repo)} ＋ population（${escHtml(m.population_dataset)}）</p>
+        <p class="muted small">${escHtml(m.hf_model_repo)} + population (${escHtml(m.population_dataset)})</p>
         ${disk ? `<p class="muted small">${escHtml(disk)}</p>` : ""}
         <div class="theta-settings-actions">${dlBtn}${useBtn}${delBtn}</div>
       </article>`;
@@ -334,8 +357,8 @@ async function pollThetaDownload() {
       stopThetaDownloadPoll();
       thetaDownloadJobId = null;
       await loadThetaSettings();
-      if (job.status === "completed") toast("Theta モデルの配置が完了しました");
-      else if (job.status === "failed") toast(job.error || "ダウンロードに失敗しました");
+      if (job.status === "completed") toast(t("settings.dlDone"));
+      else if (job.status === "failed") toast(job.error || t("settings.dlFailed"));
     }
   } catch {
     /* ignore transient */
@@ -344,7 +367,7 @@ async function pollThetaDownload() {
 
 async function startThetaDownload(variantId) {
   if (thetaDownloadJobId) {
-    toast("別のダウンロードが進行中です");
+    toast(t("settings.dlBusy"));
     return;
   }
   const res = await fetch("/api/settings/theta/download", {
@@ -354,7 +377,7 @@ async function startThetaDownload(variantId) {
   });
   if (!res.ok) {
     const err = await readBody(res).catch(() => ({}));
-    toast(err.detail || "ダウンロードを開始できませんでした");
+    toast(err.detail || t("settings.dlStartFailed"));
     return;
   }
   const body = await readBody(res);
@@ -362,20 +385,21 @@ async function startThetaDownload(variantId) {
   stopThetaDownloadPoll();
   thetaDownloadPoll = setInterval(pollThetaDownload, 800);
   pollThetaDownload();
-  toast(`${variantId} のダウンロードを開始しました`);
+  toast(t("settings.dlStarted", { id: variantId }));
 }
 
 function renderNav() {
   const nav = $("nav-views");
   nav.innerHTML = "";
-  VIEWS.forEach((label, index) => {
+  const count = window.ModelGenomeI18n ? window.ModelGenomeI18n.viewKeys.length : 7;
+  for (let index = 0; index < count; index += 1) {
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = `${index}: ${label}`;
+    button.textContent = `${index}: ${viewLabel(index)}`;
     if (index === activeView) button.classList.add("active");
     button.addEventListener("click", () => setView(index));
     nav.appendChild(button);
-  });
+  }
 }
 
 function setDrawerTab(name) {
@@ -421,7 +445,7 @@ function resolvedBlocks() {
     const node = byId.get(def.id) || {};
     return {
       id: def.id,
-      label: node.label || def.label,
+      label: (window.ModelGenomeI18n?.getLang() === "en" ? blockLabel(def.id) : node.label) || blockLabel(def.id),
       category: node.category || def.category,
       layer_range: node.layer_range || "",
       tensor_count: node.tensor_count || 0,
@@ -430,7 +454,12 @@ function resolvedBlocks() {
       badges: node.badges || [],
       sparkline: node.sparkline || [],
       tensors_preview: node.tensors_preview || [],
-      summary: node.summary || "",
+      summary:
+        window.ModelGenomeI18n?.getLang() === "en"
+          ? (node.tensor_count || 0) > 0
+            ? t("drawer.summaryText", { range: node.layer_range || def.id, n: node.tensor_count || 0 })
+            : t("drawer.summaryEmpty")
+          : node.summary || "",
       evidence: node.evidence || "",
     };
   });
@@ -494,29 +523,31 @@ function renderComposition(bar, legend, segments) {
     item.appendChild(document.createTextNode(` ${seg.label || ""} `));
     item.appendChild(strong);
     const count = Number(seg.tensor_count);
-    if (Number.isFinite(count) && count > 0) item.appendChild(document.createTextNode(` (${count}本)`));
+    if (Number.isFinite(count) && count > 0) item.appendChild(document.createTextNode(t("dna.tensorCountUnit", { n: count })));
     legend.appendChild(item);
   });
 }
 
 function primaryText(lineage) {
-  if (!lineage) return "未解析";
+  if (!lineage) return t("overview.unanalyzed");
   const hasBody = lineage.top_candidates?.length || lineage.composition?.length || lineage.primary_match;
-  if (!hasBody) return "基準一致なし";
-  if (lineage.primary_match) return `最有力: ${lineage.primary_match} (${ntext(lineage.primary_pct, 1)}%)`;
-  return "候補抽出済み";
+  if (!hasBody) return t("dna.primary.none");
+  if (lineage.primary_match) {
+    return `${t("kpi.dna")}: ${lineage.primary_match} (${ntext(lineage.primary_pct, 1)}%)`;
+  }
+  return t("dna.primary.candidates");
 }
 
 function candidateRows(candidates, analyzed) {
   if (!analyzed) {
-    return `<tr><td colspan="5" class="muted">モデルを解析すると、基準指紋・構造幾何・Theta 近傍による一致率が表示されます。</td></tr>`;
+    return `<tr><td colspan="5" class="muted">${escHtml(t("dna.tableEmpty"))}</td></tr>`;
   }
   if (!candidates?.length) {
-    return `<tr><td colspan="5" class="muted">基準指紋 DB に一致する候補が見つかりませんでした。</td></tr>`;
+    return `<tr><td colspan="5" class="muted">${escHtml(t("dna.tableNoMatch"))}</td></tr>`;
   }
   return candidates.slice(0, 5).map((candidate, index) => {
     const pct = clampPct(candidate.similarity_pct);
-    const method = METHOD_LABELS[candidate.method] || candidate.method || "—";
+    const method = methodLabel(candidate.method) || candidate.method || "—";
     return `<tr>
       <td>#${index + 1}</td>
       <td><strong>${escHtml(candidate.model_id)}</strong><div class="muted">${escHtml(candidate.repo || "")}</div></td>
@@ -533,6 +564,65 @@ function renderDna() {
   $("dna-method").textContent = lineage?.method_summary || "";
   renderComposition($("dna-comp-bar"), $("dna-comp-legend"), lineage?.composition || []);
   $("dna-table-body").innerHTML = candidateRows(lineage?.top_candidates, Boolean(lastReport));
+}
+
+async function loadUserReferences() {
+  const bodyEl = $("references-user-body");
+  if (!bodyEl) return;
+  try {
+    const res = await fetch("/api/references");
+    const body = await readBody(res);
+    const rows = body.user || [];
+    if (!rows.length) {
+      bodyEl.innerHTML = `<tr><td colspan="5" class="muted">${escHtml(t("dna.noUserRefs"))}</td></tr>`;
+      return;
+    }
+    bodyEl.innerHTML = rows
+      .map(
+        (row) => `<tr>
+      <td><strong>${escHtml(row.model_id)}</strong></td>
+      <td>${escHtml(row.arch || "—")}</td>
+      <td>${escHtml(String(row.hash_count ?? 0))}</td>
+      <td class="muted">${escHtml(row.repo || "")}</td>
+      <td><button type="button" class="btn small danger" data-del-ref="${encodeURIComponent(row.model_id)}">${escHtml(t("common.delete"))}</button></td>
+    </tr>`
+      )
+      .join("");
+  } catch (err) {
+    bodyEl.innerHTML = `<tr><td colspan="5" class="muted">${escHtml(t("dna.refsLoadError"))}</td></tr>`;
+  }
+}
+
+async function enrollCurrentModel() {
+  const path = $("path-input").value.trim();
+  const modelId = $("enroll-model-id").value.trim();
+  const repo = $("enroll-repo").value.trim();
+  const deep = Boolean($("enroll-deep")?.checked);
+  const statusEl = $("enroll-status");
+  if (!path || !modelId) {
+    if (statusEl) statusEl.textContent = t("dna.enrollNeedFields");
+    return;
+  }
+  if (statusEl) statusEl.textContent = t("dna.enrolling");
+  try {
+    const res = await fetch("/api/references/enroll", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ path, model_id: modelId, repo, deep }),
+    });
+    const body = await readBody(res);
+    if (!res.ok) {
+      if (statusEl) statusEl.textContent = errorDetail(body, t("dna.enrollFailed"));
+      return;
+    }
+    if (statusEl) {
+      statusEl.textContent = t("dna.enrollDone", { id: body.model_id, n: body.tensor_hashes });
+    }
+    toast(t("dna.enrollToast"));
+    await loadUserReferences();
+  } catch (err) {
+    if (statusEl) statusEl.textContent = t("dna.enrollReqError");
+  }
 }
 
 function alertCount(sec) {
@@ -563,18 +653,39 @@ function renderOverview() {
   renderAxes(lastReport?.axes);
   $("overview-guard").innerHTML = guardHtml(lastReport?.file_guard, sec);
   fillGates($("overview-gates"));
+  if (window.ModelGenomeSchematic) {
+    window.ModelGenomeSchematic.render(lastReport, schematicHooks());
+  }
+}
+
+function schematicHooks() {
+  return {
+    onBlockClick(blockId) {
+      openBlockDetail(blockId);
+    },
+    onGenreClick(genre) {
+      expertGenre = genre;
+      setView(4);
+      renderExperts();
+      setDrawerTab("detail");
+      renderDrawer();
+    },
+    onExpertsClick() {
+      setView(4);
+    },
+  };
 }
 
 function guardHtml(fileGuard, sec) {
   if (!fileGuard || !Object.keys(fileGuard).length) {
-    return `<p class="muted">解析後に前後 SHA-256 を表示します。</p>`;
+    return `<p class="muted">${escHtml(t("overview.guardHint"))}</p>`;
   }
   const status = sec?.file_guard_status || (fileGuard.unchanged ? "clean" : "detected");
   let verdict = "—";
-  if (fileGuard.unchanged === true) verdict = "不変";
-  if (fileGuard.unchanged === false) verdict = "変化あり";
-  return `<div class="kv"><span>状態</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></div>
-    <div class="kv"><span>判定</span><span>${escHtml(verdict)}</span></div>
+  if (fileGuard.unchanged === true) verdict = t("guard.unchanged");
+  if (fileGuard.unchanged === false) verdict = t("guard.changed");
+  return `<div class="kv"><span>${escHtml(t("guard.state"))}</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></div>
+    <div class="kv"><span>${escHtml(t("guard.verdict"))}</span><span>${escHtml(verdict)}</span></div>
     <div class="kv"><span>before</span><span class="mono">${escHtml(fileGuard.before_sha256 || "—")}</span></div>
     <div class="kv"><span>after</span><span class="mono">${escHtml(fileGuard.after_sha256 || "—")}</span></div>
     <div class="kv"><span>size</span><span class="mono">${escHtml(fileGuard.size ?? "—")}</span></div>`;
@@ -582,10 +693,10 @@ function guardHtml(fileGuard, sec) {
 
 // 5 軸は独立した判定のまま出す。一致率や検出件数と足し合わせない。
 function renderAxes(axes) {
-  const html = AXIS_ORDER.map(([key, label]) => {
+  const html = AXIS_ORDER.map(([key, labelKey]) => {
     const raw = axes ? axes[key] : "";
     const value = raw == null || raw === "" ? "—" : String(raw);
-    return `<dt>${escHtml(label)}</dt><dd>${escHtml(value)}</dd>`;
+    return `<dt>${escHtml(t(labelKey))}</dt><dd>${escHtml(value)}</dd>`;
   }).join("");
   $("overview-axes").innerHTML = html;
   $("axis-list").innerHTML = html;
@@ -598,12 +709,12 @@ function findingByCategory(sec, category) {
 function renderSecurityMini(sec) {
   const host = $("sidebar-sec-list");
   host.innerHTML = "";
-  SEC_MINI.forEach(([label, key]) => {
+  SEC_MINI.forEach(([labelKey, key]) => {
     const status = sec?.[key] || "";
     const row = document.createElement("button");
     row.type = "button";
     row.className = "sec-mini-row";
-    row.innerHTML = `<span>${escHtml(label)}</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span>`;
+    row.innerHTML = `<span>${escHtml(t(labelKey))}</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span>`;
     row.addEventListener("click", () => setView(3));
     host.appendChild(row);
   });
@@ -617,27 +728,27 @@ function securityCard(cat, sec) {
   const tensors = (finding.affected_tensors || []).map((name) => escHtml(name)).join(", ") || "—";
   return `<article class="sec-finding ${sevClass(finding.severity)}">
       <div class="card-row">
-        <strong>${escHtml(finding.title || cat.title)}</strong>
+        <strong>${escHtml(finding.title || t(cat.titleKey))}</strong>
         <span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span>
       </div>
       <div class="spec-grid">
-        <div class="spec-item"><span class="k">影響範囲</span><span class="v">${escHtml(finding.impact_scope || "—")}</span></div>
-        <div class="spec-item"><span class="k">影響層</span><span class="v">${layers}</span></div>
+        <div class="spec-item"><span class="k">${escHtml(t("secfinding.impact"))}</span><span class="v">${escHtml(finding.impact_scope || "—")}</span></div>
+        <div class="spec-item"><span class="k">${escHtml(t("secfinding.layers"))}</span><span class="v">${layers}</span></div>
       </div>
       <div class="mono">${tensors}</div>
       <p>${escMultiline(finding.evidence || "—")}</p>
-      <button type="button" class="btn-ghost small" data-jump-block="${jump}">ブロック詳細を見る →</button>
+      <button type="button" class="btn-ghost small" data-jump-block="${jump}">${escHtml(t("security.jumpBlock"))}</button>
     </article>`;
 }
 
 function renderSecurityCards(sec) {
   $("security-findings-host").innerHTML = SEC_CATS.map((cat) => securityCard(cat, sec)).join("");
   if (!lastReport) {
-    $("security-headline").textContent = "未解析";
+    $("security-headline").textContent = t("overview.unanalyzed");
     return;
   }
   const alerts = alertCount(sec);
-  $("security-headline").textContent = alerts ? `要確認 ${alerts} 件` : "異常なし";
+  $("security-headline").textContent = alerts ? t("security.review", { n: alerts }) : t("security.none");
 }
 
 function renderSecurity() {
@@ -715,7 +826,8 @@ function cellOpacity(cell) {
 
 function expertButton(cell, selectedKey, forceGenre) {
   const key = expertKey(cell);
-  const title = escHtml(`${layerLabel(cell.layer)} #${itext(cell.expert_index)} ${cell.genre || ""} ${cell.output_impact || ""}`);
+  const gLabel = cell.genre && window.ModelGenomeI18n ? window.ModelGenomeI18n.genreLabel(cell.genre) : cell.genre || "";
+  const title = escHtml(`${layerLabel(cell.layer)} #${itext(cell.expert_index)} ${gLabel} ${cell.output_impact || ""}`);
   const selected = key === selectedKey ? " sel" : "";
   const modified = cell.modified ? " modified" : "";
   // サイドバーは常にジャンル色。4 モードは中央グリッドだけにかける。
@@ -772,13 +884,17 @@ function renderExpertKpis(shown) {
   paint($("kpi-exp-entropy"), ntext(summary.router_entropy, 2));
   paint($("kpi-exp-modified"), ntext(modified), Number(modified) > 0 ? "danger-text" : "ok-text");
   paint($("kpi-exp-high"), ntext(high), Number(high) > 0 ? "warn-text" : "ok-text");
-  $("expert-summary-meta").textContent = `表示 ${shown} / 標本 ${experts.length} / 総数 ${summary.total_experts ?? experts.length}`;
+  $("expert-summary-meta").textContent = t("experts.summaryMeta", {
+    shown,
+    sampled: experts.length,
+    total: summary.total_experts ?? experts.length,
+  });
 }
 
 function renderExpertGrid(list, selectedKey) {
   const host = $("expert-full-grid");
   if (!list.length) {
-    host.innerHTML = `<p class="muted empty-note">この条件のエキスパートはありません。</p>`;
+    host.innerHTML = `<p class="muted empty-note">${escHtml(t("experts.noCells"))}</p>`;
     return;
   }
   let lastGenre = null;
@@ -787,7 +903,8 @@ function renderExpertGrid(list, selectedKey) {
     if (expertMode === "genre" && expertGenre === "all" && cell.genre !== lastGenre) {
       lastGenre = cell.genre;
       const color = GENRE_COLORS[cell.genre] || "#64748b";
-      header = `<div class="genre-label"><i class="dna-swatch" style="background:${color}"></i>${escHtml(cell.genre || "未分類")}</div>`;
+      const gLabel = cell.genre && window.ModelGenomeI18n ? window.ModelGenomeI18n.genreLabel(cell.genre) : cell.genre || t("experts.unclassified");
+      header = `<div class="genre-label"><i class="dna-swatch" style="background:${color}"></i>${escHtml(gLabel)}</div>`;
     }
     return header + expertButton(cell, selectedKey, false);
   });
@@ -802,7 +919,7 @@ function renderExpertMini(selectedKey) {
     .sort((a, b) => a.layer - b.layer || a.expert_index - b.expert_index)
     .slice(0, 32);
   if (!list.length) {
-    host.innerHTML = `<p class="muted empty-note">解析後に配置を表示します。</p>`;
+    host.innerHTML = `<p class="muted empty-note">${escHtml(t("experts.previewEmpty"))}</p>`;
     return;
   }
   host.innerHTML = list.map((cell) => expertButton(cell, selectedKey, true)).join("");
@@ -812,8 +929,9 @@ function affinityBars(scores) {
   return GENRES.map((genre) => {
     const value = clamp01(scores?.[genre]);
     const width = (value * 100).toFixed(1);
+    const label = window.ModelGenomeI18n ? window.ModelGenomeI18n.genreLabel(genre) : genre;
     return `<div class="score-row">
-        <div><span>${escHtml(genre)}</span><span>${width}%</span></div>
+        <div><span>${escHtml(label)}</span><span>${width}%</span></div>
         <div class="bar-track"><span class="bar-fill" style="width:${width}%;background:${GENRE_COLORS[genre]}"></span></div>
       </div>`;
   }).join("");
@@ -824,7 +942,7 @@ function renderExpertDetail(cell) {
   const jump = $("btn-exp-block");
   const copy = $("btn-exp-copy");
   if (!cell) {
-    body.innerHTML = `<p class="muted">セルをクリックすると各エキスパートの詳細が表示されます。</p>`;
+    body.innerHTML = `<p class="muted">${escHtml(t("experts.detailHint"))}</p>`;
     jump.disabled = true;
     copy.disabled = true;
     return;
@@ -834,21 +952,22 @@ function renderExpertDetail(cell) {
   const impact = ["high", "medium", "low"].includes(cell.output_impact) ? cell.output_impact : "low";
   const impactTone = impact === "high" ? "danger-text" : impact === "medium" ? "warn-text" : "ok-text";
   const tokens = (cell.anchor_tokens || []).map((token) => `<span class="token-chip">${escHtml(token)}</span>`).join("");
+  const gLabel = cell.genre && window.ModelGenomeI18n ? window.ModelGenomeI18n.genreLabel(cell.genre) : cell.genre || "—";
   body.innerHTML = `<div class="card-row">
       <strong>${escHtml(layerLabel(cell.layer))} · Expert #${escHtml(itext(cell.expert_index))}</strong>
-      <span class="sec-pill ${pillClass(cell.modified ? "modified" : cell.blake2b_status)}">${escHtml(cell.modified ? "改変" : statusLabel(cell.blake2b_status))}</span>
+      <span class="sec-pill ${pillClass(cell.modified ? "modified" : cell.blake2b_status)}">${escHtml(cell.modified ? statusLabel("modified") : statusLabel(cell.blake2b_status))}</span>
     </div>
     <div class="spec-grid">
-      <div class="spec-item"><span class="k">主ジャンル</span><span class="v">${escHtml(cell.genre || "—")}</span></div>
-      <div class="spec-item"><span class="k">量子化</span><span class="v">${escHtml(cell.quant_type || "—")}</span></div>
-      <div class="spec-item"><span class="k">ルータ ||w||₂</span><span class="v">${escHtml(ntext(cell.router_norm, 3))}</span></div>
-      <div class="spec-item"><span class="k">共有相関</span><span class="v">${escHtml(ntext(cell.shared_overlap, 3))}</span></div>
-      <div class="spec-item"><span class="k">出力影響度</span><span class="v ${impactTone}">${escHtml(impact.toUpperCase())}</span></div>
-      <div class="spec-item"><span class="k">blake2b 状態</span><span class="v">${escHtml(statusLabel(cell.blake2b_status))}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.genre"))}</span><span class="v">${escHtml(gLabel)}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.quant"))}</span><span class="v">${escHtml(cell.quant_type || "—")}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.routerNorm"))}</span><span class="v">${escHtml(ntext(cell.router_norm, 3))}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.shared"))}</span><span class="v">${escHtml(ntext(cell.shared_overlap, 3))}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.impact"))}</span><span class="v ${impactTone}">${escHtml(impact.toUpperCase())}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("experts.detail.blake2b"))}</span><span class="v">${escHtml(statusLabel(cell.blake2b_status))}</span></div>
     </div>
-    <div class="muted">6 ジャンル親和</div>
+    <div class="muted">${escHtml(t("experts.detail.affinities"))}</div>
     ${affinityBars(cell.genre_scores)}
-    <div class="muted">代表アンカー語彙</div>
+    <div class="muted">${escHtml(t("experts.detail.anchors"))}</div>
     <div>${tokens || `<span class="muted">—</span>`}</div>`;
 }
 
@@ -875,8 +994,8 @@ function focusExpert(key) {
 }
 
 function deltaRows(rows, analyzed) {
-  if (!analyzed) return `<tr><td colspan="9" class="muted">解析後に層差分を表示します。</td></tr>`;
-  if (!rows?.length) return `<tr><td colspan="9" class="muted">層差分はありません。</td></tr>`;
+  if (!analyzed) return `<tr><td colspan="9" class="muted">${escHtml(t("layers.empty"))}</td></tr>`;
+  if (!rows?.length) return `<tr><td colspan="9" class="muted">${escHtml(t("layers.noDeltas"))}</td></tr>`;
   return rows.map((row) => {
     const status = ["clean", "modified", "warning"].includes(row.status) ? row.status : "unknown";
     const tags = (row.tags || []).map((tag) => `<span class="tag">${escHtml(tag)}</span>`).join("") || "—";
@@ -909,6 +1028,7 @@ function monoList(items, emptyLabel) {
 }
 
 function renderCompare(result) {
+  viewGeneration.compare += 1;
   const sample = (result.modified_sample || []).slice(0, 20).map((row) => `<tr>
       <td class="mono">${escHtml(row.name)}</td>
       <td class="mono">${escHtml(row.hash_a)}</td>
@@ -918,20 +1038,24 @@ function renderCompare(result) {
       <td>${escHtml(row.role)}</td>
     </tr>`).join("");
   const notes = (result.notes || []).map((note) => `<li>${escHtml(note)}</li>`).join("");
-  $("compare-result").innerHTML = `<p><strong>一致率 ${escHtml(ntext(result.similarity_pct, 1))}%</strong>
-      · 共通 ${escHtml(ntext(result.common_tensors))}
-      · 同一 ${escHtml(ntext(result.identical_tensors))}
-      · 改変 ${escHtml(ntext(result.modified_tensors))}</p>
+  $("compare-result").innerHTML = `<p><strong>${escHtml(
+    t("compare.summary", {
+      pct: ntext(result.similarity_pct, 1),
+      common: ntext(result.common_tensors),
+      identical: ntext(result.identical_tensors),
+      modified: ntext(result.modified_tensors),
+    }),
+  )}</strong></p>
     <p class="muted">${escHtml(result.format_a)} / ${escHtml(result.format_b)} · A ${escHtml(result.path_a)} · B ${escHtml(result.path_b)}</p>
-    <h3>追加テンソル</h3>${monoList(result.added_in_b, "なし")}
-    <h3>削除テンソル</h3>${monoList(result.removed_in_b, "なし")}
-    <h3>出力改変</h3>${monoList(result.output_altering_changes, "なし")}
-    <h3>層別差分</h3>
+    <h3>${escHtml(t("compare.added"))}</h3>${monoList(result.added_in_b, t("common.none"))}
+    <h3>${escHtml(t("compare.removed"))}</h3>${monoList(result.removed_in_b, t("common.none"))}
+    <h3>${escHtml(t("compare.outputAlter"))}</h3>${monoList(result.output_altering_changes, t("common.none"))}
+    <h3>${escHtml(t("compare.layerDiff"))}</h3>
     <div class="table-wrap"><table class="dna-table">
-      <thead><tr><th>層</th><th>ブロック</th><th>テンソル</th><th>改変</th><th>差分</th><th>拒否射影</th><th>タグ</th><th>サンプル</th><th>状態</th></tr></thead>
+      <thead><tr><th>${escHtml(t("layers.col.layer"))}</th><th>${escHtml(t("layers.col.block"))}</th><th>${escHtml(t("layers.col.tensors"))}</th><th>${escHtml(t("layers.col.modified"))}</th><th>${escHtml(t("layers.col.delta"))}</th><th>${escHtml(t("layers.col.refusal"))}</th><th>${escHtml(t("layers.col.tags"))}</th><th>${escHtml(t("layers.col.sample"))}</th><th>${escHtml(t("layers.col.status"))}</th></tr></thead>
       <tbody>${deltaRows(result.layer_diffs, true)}</tbody>
     </table></div>
-    ${sample ? `<h3>改変サンプル</h3><div class="table-wrap"><table class="dna-table"><thead><tr><th>name</th><th>hash_a</th><th>hash_b</th><th>type_a</th><th>type_b</th><th>role</th></tr></thead><tbody>${sample}</tbody></table></div>` : ""}
+    ${sample ? `<h3>${escHtml(t("compare.modSample"))}</h3><div class="table-wrap"><table class="dna-table"><thead><tr><th>name</th><th>hash_a</th><th>hash_b</th><th>type_a</th><th>type_b</th><th>role</th></tr></thead><tbody>${sample}</tbody></table></div>` : ""}
     ${notes ? `<ul>${notes}</ul>` : ""}`;
 }
 
@@ -982,7 +1106,7 @@ function patchCard(title, status, evidence, tensors) {
   return `<article class="sec-finding ${tone}">
       <div class="card-row"><strong>${escHtml(title)}</strong><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></div>
       <p>${escMultiline(evidence || "—")}</p>
-      ${monoList(tensors, "該当テンソルなし")}
+      ${monoList(tensors, t("patches.noTensors"))}
     </article>`;
 }
 
@@ -995,36 +1119,36 @@ function renderPatches() {
   const assessment = axes.security_assessment || "";
   $("patch-axis").textContent = lastReport
     ? `patch_findings: ${patch || "—"} / security_assessment: ${assessment || "—"}`
-    : "拒否方向の射影と、無検閲・語彙・LoRA・テンプレートの根拠です。";
+    : t("patches.lead");
   const series = refusalSeries(lastReport);
   $("refusal-chart").innerHTML = series.points.length
-    ? `<p class="muted">ソース: ${escHtml(series.source)}</p>${refusalSvg(series.points)}`
-    : `<p class="muted">射影系列はまだありません。</p>`;
-  const absent = "この所見は検出されていません。";
+    ? `<p class="muted">${escHtml(t("patches.refusalSource", { src: series.source }))}</p>${refusalSvg(series.points)}`
+    : `<p class="muted">${escHtml(t("patches.noRefusal"))}</p>`;
+  const absent = t("patches.absent");
   const templateNotes = (lastReport?.notes || []).filter((note) => /template|jinja|chat_template/i.test(String(note)));
   const cards = [
     patchCard(
-      "無検閲（Abliteration）",
+      t("patches.abliteration"),
       uncensored?.status || (patch === "abliteration_signature" ? "detected" : lastReport ? "clean" : ""),
-      uncensored?.evidence || (patch === "abliteration_signature" ? "拒否方向射影の欠落所見です。" : absent),
+      uncensored?.evidence || (patch === "abliteration_signature" ? t("patches.abliterationNote") : absent),
       uncensored?.affected_tensors || []
     ),
     patchCard(
-      "日本語語彙パッチ",
+      t("patches.jaVocab"),
       patch === "ja_vocab_patch" ? "detected" : lastReport ? "clean" : "",
-      patch === "ja_vocab_patch" ? addedPatch?.evidence || "日本語語彙パッチの所見です。" : absent,
+      patch === "ja_vocab_patch" ? addedPatch?.evidence || t("patches.jaVocabNote") : absent,
       patch === "ja_vocab_patch" ? addedPatch?.affected_tensors || [] : []
     ),
     patchCard(
-      "焼き込み LoRA",
+      t("patches.lora"),
       patch === "lora_baked_head" ? "detected" : lastReport ? "clean" : "",
-      patch === "lora_baked_head" ? addedPatch?.evidence || "LM ヘッドへの低ランク焼込の所見です。" : absent,
+      patch === "lora_baked_head" ? addedPatch?.evidence || t("patches.loraNote") : absent,
       patch === "lora_baked_head" ? addedPatch?.affected_tensors || [] : []
     ),
     patchCard(
-      "テンプレート異常",
+      t("patches.template"),
       assessment === "template_anomaly" ? "detected" : templateNotes.length ? "warning" : lastReport ? "clean" : "",
-      templateNotes.join("\n") || (assessment === "template_anomaly" ? "テンプレート異常の所見です。" : absent),
+      templateNotes.join("\n") || (assessment === "template_anomaly" ? t("patches.templateNote") : absent),
       []
     ),
   ];
@@ -1040,20 +1164,38 @@ function renderAnalysisStage(data) {
   const isFull = stage === "stage2_full";
   pill.classList.remove("stage1", "stage2");
   pill.classList.add(isFull ? "stage2" : "stage1");
-  text.textContent = isFull ? "Stage 2 厳密検証済" : "Stage 1 即時分析";
+  text.textContent = isFull ? t("topbar.stage2Full") : t("topbar.stage1Full");
   if (deepBtn) {
     deepBtn.hidden = isFull || data?.can_deep_verify === false;
   }
 }
 
+// GET /api/jobs/{id} がこの回数続けて失敗したら追跡をやめる。1 回の詰まりで長時間ジョブを見失わない。
+const JOB_POLL_INTERVAL_MS = 800;
+const JOB_POLL_MAX_FAILURES = 5;
+const JOB_ACTIVE_STATUSES = ["queued", "running", "cancelling"];
+// 解析レポート／比較結果の表示が入れ替わるたびに進む。Stage 2 完了時に別ファイルの表示を上書きしないための世代。
+const viewGeneration = { report: 0, compare: 0 };
+
 function hideJobProgress() {
   const box = $("job-progress");
   if (box) box.hidden = true;
   if (jobPollTimer) {
-    clearInterval(jobPollTimer);
+    clearTimeout(jobPollTimer);
     jobPollTimer = null;
   }
   activeJobId = null;
+}
+
+function showJobError(message) {
+  $("status").textContent = message;
+  $("status").classList.add("error");
+}
+
+// Stage 2 開始時の表示世代と対象が今も同じときだけ結果を描画する。
+function isSameView(view, startedGeneration, inputIds, expectedPaths) {
+  if (viewGeneration[view] !== startedGeneration) return false;
+  return inputIds.every((id, index) => ($(id)?.value || "").trim() === expectedPaths[index]);
 }
 
 function showJobProgress(pct, label) {
@@ -1063,52 +1205,130 @@ function showJobProgress(pct, label) {
   if (!box || !fill || !lbl) return;
   box.hidden = false;
   fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-  lbl.textContent = label || "実行中…";
+  lbl.textContent = label || t("common.running");
 }
 
 async function pollJob(jobId, onDone) {
   hideJobProgress();
   activeJobId = jobId;
+  let failures = 0;
+  let statusBeforeRetry = null;
+
+  // true で追跡終了。通信失敗は JOB_POLL_MAX_FAILURES 回まで再試行し、描画失敗とは分けて扱う。
   const tick = async () => {
-    if (activeJobId !== jobId) return;
+    let res = null;
+    let body = {};
     try {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
-      if (activeJobId !== jobId) return;
-      const body = await readBody(res);
-      if (activeJobId !== jobId) return;
-      if (!res.ok) {
-        hideJobProgress();
-        $("status").textContent = errorDetail(body, "ジョブ取得失敗");
-        $("status").classList.add("error");
-        return;
-      }
-      const procBytes = Number(body.bytes_processed) || 0;
-      const bytesHint = procBytes > 0 ? ` (${(procBytes / (1024 * 1024)).toFixed(1)} MB)` : "";
-      showJobProgress(body.progress_pct || 0, `${body.status}${bytesHint} — ${body.current_label || body.kind || ""}`);
-      if (body.status === "completed" && body.result) {
-        hideJobProgress();
-        onDone(body.result);
-        return;
-      }
-      if (body.status === "failed") {
-        hideJobProgress();
-        $("status").textContent = body.error || "ジョブ失敗";
-        $("status").classList.add("error");
-        return;
-      }
-      if (body.status === "cancelled") {
-        hideJobProgress();
-        $("status").textContent = "ジョブをキャンセルしました。";
-        return;
-      }
+      res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+      body = await readBody(res);
     } catch (err) {
+      res = null;
+    }
+    if (activeJobId !== jobId) return true;
+    if (res && res.status === 404) {
       hideJobProgress();
-      $("status").textContent = "ジョブ状態の取得に失敗しました。";
-      $("status").classList.add("error");
+      showJobError(t("job.notFound"));
+      return true;
+    }
+    if (!res || !res.ok) {
+      failures += 1;
+      if (failures >= JOB_POLL_MAX_FAILURES) {
+        hideJobProgress();
+        showJobError(res ? errorDetail(body, t("job.fetchFailed")) : t("job.pollError"));
+        return true;
+      }
+      if (statusBeforeRetry === null) statusBeforeRetry = $("status").textContent;
+      $("status").textContent = t("job.retrying", { n: failures, max: JOB_POLL_MAX_FAILURES });
+      return false;
+    }
+    if (statusBeforeRetry !== null) {
+      $("status").textContent = statusBeforeRetry;
+      statusBeforeRetry = null;
+    }
+    failures = 0;
+    const procBytes = Number(body.bytes_processed) || 0;
+    const bytesHint = procBytes > 0 ? ` (${(procBytes / (1024 * 1024)).toFixed(1)} MB)` : "";
+    showJobProgress(body.progress_pct || 0, `${body.status}${bytesHint} — ${body.current_label || body.kind || ""}`);
+    if (body.status === "completed" && body.result) {
+      hideJobProgress();
+      try {
+        onDone(body.result);
+      } catch (err) {
+        console.error("Stage 2 result render failed", err);
+        showJobError(t("job.renderFailed"));
+      }
+      return true;
+    }
+    if (body.status === "failed") {
+      hideJobProgress();
+      showJobError(body.error || t("job.failed"));
+      return true;
+    }
+    if (body.status === "cancelled") {
+      hideJobProgress();
+      $("status").textContent = t("job.cancelled");
+      return true;
+    }
+    return false;
+  };
+
+  // setInterval だと応答が 800ms を超えたとき要求が積み重なる。終わってから次を予約する。
+  const loop = async () => {
+    jobPollTimer = null;
+    if (activeJobId !== jobId) return;
+    const finished = await tick();
+    if (!finished && activeJobId === jobId) {
+      jobPollTimer = setTimeout(loop, JOB_POLL_INTERVAL_MS);
     }
   };
-  await tick();
-  jobPollTimer = setInterval(tick, 800);
+  await loop();
+}
+
+function finishDeepAnalyze(result, startedGeneration, targetPath) {
+  if (!isSameView("report", startedGeneration, ["path-input"], [targetPath])) {
+    $("status").textContent = t("job.stage2Done") + " " + t("job.staleResult");
+    loadHistoryList();
+    return;
+  }
+  $("status").textContent = t("job.stage2Done");
+  renderReport(result);
+}
+
+function finishDeepCompare(result, startedGeneration, pathA, pathB) {
+  if (!isSameView("compare", startedGeneration, ["compare-path-a", "compare-path-b"], [pathA, pathB])) {
+    $("status").textContent = t("job.staleResult");
+    loadHistoryList();
+    return;
+  }
+  $("status").textContent = t("job.stage2CmpDone", { pct: ntext(result.similarity_pct, 1) });
+  renderCompare(result);
+}
+
+// 画面の再読込でジョブ ID を失っても、実行中の Stage 2 へ戻れるようにする。
+async function resumeActiveJob() {
+  try {
+    const res = await fetch("/api/jobs");
+    if (!res.ok || activeJobId) return;
+    const body = await readBody(res);
+    const job = (body.jobs || []).find((item) => JOB_ACTIVE_STATUSES.includes(item.status));
+    if (!job || activeJobId) return;
+    const targets = job.target_paths || [];
+    $("status").textContent = t("job.resumed");
+    if (job.kind === "deep_compare" && targets.length === 2) {
+      $("compare-path-a").value = targets[0];
+      $("compare-path-b").value = targets[1];
+      const generation = viewGeneration.compare;
+      await pollJob(job.job_id, (result) => finishDeepCompare(result, generation, targets[0], targets[1]));
+      return;
+    }
+    if (targets.length >= 1) {
+      $("path-input").value = targets[0];
+      const generation = viewGeneration.report;
+      await pollJob(job.job_id, (result) => finishDeepAnalyze(result, generation, targets[0]));
+    }
+  } catch (err) {
+    console.warn("Stage 2 job resume skipped", err);
+  }
 }
 
 async function startDeepAnalyze() {
@@ -1124,20 +1344,17 @@ async function startDeepAnalyze() {
     });
     const body = await readBody(res);
     if (!res.ok) {
-      // 409 は同時実行ガード。サーバ detail を出し、操作ロックを戻す。
       $("status").textContent = errorDetail(body, res.statusText);
       $("status").classList.add("error");
       setBusy(false);
       return;
     }
-    $("status").textContent = "Stage 2 厳密検証を開始しました…";
+    $("status").textContent = t("job.stage2Start");
     setBusy(false);
-    await pollJob(body.job_id, (result) => {
-      $("status").textContent = "Stage 2 厳密検証が完了しました。";
-      renderReport(result);
-    });
+    const generation = viewGeneration.report;
+    await pollJob(body.job_id, (result) => finishDeepAnalyze(result, generation, path));
   } catch (err) {
-    $("status").textContent = "Stage 2 の開始に失敗しました。";
+    $("status").textContent = t("job.stage2Error");
     $("status").classList.add("error");
     setBusy(false);
   }
@@ -1163,14 +1380,12 @@ async function startDeepCompare() {
       setBusy(false);
       return;
     }
-    $("status").textContent = "Stage 2 厳密比較を開始しました…";
+    $("status").textContent = t("job.stage2CmpStart");
     setBusy(false);
-    await pollJob(body.job_id, (result) => {
-      $("status").textContent = `Stage 2 比較完了: 一致率 ${ntext(result.similarity_pct, 1)}%`;
-      renderCompare(result);
-    });
+    const generation = viewGeneration.compare;
+    await pollJob(body.job_id, (result) => finishDeepCompare(result, generation, pathA, pathB));
   } catch (err) {
-    $("status").textContent = "Stage 2 比較の開始に失敗しました。";
+    $("status").textContent = t("job.stage2CmpError");
     $("status").classList.add("error");
     setBusy(false);
   }
@@ -1179,20 +1394,20 @@ async function startDeepCompare() {
 function renderMeta() {
   const meta = lastReport?.metadata;
   if (!meta) {
-    $("meta-body").textContent = "ファイルを選択して DNA分析 を実行してください。";
+    $("meta-body").textContent = t("sidebar.metaHint");
     return;
   }
   const lines = [];
   const shard = lastReport?.shard_info;
   if (shard?.split_count > 1) {
-    lines.push(`分割シャード: ${shard.split_count} 本`);
-    lines.push(`合算サイズ: ${(shard.combined_bytes / (1024 ** 3)).toFixed(2)} GB`);
+    lines.push(t("meta.shards", { n: shard.split_count }));
+    lines.push(t("meta.combinedSize", { gb: (shard.combined_bytes / (1024 ** 3)).toFixed(2) }));
   }
   [
-    ["architecture", "アーキテクチャ"],
-    ["tensor_count", "テンソル数"],
-    ["size_gb", "サイズ GB"],
-    ["shards", "シャード"],
+    ["architecture", t("meta.arch")],
+    ["tensor_count", t("meta.tensors")],
+    ["size_gb", t("meta.sizeGb")],
+    ["shards", t("meta.shardLabel")],
     ["bpw", "BPW"],
   ].forEach(([key, label]) => {
     if (meta[key] != null && meta[key] !== "") lines.push(`${label}: ${meta[key]}`);
@@ -1201,7 +1416,7 @@ function renderMeta() {
     const hist = Object.entries(meta.quant_hist)
       .map(([key, value]) => `${key}=${typeof value === "object" ? JSON.stringify(value) : value}`)
       .join(", ");
-    if (hist) lines.push(`量子化: ${hist}`);
+    if (hist) lines.push(t("meta.quant", { hist }));
   }
   const known = new Set(["architecture", "tensor_count", "size_gb", "shards", "bpw", "quant_hist"]);
   Object.entries(meta).forEach(([key, value]) => {
@@ -1210,42 +1425,42 @@ function renderMeta() {
   });
   const sha = lastReport?.file_guard?.before_sha256;
   if (sha) lines.push(`SHA-256: ${sha}`);
-  $("meta-body").textContent = lines.join("\n") || "諸元はありません。";
+  $("meta-body").textContent = lines.join("\n") || t("sidebar.metaEmpty");
 }
 
 function renderDrawerDetail(block) {
-  $("drawer-block-title").textContent = `選択: ${block.label}`;
+  $("drawer-block-title").textContent = t("drawer.selected", { name: block.label });
   const status = ["clean", "modified", "warning"].includes(block.status) ? block.status : "clean";
   const previews = (block.tensors_preview || []).map((name) => `<li class="mono">${escHtml(name)}</li>`).join("") || `<li class="muted">—</li>`;
   $("drawer-block-body").innerHTML = `<div class="spec-grid">
-      <div class="spec-item"><span class="k">カテゴリ</span><span class="v">${escHtml(block.category || "—")}</span></div>
-      <div class="spec-item"><span class="k">層範囲</span><span class="v">${escHtml(block.layer_range || "—")}</span></div>
-      <div class="spec-item"><span class="k">テンソル数</span><span class="v">${escHtml(ntext(block.tensor_count))}</span></div>
-      <div class="spec-item"><span class="k">量子化</span><span class="v">${escHtml(block.quant_summary || "—")}</span></div>
-      <div class="spec-item"><span class="k">状態</span><span class="v"><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("drawer.category"))}</span><span class="v">${escHtml(block.category || "—")}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("drawer.layerRange"))}</span><span class="v">${escHtml(block.layer_range || "—")}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("meta.tensors"))}</span><span class="v">${escHtml(ntext(block.tensor_count))}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("schematic.quant"))}</span><span class="v">${escHtml(block.quant_summary || "—")}</span></div>
+      <div class="spec-item"><span class="k">${escHtml(t("schematic.status"))}</span><span class="v"><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></span></div>
     </div>
     <p>${escMultiline(block.summary || "—")}</p>
-    <div class="muted">プレビュー</div>
+    <div class="muted">${escHtml(t("drawer.preview"))}</div>
     <ul>${previews}</ul>`;
 }
 
 function renderDrawerEvidence(block) {
   const notes = lastReport?.notes || [];
-  const noteHtml = notes.length ? `<ul>${notes.map((note) => `<li>${escHtml(note)}</li>`).join("")}</ul>` : `<p class="muted">ノートはありません。</p>`;
+  const noteHtml = notes.length ? `<ul>${notes.map((note) => `<li>${escHtml(note)}</li>`).join("")}</ul>` : `<p class="muted">${escHtml(t("drawer.notesEmpty"))}</p>`;
   const samples = lastReport?.tensors_sample || [];
   const rows = samples.length
     ? samples
         .map((row) => `<tr><td class="mono">${escHtml(row.name || "")}</td><td class="mono">${escHtml(row.type || row.dtype || "")}</td><td class="mono">${escHtml(row.blake2b || "—")}</td></tr>`)
         .join("")
-    : `<tr><td colspan="3" class="muted">ハッシュ標本はありません。</td></tr>`;
+    : `<tr><td colspan="3" class="muted">${escHtml(t("drawer.hashSampleEmpty"))}</td></tr>`;
   $("drawer-evidence-body").innerHTML = `<p>${escMultiline(block.evidence || "—")}</p>
     <h3 class="muted">tensors_sample</h3>
     <div class="table-wrap"><table class="dna-table"><thead><tr><th>name</th><th>type</th><th>blake2b</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <h3 class="muted">解析ノート</h3>${noteHtml}`;
+    <h3 class="muted">${escHtml(t("drawer.notes"))}</h3>${noteHtml}`;
 }
 
 function lineageSummaryHtml(lineage) {
-  if (!lineage) return `<p class="muted">未解析</p>`;
+  if (!lineage) return `<p class="muted">${escHtml(t("drawer.unanalyzed"))}</p>`;
   const rows = (lineage.top_candidates || []).slice(0, 5).map((candidate) => {
     const pct = clampPct(candidate.similarity_pct);
     return `<div class="score-row"><div><span>${escHtml(candidate.model_id)}</span><span>${escHtml(ntext(candidate.similarity_pct, 1))}%</span></div><div class="bar-track"><span class="bar-fill" style="width:${pct.toFixed(1)}%;background:#00d4ff"></span></div></div>`;
@@ -1257,7 +1472,7 @@ function secStatusRows(sec) {
   return SEC_CATS.map((cat) => {
     const finding = findingByCategory(sec, cat.category);
     const status = finding?.status || sec?.[cat.statusKey] || "";
-    return `<div class="kv"><span>${escHtml(cat.title)}</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></div>`;
+    return `<div class="kv"><span>${escHtml(t(cat.titleKey))}</span><span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span></div>`;
   }).join("");
 }
 
@@ -1280,6 +1495,16 @@ function formatNeighbor(item) {
     .join("");
 }
 
+function thetaDisplayLabel(c2) {
+  if (diagnoseState === "loading") return t("theta.checking");
+  if (diagnoseState === "error") return t("theta.error");
+  if (c2?.available || c2?.runtime_state === "running") {
+    return t("theta.active", { ver: c2.model_version || "1B" });
+  }
+  if (c2?.runtime_state === "incomplete") return t("theta.incomplete");
+  return t("theta.missing");
+}
+
 function renderThetaStatusBadge() {
   const c2 = diagnoseReport?.gates?.C2 || {};
   const state = diagnoseState === "error"
@@ -1289,12 +1514,8 @@ function renderThetaStatusBadge() {
       : c2.available
         ? "running"
         : "missing";
-  const label = diagnoseState === "loading"
-    ? "Theta 診断中…"
-    : diagnoseState === "error"
-      ? "Theta 診断不可"
-      : c2.display_label || (c2.available ? `Theta (${c2.model_version || "1B"}) 起動中` : "Theta 未配置 (Tier 1 静的のみ)");
-  const tip = c2.reason || (c2.models_dir ? `配置先: ${c2.models_dir}` : "Theta エンジン状態");
+  const label = thetaDisplayLabel(c2);
+  const tip = c2.reason || (c2.models_dir ? t("theta.tipDir", { dir: c2.models_dir }) : t("theta.tip"));
   for (const [pillId, textId] of [
     ["theta-status-pill", "theta-status-text"],
     ["sidebar-theta-pill", "sidebar-theta-text"],
@@ -1314,17 +1535,20 @@ function renderTheta() {
   const theta = lastReport?.theta;
   const c2 = diagnoseReport?.gates?.C2 || {};
   const reason = theta?.reason || c2.reason || "";
-  const modelVer = c2.model_version || "未配置";
+  const modelVer = c2.model_version || t("theta.uninstalled");
   const neighbors = Array.isArray(theta?.neighbors) ? theta.neighbors.slice(0, 8) : [];
-  const neighborHtml = neighbors.length ? neighbors.map((item) => `<div class="spec-item">${formatNeighbor(item)}</div>`).join("") : `<p class="muted">近傍なし</p>`;
-  const statusDetail = theta?.status ? `${c2.display_label || "—"} / 解析: ${theta.status}` : (c2.display_label || "—");
+  const neighborHtml = neighbors.length
+    ? neighbors.map((item) => `<div class="spec-item">${formatNeighbor(item)}</div>`).join("")
+    : `<p class="muted">${escHtml(t("theta.noNeighbors"))}</p>`;
+  const baseLabel = thetaDisplayLabel(c2);
+  const statusDetail = theta?.status ? `${baseLabel}${t("theta.analysisSuffix", { status: theta.status })}` : baseLabel;
   const canRunStage2 = theta?.status === "ready" && lastReport && $("path-input")?.value?.trim();
   const stage2Action = canRunStage2
-    ? `<div class="theta-stage2-action"><button type="button" class="btn-primary small" id="theta-run-stage2-btn">▶ Stage 2 で Theta 128D 照合を実行</button></div>`
+    ? `<div class="theta-stage2-action"><button type="button" class="btn-primary small" id="theta-run-stage2-btn">${escHtml(t("theta.runStage2"))}</button></div>`
     : "";
-  $("theta-body").innerHTML = `<div class="kv"><span>モデル</span><span>${escHtml(modelVer)}</span></div>
-    <div class="kv"><span>状態</span><span>${escHtml(statusDetail)}</span></div>
-    <div class="kv"><span>理由</span><span>${escHtml(reason || "—")}</span></div>
+  $("theta-body").innerHTML = `<div class="kv"><span>${escHtml(t("theta.model"))}</span><span>${escHtml(modelVer)}</span></div>
+    <div class="kv"><span>${escHtml(t("theta.state"))}</span><span>${escHtml(statusDetail)}</span></div>
+    <div class="kv"><span>${escHtml(t("theta.reason"))}</span><span>${escHtml(reason || "—")}</span></div>
     <div class="muted">neighbors</div>${neighborHtml}${stage2Action}`;
   const stage2Btn = $("theta-run-stage2-btn");
   if (stage2Btn) stage2Btn.addEventListener("click", () => startDeepAnalyze());
@@ -1340,16 +1564,16 @@ function gateCard(id, gate) {
       .map(([key, value]) => `<li>${escHtml(key)}: ${escHtml(typeof value === "boolean" ? (value ? "yes" : "no") : value)}</li>`)
       .join("")}</ul>`;
   }
-  return `<div class="gate-row"><strong>${escHtml(id)}</strong><span class="sec-pill ${ok ? "clean" : "warning"}">${ok ? "OK" : "停止"}</span><span class="muted">${reason}</span>${checks}</div>`;
+  return `<div class="gate-row"><strong>${escHtml(id)}</strong><span class="sec-pill ${ok ? "clean" : "warning"}">${ok ? t("gate.ok") : t("gate.stop")}</span><span class="muted">${reason}</span>${checks}</div>`;
 }
 
 function fillGates(host) {
   if (diagnoseState === "error") {
-    host.innerHTML = `<p class="muted">診断を取得できませんでした。</p>`;
+    host.innerHTML = `<p class="muted">${escHtml(t("overview.gatesError"))}</p>`;
     return;
   }
   if (diagnoseState !== "ready" || !diagnoseReport?.gates) {
-    host.innerHTML = `<p class="muted">診断を取得しています。</p>`;
+    host.innerHTML = `<p class="muted">${escHtml(t("overview.gatesHint"))}</p>`;
     return;
   }
   host.innerHTML = ["C1", "C2", "C3"].map((id) => gateCard(id, diagnoseReport.gates[id])).join("");
@@ -1367,8 +1591,104 @@ function renderDrawer() {
   fillGates($("drawer-gates"));
 }
 
+function updateExportButtons() {
+  const has = Boolean(lastReport || lastCompareResult);
+  const jsonBtn = $("btn-export-json");
+  const htmlBtn = $("btn-export-html");
+  if (jsonBtn) jsonBtn.disabled = !has;
+  if (htmlBtn) htmlBtn.disabled = !has;
+}
+
+function downloadBlob(text, filename, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+
+async function exportReportJson() {
+  if (lastReport) {
+    downloadBlob(JSON.stringify(lastReport, null, 2), `${lastLabel || "analysis"}.json`, "application/json");
+    return;
+  }
+  if (lastCompareResult) {
+    downloadBlob(JSON.stringify(lastCompareResult, null, 2), "compare.json", "application/json");
+  }
+}
+
+async function exportReportHtml() {
+  const kind = lastReport ? "analyze" : lastCompareResult ? "compare" : "";
+  const payload = lastReport || lastCompareResult;
+  if (!kind || !payload) return;
+  const res = await fetch("/api/export/html", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, payload }),
+  });
+  const body = await readBody(res);
+  if (!res.ok) {
+    toast(errorDetail(body, t("overview.exportHtmlError")));
+    return;
+  }
+  downloadBlob(body.html || "", `${lastLabel || "report"}.html`, "text/html;charset=utf-8");
+}
+
+async function loadHistoryList() {
+  const list = $("history-list");
+  if (!list) return;
+  try {
+    const res = await fetch("/api/history");
+    const body = await readBody(res);
+    const entries = body.entries || [];
+    if (!entries.length) {
+      list.innerHTML = `<li class="muted">${escHtml(t("overview.historyEmpty"))}</li>`;
+      return;
+    }
+    list.innerHTML = entries
+      .slice(0, 20)
+      .map(
+        (e) => `<li class="history-item">
+      <button type="button" class="btn-ghost small" data-restore-history="${escHtml(e.entry_id)}">${escHtml(e.label || e.kind)}</button>
+      <span class="muted">${escHtml(e.created_at || "")}</span>
+      <button type="button" class="btn-ghost small" data-del-history="${escHtml(e.entry_id)}">${escHtml(t("common.delete"))}</button>
+    </li>`
+      )
+      .join("");
+  } catch (err) {
+    list.innerHTML = `<li class="muted">${escHtml(t("overview.historyError"))}</li>`;
+  }
+}
+
+async function restoreHistoryEntry(entryId) {
+  const res = await fetch(`/api/history/${encodeURIComponent(entryId)}`);
+  const entry = await readBody(res);
+  if (!res.ok) {
+    toast(errorDetail(entry, t("overview.historyLoadError")));
+    return;
+  }
+  if (entry.kind === "analyze" && entry.result) {
+    if (entry.path) $("path-input").value = entry.path;
+    lastCompareResult = null;
+    renderReport(entry.result, entry.label);
+  } else if (entry.kind === "compare" && entry.result) {
+    if (entry.path_a) $("compare-path-a").value = entry.path_a;
+    if (entry.path_b) $("compare-path-b").value = entry.path_b;
+    lastReport = null;
+    lastCompareResult = entry.result;
+    renderCompare(entry.result);
+  }
+  updateExportButtons();
+  toast(t("overview.historyRestored"));
+  setView(0);
+}
+
 function renderReport(data, labelOverride) {
+  viewGeneration.report += 1;
   lastReport = data;
+  lastCompareResult = null;
   const fromPath = ($("path-input").value || "").split(/[/\\]/).pop();
   lastLabel = labelOverride || fromPath || "model";
   selectedExpertKey = "";
@@ -1389,6 +1709,8 @@ function renderReport(data, labelOverride) {
   renderDrawer();
   updateCrumb();
   applyViewVisibility();
+  updateExportButtons();
+  loadHistoryList();
 }
 
 async function readBody(res) {
@@ -1405,20 +1727,21 @@ function errorDetail(payload, fallback) {
   if (Array.isArray(detail)) {
     return detail.map((item) => (item && item.msg) || String(item)).join("; ");
   }
-  return fallback || "リクエストに失敗しました";
+  return fallback || t("msg.requestFailed");
 }
 
 async function analyze() {
   const path = $("path-input").value.trim();
   if (!path) {
-    $("status").textContent = "パスを入力するか「📂 ファイル選択」から分析対象モデルを選択してください。";
+    $("status").textContent = t("analyze.needPath");
     $("status").classList.add("error");
     return;
   }
   if (requestBusy) return;
   setBusy(true);
+  if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(true);
   $("status").classList.remove("error");
-  $("status").textContent = "解析中…";
+  $("status").textContent = t("analyze.running");
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
@@ -1432,12 +1755,14 @@ async function analyze() {
       return;
     }
     $("status").textContent = `job: ${body.job?.status || "?"}`;
+    if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(false);
     renderReport(body);
   } catch (err) {
-    $("status").textContent = "解析リクエストに失敗しました。";
+    $("status").textContent = t("analyze.reqError");
     $("status").classList.add("error");
   } finally {
     setBusy(false);
+    if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(false);
   }
 }
 
@@ -1445,14 +1770,14 @@ async function runCompare() {
   const pathA = $("compare-path-a").value.trim();
   const pathB = $("compare-path-b").value.trim();
   if (!pathA || !pathB) {
-    $("status").textContent = "比較にはモデル A と B のパスが必要です。";
+    $("status").textContent = t("compare.needPaths");
     $("status").classList.add("error");
     return;
   }
   if (requestBusy) return;
   setBusy(true);
   $("status").classList.remove("error");
-  $("status").textContent = "比較中…";
+  $("status").textContent = t("compare.running");
   try {
     const res = await fetch("/api/compare", {
       method: "POST",
@@ -1467,11 +1792,15 @@ async function runCompare() {
       $("compare-result").innerHTML = `<p class="status error">${escHtml(message)}</p>`;
       return;
     }
-    $("status").textContent = `比較完了: 一致率 ${ntext(body.similarity_pct, 1)}%`;
+    $("status").textContent = t("compare.done", { pct: ntext(body.similarity_pct, 1) });
+    lastReport = null;
+    lastCompareResult = body;
     renderCompare(body);
-    toast("比較が完了しました");
+    updateExportButtons();
+    loadHistoryList();
+    toast(t("compare.doneToast"));
   } catch (err) {
-    $("status").textContent = "比較リクエストに失敗しました。";
+    $("status").textContent = t("compare.reqError");
     $("status").classList.add("error");
   } finally {
     setBusy(false);
@@ -1484,7 +1813,7 @@ async function copyText(text, okMessage) {
     await navigator.clipboard.writeText(text);
     toast(okMessage);
   } catch (err) {
-    toast("コピーに失敗しました");
+    toast(t("common.copyFailed"));
   }
 }
 
@@ -1525,7 +1854,7 @@ async function postPickFile(initialDir, title) {
   });
   const body = await readBody(res);
   if (!res.ok) {
-    throw new Error(errorDetail(body, "ファイル選択に失敗しました"));
+    throw new Error(errorDetail(body, t("analyze.pickFailed")));
   }
   return body;
 }
@@ -1539,7 +1868,7 @@ async function openModelFileDialog(input, title) {
   const hadError = status.classList.contains("error");
   lockFilePick(true);
   status.classList.remove("error");
-  status.textContent = "ファイル選択ダイアログを開いています…";
+  status.textContent = t("analyze.pickOpening");
   try {
     const typed = input.value.trim();
     const data = await postPickFile(typed || lastPickedPath || null, title);
@@ -1553,7 +1882,7 @@ async function openModelFileDialog(input, title) {
     lastPickedPath = path;
     return path;
   } catch (err) {
-    const message = err instanceof Error && err.message ? err.message : "ファイル選択に失敗しました。";
+    const message = err instanceof Error && err.message ? err.message : t("analyze.pickFailed");
     status.textContent = message;
     status.classList.add("error");
     return null;
@@ -1565,11 +1894,11 @@ async function openModelFileDialog(input, title) {
 
 function showPickedForAnalyze(path) {
   $("status").classList.remove("error");
-  $("status").textContent = `選択済み: ${fileNameFromPath(path)} — 「DNA分析」を押して解析を開始できます`;
+  $("status").textContent = t("analyze.pickedReady", { name: fileNameFromPath(path) });
 }
 
 async function pickAnalyzeTarget() {
-  const path = await openModelFileDialog($("path-input"), "分析対象モデルを選択");
+  const path = await openModelFileDialog($("path-input"), t("analyze.pickTitle"));
   if (!path) return;
   showPickedForAnalyze(path);
 }
@@ -1581,7 +1910,7 @@ async function startAnalyze() {
     await analyze();
     return;
   }
-  const path = await openModelFileDialog($("path-input"), "分析対象モデルを選択");
+  const path = await openModelFileDialog($("path-input"), t("analyze.pickTitle"));
   if (!path) return;
   await analyze();
 }
@@ -1590,7 +1919,7 @@ async function pickComparePath(inputId, title) {
   const path = await openModelFileDialog($(inputId), title);
   if (!path) return;
   $("status").classList.remove("error");
-  $("status").textContent = `選択済み: ${fileNameFromPath(path)}`;
+  $("status").textContent = t("analyze.picked", { name: fileNameFromPath(path) });
 }
 
 async function loadDiagnose() {
@@ -1614,15 +1943,57 @@ function initChrome() {
   $("pick-file-btn").addEventListener("click", () => {
     pickAnalyzeTarget();
   });
+  const enrollBtn = $("btn-enroll-current");
+  if (enrollBtn) enrollBtn.addEventListener("click", () => enrollCurrentModel());
+  const refreshRefsBtn = $("btn-refresh-references");
+  if (refreshRefsBtn) refreshRefsBtn.addEventListener("click", () => loadUserReferences());
+  const exportJsonBtn = $("btn-export-json");
+  if (exportJsonBtn) exportJsonBtn.addEventListener("click", () => exportReportJson());
+  const exportHtmlBtn = $("btn-export-html");
+  if (exportHtmlBtn) exportHtmlBtn.addEventListener("click", () => exportReportHtml());
+  const refreshHistBtn = $("btn-refresh-history");
+  if (refreshHistBtn) refreshHistBtn.addEventListener("click", () => loadHistoryList());
+  const histList = $("history-list");
+  if (histList) {
+    histList.addEventListener("click", async (ev) => {
+      const restore = ev.target.closest("[data-restore-history]");
+      if (restore) {
+        await restoreHistoryEntry(restore.dataset.restoreHistory || "");
+        return;
+      }
+      const del = ev.target.closest("[data-del-history]");
+      if (!del) return;
+      const entryId = del.dataset.delHistory || "";
+      await fetch(`/api/history/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+      toast(t("overview.historyDeleted"));
+      await loadHistoryList();
+    });
+  }
+  const refBody = $("references-user-body");
+  if (refBody) {
+    refBody.addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-del-ref]");
+      if (!btn) return;
+      const modelId = decodeURIComponent(btn.dataset.delRef || "");
+      if (!modelId || !window.confirm(t("dna.deleteConfirm", { id: modelId }))) return;
+      await fetch(`/api/references/${encodeURIComponent(modelId)}`, { method: "DELETE" });
+      toast(t("common.deleted"));
+      await loadUserReferences();
+    });
+  }
   const deepVerifyBtn = $("deep-verify-btn");
   if (deepVerifyBtn) deepVerifyBtn.addEventListener("click", () => startDeepAnalyze());
   const jobCancelBtn = $("job-cancel-btn");
   if (jobCancelBtn) {
     jobCancelBtn.addEventListener("click", async () => {
       if (!activeJobId) return;
-      await fetch(`/api/jobs/${encodeURIComponent(activeJobId)}/cancel`, { method: "POST" });
-      hideJobProgress();
-      $("status").textContent = "キャンセル要求を送信しました。";
+      // 追跡は続ける。スレッドが抜けて status=cancelled になるまで次の Stage 2 は 409 になるため。
+      try {
+        await fetch(`/api/jobs/${encodeURIComponent(activeJobId)}/cancel`, { method: "POST" });
+        $("status").textContent = t("job.cancelSent");
+      } catch (err) {
+        showJobError(t("job.pollError"));
+      }
     });
   }
   const deepCompareBtn = $("deep-compare-btn");
@@ -1636,7 +2007,7 @@ function initChrome() {
         return;
       }
       setDrawerTab("lineage");
-      toast(c2?.display_label || "Theta 状態を表示しました");
+      toast(thetaDisplayLabel(c2));
     });
   }
   const openSettingsBtn = $("open-settings-btn");
@@ -1655,13 +2026,13 @@ function initChrome() {
           body: JSON.stringify({ variant_id: use.dataset.variant }),
         });
         await loadThetaSettings();
-        toast(`${use.dataset.variant} を使用中に設定しました`);
+        toast(t("settings.activated", { id: use.dataset.variant }));
       }
       if (del) {
-        if (!window.confirm(`${del.dataset.variant} を削除しますか？`)) return;
+        if (!window.confirm(t("settings.deleteConfirm", { id: del.dataset.variant }))) return;
         await fetch(`/api/settings/theta/${encodeURIComponent(del.dataset.variant)}`, { method: "DELETE" });
         await loadThetaSettings();
-        toast("削除しました");
+        toast(t("common.deleted"));
       }
     });
   }
@@ -1672,7 +2043,7 @@ function initChrome() {
       await fetch(`/api/settings/theta/download/${encodeURIComponent(thetaDownloadJobId)}/cancel`, {
         method: "POST",
       });
-      toast("キャンセル要求を送信しました");
+      toast(t("job.cancelSent"));
     });
   }
   $("btn-open-dna").addEventListener("click", () => setView(2));
@@ -1698,7 +2069,7 @@ function initChrome() {
   $("copy-hash").addEventListener("click", () => {
     const sha = lastReport?.file_guard?.before_sha256;
     if (!sha) return;
-    copyText(sha, "SHA-256 をコピーしました");
+    copyText(sha, t("common.hashCopied"));
   });
   $("flow-canvas").addEventListener("click", (ev) => {
     const button = ev.target.closest("[data-block-id]");
@@ -1758,17 +2129,17 @@ function initChrome() {
   $("btn-exp-copy").addEventListener("click", () => {
     const cell = currentExpert();
     if (!cell) return;
-    copyText(JSON.stringify(cell, null, 2), "エキスパート JSON をコピーしました");
+    copyText(JSON.stringify(cell, null, 2), t("common.expertJsonCopied"));
   });
   $("compare-form").addEventListener("submit", (ev) => {
     ev.preventDefault();
     runCompare();
   });
   $("compare-pick-a").addEventListener("click", () => {
-    pickComparePath("compare-path-a", "モデル A を選択");
+    pickComparePath("compare-path-a", t("compare.pickA"));
   });
   $("compare-pick-b").addEventListener("click", () => {
-    pickComparePath("compare-path-b", "モデル B を選択");
+    pickComparePath("compare-path-b", t("compare.pickB"));
   });
   $("shutdown-btn").addEventListener("click", () => {
     $("shutdown-confirm").hidden = false;
@@ -1780,19 +2151,43 @@ function initChrome() {
     $("shutdown-yes").disabled = true;
     $("shutdown-no").disabled = true;
     $("shutdown-btn").disabled = true;
-    setStatus("LLM-DNA バックエンドを終了しています…", false);
+    setStatus(t("shutdown.progress"), false);
     try {
       await fetch("/api/shutdown", { method: "POST" });
     } catch {
       // 応答直前に終了した場合も正常扱いとする。
     }
     $("shutdown-confirm").hidden = true;
-    setStatus("LLM-DNA を終了しました。このブラウザタブを閉じてください。", false);
-    toast("LLM-DNA を終了しました");
+    setStatus(t("shutdown.done"), false);
+    toast(t("shutdown.toast"));
   });
 }
 
+function refreshI18nUi() {
+  if (window.ModelGenomeI18n) window.ModelGenomeI18n.applyI18n();
+  syncGenreChips();
+  renderNav();
+  updateCrumb();
+  renderAxes(lastReport?.axes);
+  renderOverview();
+  renderArchitecture();
+  renderDna();
+  renderSecurity();
+  renderExperts();
+  renderLayers();
+  renderPatches();
+  renderDrawer();
+  renderSecurityMini(lastReport?.security_inspection);
+  renderMeta();
+  renderAnalysisStage(lastReport);
+  if (thetaSettingsCache) renderThetaSettings();
+  loadHistoryList();
+}
+
+window.__mgRefreshI18n = refreshI18nUi;
+
 function boot() {
+  syncGenreChips();
   renderNav();
   applyViewVisibility();
   updateCrumb();
@@ -1809,6 +2204,7 @@ function boot() {
   initChrome();
   loadVersion();
   loadDiagnose();
+  resumeActiveJob();
 }
 
 boot();

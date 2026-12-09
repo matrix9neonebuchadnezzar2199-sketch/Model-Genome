@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import logging
 import os
+from collections.abc import Callable
+from pathlib import Path
 import socket
 import sys
 import threading
@@ -68,7 +71,7 @@ def _notify_startup_error(args: argparse.Namespace, message: str) -> None:
     # --noconsole EXE では stdin/stderr が存在しないため MessageBox で知らせる。
     if sys.platform == "win32" and sys.stdin is None:
         try:
-            ctypes.windll.user32.MessageBoxW(0, message, "LLM-DNA 起動エラー", 0x10)
+            ctypes.windll.user32.MessageBoxW(0, message, "Model-Genome 起動エラー", 0x10)
             return
         except Exception:
             return
@@ -80,7 +83,7 @@ def _notify_startup_error(args: argparse.Namespace, message: str) -> None:
 
 _LOADING_HTML = """<!DOCTYPE html>
 <html lang="ja">
-<head><meta charset="utf-8" /><title>LLM-DNA</title>
+<head><meta charset="utf-8" /><title>Model-Genome</title>
 <style>
 body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
 background:#080c14;color:#f1f5f9;font-family:"Segoe UI",system-ui,sans-serif;}
@@ -89,8 +92,54 @@ border-radius:12px;background:#0f172a;}
 h1{margin:0 0 8px;font-size:1.3rem;color:#00d4ff;letter-spacing:.04em;}
 p{margin:0;color:#94a3b8;font-size:.9rem;}
 </style></head>
-<body><div class="box"><h1>LLM-DNA</h1><p>静的解析エンジンを起動しています…</p></div></body>
+<body><div class="box"><h1>Model-Genome</h1><p>静的解析エンジンを起動しています…</p></div></body>
 </html>"""
+
+
+_logger = logging.getLogger("llm_dna.cli")
+# MessageBoxW: MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST。既定は「いいえ」（誤って閉じない）。
+_MB_CLOSE_CONFIRM = 0x4 | 0x30 | 0x100 | 0x40000
+_IDYES = 6
+_CLOSE_CONFIRM_TEXT = (
+    "Stage 2 厳密検証が実行中です。\n"
+    "ウィンドウを閉じるとジョブは中断され、結果は保存されません。\n\n"
+    "終了しますか？"
+)
+
+
+def _ask_close_during_job() -> bool:
+    """Return True when the user agrees to close while a Stage 2 job is running."""
+    if sys.platform != "win32":
+        return True
+    try:
+        answer = ctypes.windll.user32.MessageBoxW(0, _CLOSE_CONFIRM_TEXT, "Model-Genome", _MB_CLOSE_CONFIRM)
+    except (AttributeError, OSError):
+        _logger.warning("close confirmation dialog failed; closing anyway", exc_info=True)
+        return True
+    return answer == _IDYES
+
+
+def _decide_close(
+    active: list[str],
+    *,
+    requested_by_api: bool,
+    ask: Callable[[], bool],
+    cancel_all: Callable[[], list[str]],
+) -> bool:
+    """Decide whether the window may close. False keeps the window open.
+
+    Closing runs ``os._exit(0)``, which kills a daemon Stage 2 thread with no
+    record. Ask first, and log either way so a vanished window is traceable.
+    """
+    if not active:
+        _logger.info("window closing (no active Stage 2 job, by_api=%s)", requested_by_api)
+        return True
+    if not requested_by_api and not ask():
+        _logger.info("window close declined by user; Stage 2 jobs keep running: %s", active)
+        return False
+    cancelled = cancel_all()
+    _logger.warning("window closing during Stage 2; cancelled jobs: %s (by_api=%s)", cancelled, requested_by_api)
+    return True
 
 
 def _wait_server_ready(url: str, timeout: float = 20.0) -> bool:
@@ -123,7 +172,7 @@ def _serve_in_window(app, port: int, version: str) -> None:
     serving.start()
 
     window = webview.create_window(
-        f"LLM-DNA v{version}",
+        f"Model-Genome v{version}",
         html=_LOADING_HTML,
         width=1380,
         height=860,
@@ -131,13 +180,28 @@ def _serve_in_window(app, port: int, version: str) -> None:
         background_color="#080c14",
     )
 
+    from llm_dna.applog import shutdown_logging
+    from llm_dna.scan.jobs import active_jobs, cancel_all_active
+
+    close_state = {"by_api": False}
+
     def _request_close() -> None:
+        close_state["by_api"] = True
         server.should_exit = True
         try:
             window.destroy()
         except Exception:
-            pass
+            _logger.warning("window.destroy failed during /api/shutdown", exc_info=True)
 
+    def _on_closing() -> bool:
+        return _decide_close(
+            active_jobs(),
+            requested_by_api=close_state["by_api"],
+            ask=_ask_close_during_job,
+            cancel_all=cancel_all_active,
+        )
+
+    window.events.closing += _on_closing
     register_shutdown_hook(_request_close)
 
     def _boot() -> None:
@@ -161,6 +225,9 @@ def _serve_in_window(app, port: int, version: str) -> None:
         server.should_exit = True
         serving.join(timeout=2.0)
     if started_ok:
+        _logger.info("webview loop ended; exiting process (active Stage 2 jobs: %s)", active_jobs())
+        # os._exit は atexit もログのフラッシュも飛ばす。先に書き出す。
+        shutdown_logging()
         # ウィンドウを閉じた時点で裏プロセスが絶対に残らないよう確実に終了する。
         os._exit(0)
 
@@ -168,6 +235,11 @@ def _serve_in_window(app, port: int, version: str) -> None:
 def _serve(args: argparse.Namespace) -> None:
     """Listen on loopback and open either the dedicated app window or browser."""
     import uvicorn
+
+    from llm_dna.applog import setup_logging
+
+    # 常駐モードだけ永続ログを張る。--noconsole EXE では stderr が捨てられるため。
+    log_file = setup_logging()
 
     from llm_dna.broker.app import app, register_shutdown_hook
     from llm_dna.paths import ensure_models_dir
@@ -179,13 +251,17 @@ def _serve(args: argparse.Namespace) -> None:
     except OSError as exc:
         msg = f"llm-dna: serve failed: {exc}"
         print(msg, file=sys.stderr)
+        _logger.error(msg)
         _notify_startup_error(args, msg)
         raise SystemExit(1) from exc
 
     url = f"http://127.0.0.1:{port}/"
-    print(f"LLM-DNA v{__version__}")
+    print(f"Model-Genome v{__version__}")
     print(f"URL: {url}")
     print(f"Models dir: {models}")
+    if log_file is not None:
+        print(f"Log: {log_file}")
+    _logger.info("serve url=%s models=%s", url, models)
 
     use_window = (not args.no_browser) and (not args.browser)
     if use_window:
@@ -194,6 +270,7 @@ def _serve(args: argparse.Namespace) -> None:
             return
         except Exception as exc:
             # WebView2 ランタイム欠損などの環境のみ外部ブラウザへフォールバック。
+            _logger.warning("window mode unavailable; falling back to browser", exc_info=True)
             print(f"llm-dna: window mode unavailable ({exc}); falling back to browser", file=sys.stderr)
 
     if not args.no_browser:
@@ -247,11 +324,35 @@ def main() -> None:
         metavar=("PATH_A", "PATH_B"),
         help="Compare two model files and print ModelCompareResult JSON",
     )
+    parser.add_argument("--enroll", metavar="PATH", help="Enroll GGUF into local reference DB")
+    parser.add_argument("--name", metavar="MODEL_ID", help="Model ID for --enroll")
+    parser.add_argument("--repo", metavar="REPO", default="", help="Optional repo URL for --enroll")
+    parser.add_argument(
+        "--deep",
+        action="store_true",
+        help="Full tensor blake2b budget for --enroll (default: Stage-1 cap)",
+    )
+    parser.add_argument("--out-json", metavar="PATH", help="Write JSON report path for --analyze / --compare")
+    parser.add_argument("--out-html", metavar="PATH", help="Write self-contained HTML report")
     args = parser.parse_args()
     if args.version:
         from llm_dna.version import __version__
 
         print(__version__)
+        return
+    if args.enroll:
+        from llm_dna.references.store import enroll_model
+        import json
+
+        if not args.name:
+            print("llm-dna: --enroll requires --name MODEL_ID", file=sys.stderr)
+            raise SystemExit(_EXIT_INPUT_ERROR)
+        try:
+            result = enroll_model(args.enroll, args.name, repo=args.repo or "", deep=args.deep)
+        except (ValueError, OSError) as exc:
+            print(f"llm-dna: enroll failed: {exc}", file=sys.stderr)
+            raise SystemExit(_EXIT_INPUT_ERROR) from exc
+        print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.analyze:
         from llm_dna.paths import resolve_model_path
@@ -261,10 +362,19 @@ def main() -> None:
         try:
             target = resolve_model_path(args.analyze)
             report = analyze_path(str(target))
+            from llm_dna.history import record_analysis
+            from llm_dna.report_export import render_analysis_html
+
+            record_analysis(report, path=str(target))
         except (ValueError, OSError) as exc:
             print(f"llm-dna: analyze failed: {exc}", file=sys.stderr)
             raise SystemExit(_EXIT_INPUT_ERROR) from exc
-        print(json.dumps(report.model_dump(), indent=2, ensure_ascii=False))
+        payload = json.dumps(report.model_dump(), indent=2, ensure_ascii=False)
+        if args.out_json:
+            Path(args.out_json).write_text(payload + "\n", encoding="utf-8")
+        if args.out_html:
+            Path(args.out_html).write_text(render_analysis_html(report), encoding="utf-8")
+        print(payload)
         return
     if args.compare:
         from llm_dna.paths import resolve_model_path
@@ -276,10 +386,19 @@ def main() -> None:
             res_a = resolve_model_path(path_a)
             res_b = resolve_model_path(path_b)
             result = compare_models(str(res_a), str(res_b))
+            from llm_dna.history import record_compare
+            from llm_dna.report_export import render_compare_html
+
+            record_compare(result, path_a=str(res_a), path_b=str(res_b))
         except (ValueError, OSError) as exc:
             print(f"llm-dna: compare failed: {exc}", file=sys.stderr)
             raise SystemExit(_EXIT_INPUT_ERROR) from exc
-        print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        payload = json.dumps(result.model_dump(), indent=2, ensure_ascii=False)
+        if args.out_json:
+            Path(args.out_json).write_text(payload + "\n", encoding="utf-8")
+        if args.out_html:
+            Path(args.out_html).write_text(render_compare_html(result), encoding="utf-8")
+        print(payload)
         return
     if args.serve or _frozen_without_mode(args):
         try:
@@ -288,6 +407,7 @@ def main() -> None:
             raise
         except Exception as exc:
             traceback.print_exc()
+            _logger.exception("serve failed")
             _notify_startup_error(args, f"起動に失敗しました:\n{exc}")
             raise SystemExit(1) from exc
         return

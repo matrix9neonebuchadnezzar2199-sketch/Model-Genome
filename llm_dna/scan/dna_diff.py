@@ -5,11 +5,12 @@ import math
 import mmap
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
-from llm_dna.parsers.gguf_reader import GGUFFile
+from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
 from llm_dna.parsers.gguf_shard import combined_shard_bytes, discover_shard_siblings
 from llm_dna.paths import references_dir
+from llm_dna.references.store import load_user_db
 from llm_dna.schema.report import (
     DnaCandidate,
     DnaCompositionSegment,
@@ -22,21 +23,65 @@ HEAD_TOKENS = ("output.weight", "lm_head", "token_embd")
 # 合計がこの値以下なら従来どおり最大 400 テンソルを全部ハッシュする。
 MAX_HASH_BYTES = 64 * 1024 * 1024
 MAX_SINGLE_TENSOR_BYTES = 8 * 1024 * 1024
-# 深層検証の進捗通知間隔。テンソル 1 本ごと、またはこのバイト数以上進んだとき。
-STAGE2_PROGRESS_BYTES = 8 * 1024 * 1024
+# Stage 2 のハッシュ部分が占める進捗の上限（残りは後段のプローブ用）。
+STAGE2_HASH_PROGRESS_PCT = 95.0
+
+
+class _DeepHashProgress:
+    """Stage 2 のチャンク単位の進捗とキャンセル。
+
+    ``blake2b_streaming`` は 4MiB を読むたびに ``cancel`` と ``on_chunk`` を呼ぶ。
+    26.8GB の単一テンソル（分割 GGUF の第 2 シャード）でもチャンクごとに止められ、進捗も進む。
+    """
+
+    def __init__(
+        self,
+        total_bytes: int,
+        on_progress: Callable[[float, int, str], None] | None,
+        cancel_check: Callable[[], bool] | None,
+    ) -> None:
+        self.total_bytes = max(1, total_bytes)
+        self.on_progress = on_progress
+        self.cancel_check = cancel_check
+        self.bytes_done = 0
+        self.label = ""
+
+    def raise_if_cancelled(self) -> bool:
+        # 途中まで計算したハッシュを結果に混ぜないよう、None ではなく例外で抜ける。
+        if self.cancel_check is not None and self.cancel_check():
+            raise InterruptedError("cancelled")
+        return False
+
+    def add_chunk(self, nbytes: int) -> None:
+        self.bytes_done += max(0, nbytes)
+        if self.on_progress is None:
+            return
+        pct = (self.bytes_done / self.total_bytes) * STAGE2_HASH_PROGRESS_PCT
+        self.on_progress(min(99.0, max(1.0, pct)), self.bytes_done, self.label)
 
 
 def load_reference_db(ref_path: Path | None = None) -> dict[str, Any]:
     path = ref_path or (references_dir() / "fingerprints.json")
     if not path.is_file():
-        return {"models": {}, "bases": {}}
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(data, dict):
-            return data
-    except json.JSONDecodeError:
-        return {"models": {}, "bases": {}}
-    return {"models": {}, "bases": {}}
+        data: dict[str, Any] = {"models": {}, "bases": {}}
+    else:
+        try:
+            loaded = json.loads(path.read_text(encoding="utf-8"))
+            data = loaded if isinstance(loaded, dict) else {"models": {}, "bases": {}}
+        except json.JSONDecodeError:
+            data = {"models": {}, "bases": {}}
+    models = dict(data.get("models") or {})
+    bases = dict(data.get("bases") or {})
+    user_db = load_user_db()
+    for model_id, spec in (user_db.get("models") or {}).items():
+        if isinstance(spec, dict):
+            merged = dict(spec)
+            merged["source"] = "user"
+            models[model_id] = merged
+    out = dict(data)
+    out["models"] = models
+    out["bases"] = bases
+    return out
 
 
 def _cosine_dict(a: dict[str, float], b: dict[str, float]) -> float:
@@ -100,6 +145,58 @@ def _score_structure(
         )
     out.sort(key=lambda c: c.similarity_pct, reverse=True)
     return out[:5]
+
+
+def _record_digest(
+    t: TensorInfo, digest: str, observed: dict[str, str], samples: list[dict]
+) -> None:
+    observed[t.name] = digest
+    if len(samples) < 32:
+        samples.append({"name": t.name, "blake2b": digest, "type": t.type_name})
+
+
+def _hash_budgeted_mmap(
+    gf: GGUFFile,
+    mm: mmap.mmap,
+    budgeted: bool,
+    observed: dict[str, str],
+    samples: list[dict],
+) -> None:
+    """Stage 1: 最大 400 本、巨大ファイルは合計 64MiB までを mmap で読む。"""
+    hashed_bytes = 0
+    for t in gf.tensors:
+        if len(observed) >= 400:
+            break
+        nb = t.expected_bytes() or 0
+        if budgeted:
+            if hashed_bytes >= MAX_HASH_BYTES:
+                break
+            if nb > MAX_SINGLE_TENSOR_BYTES:
+                continue
+        digest = gf.blake2b_tensor(mm, t)
+        if digest is None:
+            continue
+        _record_digest(t, digest, observed, samples)
+        hashed_bytes += nb
+
+
+def _hash_all_streaming(
+    gf: GGUFFile,
+    fh: BinaryIO,
+    progress: _DeepHashProgress,
+    observed: dict[str, str],
+    samples: list[dict],
+) -> None:
+    """Stage 2: 全テンソルを 4MiB 読みでハッシュする。キャンセルは InterruptedError。"""
+    for t in gf.tensors:
+        progress.raise_if_cancelled()
+        progress.label = t.name
+        digest = gf.blake2b_tensor_stream(
+            fh, t, cancel=progress.raise_if_cancelled, on_chunk=progress.add_chunk
+        )
+        if digest is None:
+            continue
+        _record_digest(t, digest, observed, samples)
 
 
 def scan_lineage(
@@ -241,38 +338,13 @@ def scan_lineage(
         quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
 
     budgeted = not deep_verify and total_tensor_bytes > MAX_HASH_BYTES
-    hashed_bytes = 0
-    track_stage2 = bool(deep_verify and (on_progress is not None or cancel_check is not None))
-    total_bytes = max(1, total_tensor_bytes)
-    last_progress_bytes = 0
-    for t in gf.tensors:
-        if track_stage2 and cancel_check is not None and cancel_check():
-            raise InterruptedError("cancelled")
-        if len(observed) >= 400 and not deep_verify:
-            break
-        nb = t.expected_bytes() or 0
-        if budgeted:
-            if hashed_bytes >= MAX_HASH_BYTES:
-                break
-            if nb > MAX_SINGLE_TENSOR_BYTES:
-                continue
-        digest = gf.blake2b_tensor(mm, t)
-        if digest is None:
-            continue
-        observed[t.name] = digest
-        hashed_bytes += nb
-        if len(samples) < 32:
-            samples.append({"name": t.name, "blake2b": digest, "type": t.type_name})
-        if track_stage2 and on_progress is not None:
-            step = hashed_bytes - last_progress_bytes
-            # テンソル 1 本ごと、または 8MiB 以上進んだ時点で通知する。
-            if step >= STAGE2_PROGRESS_BYTES or step > 0:
-                on_progress(
-                    min(99.0, max(1.0, (hashed_bytes / total_bytes) * 95.0)),
-                    hashed_bytes,
-                    t.name,
-                )
-                last_progress_bytes = hashed_bytes
+    if deep_verify:
+        progress = _DeepHashProgress(total_tensor_bytes, on_progress, cancel_check)
+        # mmap 全走査は触れた全ページがワーキングセットに載り、51GB ファイルでは空き RAM をほぼ使い切る。
+        with path.open("rb") as fh:
+            _hash_all_streaming(gf, fh, progress, observed, samples)
+    else:
+        _hash_budgeted_mmap(gf, mm, budgeted, observed, samples)
     if budgeted:
         notes.append("巨大ファイルのため blake2b を合計 64MiB・単一 8MiB 以下に制限（量子化構成は全テンソル）")
 
