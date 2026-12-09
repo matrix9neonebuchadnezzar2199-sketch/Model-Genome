@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="LLM-DNA — Zero-Execution Static LLM Weight Inspector &amp; Theta 128D DNA">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060a12" />
+      <stop offset="50%" stop-color="#0b1324" />
+      <stop offset="100%" stop-color="#111833" />
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="18%" cy="22%" r="45%">
+      <stop offset="0%" stop-color="#00d4ff" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#00d4ff" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="glowPurple" cx="84%" cy="78%" r="48%">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#00d4ff" stop-opacity="0" />
+      <stop offset="20%" stop-color="#00d4ff" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#8b5cf6" stop-opacity="0.9" />
+      <stop offset="85%" stop-color="#34d399" stop-opacity="0.85" />
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="titleGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#f8fafc" />
+      <stop offset="55%" stop-color="#e0f7ff" />
+      <stop offset="100%" stop-color="#a5f3fc" />
+    </linearGradient>
+    <linearGradient id="helixA" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00d4ff" />
+      <stop offset="100%" stop-color="#38bdf8" />
+    </linearGradient>
+    <linearGradient id="helixB" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6" />
+      <stop offset="100%" stop-color="#34d399" />
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#00d4ff" stroke-opacity="0.06" stroke-width="1" />
+    </pattern>
+  </defs>
+
+  <!-- Base container -->
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="url(#bgGrad)" />
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="url(#grid)" />
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="url(#glowCyan)" />
+  <rect x="0" y="0" width="1200" height="320" rx="18" fill="url(#glowPurple)" />
+  <rect x="1" y="1" width="1198" height="318" rx="17" fill="none" stroke="#00d4ff" stroke-opacity="0.28" stroke-width="1.5" />
+
+  <!-- Top accent bar -->
+  <rect x="40" y="24" width="1120" height="2" fill="url(#accentLine)" />
+
+  <!-- Corner HUD brackets -->
+  <path d="M 24 44 L 24 24 L 44 24" fill="none" stroke="#00d4ff" stroke-opacity="0.65" stroke-width="2" />
+  <path d="M 1176 44 L 1176 24 L 1156 24" fill="none" stroke="#8b5cf6" stroke-opacity="0.65" stroke-width="2" />
+  <path d="M 24 276 L 24 296 L 44 296" fill="none" stroke="#00d4ff" stroke-opacity="0.65" stroke-width="2" />
+  <path d="M 1176 276 L 1176 296 L 1156 296" fill="none" stroke="#34d399" stroke-opacity="0.65" stroke-width="2" />
+
+  <!-- Left DNA Helix + Weight Matrix Icon -->
+  <g transform="translate(82, 62)">
+    <rect x="0" y="0" width="196" height="196" rx="16" fill="#0f172a" fill-opacity="0.72" stroke="#00d4ff" stroke-opacity="0.32" stroke-width="1.5" />
+    <!-- Subtle matrix dots -->
+    <g fill="#38bdf8" fill-opacity="0.22">
+      <circle cx="26" cy="28" r="2.2" /><circle cx="42" cy="28" r="2.2" /><circle cx="154" cy="28" r="2.2" /><circle cx="170" cy="28" r="2.2" />
+      <circle cx="26" cy="168" r="2.2" /><circle cx="42" cy="168" r="2.2" /><circle cx="154" cy="168" r="2.2" /><circle cx="170" cy="168" r="2.2" />
+    </g>
+    <!-- Rungs -->
+    <g stroke-width="2.4" stroke-linecap="round">
+      <line x1="68" y1="42" x2="128" y2="42" stroke="#00d4ff" stroke-opacity="0.55" />
+      <line x1="56" y1="68" x2="140" y2="68" stroke="#8b5cf6" stroke-opacity="0.7" />
+      <line x1="80" y1="98" x2="116" y2="98" stroke="#34d399" stroke-opacity="0.85" />
+      <line x1="56" y1="128" x2="140" y2="128" stroke="#00d4ff" stroke-opacity="0.7" />
+      <line x1="68" y1="154" x2="128" y2="154" stroke="#8b5cf6" stroke-opacity="0.55" />
+    </g>
+    <!-- Strand A -->
+    <path d="M 64 26 C 40 62, 156 134, 132 170" fill="none" stroke="url(#helixA)" stroke-width="5.5" stroke-linecap="round" />
+    <!-- Strand B -->
+    <path d="M 132 26 C 156 62, 40 134, 64 170" fill="none" stroke="url(#helixB)" stroke-width="5.5" stroke-linecap="round" />
+    <!-- Nodes -->
+    <circle cx="64" cy="26" r="5" fill="#00d4ff" />
+    <circle cx="132" cy="26" r="5" fill="#8b5cf6" />
+    <circle cx="98" cy="98" r="6" fill="#0f172a" stroke="#34d399" stroke-width="2.5" />
+    <circle cx="64" cy="170" r="5" fill="#34d399" />
+    <circle cx="132" cy="170" r="5" fill="#00d4ff" />
+  </g>
+
+  <!-- Center-Right Title & Metadata -->
+  <g transform="translate(316, 76)">
+    <!-- Status tag -->
+    <rect x="0" y="0" width="322" height="28" rx="14" fill="#00d4ff" fill-opacity="0.12" stroke="#00d4ff" stroke-opacity="0.45" stroke-width="1" />
+    <circle cx="16" cy="14" r="4.5" fill="#34d399" />
+    <text x="30" y="19" fill="#a5f3fc" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.2">ZERO-EXECUTION STATIC WEIGHT INSPECTOR</text>
+
+    <!-- Main Title -->
+    <text x="0" y="96" fill="url(#titleGrad)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="68" font-weight="800" letter-spacing="2">LLM-DNA</text>
+
+    <!-- Subtitle -->
+    <text x="2" y="132" fill="#cbd5e1" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="19" font-weight="400">
+      Forensic Static Analysis &amp; Theta 128D Weight-Space Lineage for Distributed LLMs
+    </text>
+
+    <!-- Feature pills -->
+    <g transform="translate(0, 156)" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13" font-weight="600">
+      <rect x="0" y="0" width="160" height="32" rx="8" fill="#0f172a" stroke="#00d4ff" stroke-opacity="0.45" />
+      <text x="80" y="21" text-anchor="middle" fill="#38bdf8">GGUF · safetensors</text>
+
+      <rect x="174" y="0" width="176" height="32" rx="8" fill="#0f172a" stroke="#8b5cf6" stroke-opacity="0.5" />
+      <text x="262" y="21" text-anchor="middle" fill="#c4b5fd">Theta 128D · Gate C2</text>
+
+      <rect x="364" y="0" width="172" height="32" rx="8" fill="#0f172a" stroke="#34d399" stroke-opacity="0.45" />
+      <text x="450" y="21" text-anchor="middle" fill="#6ee7b7">Stage 0+1 / Stage 2</text>
+
+      <rect x="550" y="0" width="164" height="32" rx="8" fill="#0f172a" stroke="#fbbf24" stroke-opacity="0.45" />
+      <text x="632" y="21" text-anchor="middle" fill="#fde68a">SHA-256 Immutable</text>
+    </g>
+  </g>
+
+  <!-- Right subtle telemetry bars -->
+  <g transform="translate(1078, 72)" opacity="0.7">
+    <rect x="0" y="0" width="70" height="6" rx="3" fill="#00d4ff" fill-opacity="0.7" />
+    <rect x="18" y="14" width="52" height="6" rx="3" fill="#8b5cf6" fill-opacity="0.7" />
+    <rect x="6" y="28" width="64" height="6" rx="3" fill="#34d399" fill-opacity="0.7" />
+    <rect x="28" y="42" width="42" height="6" rx="3" fill="#00d4ff" fill-opacity="0.5" />
+    <text x="70" y="76" text-anchor="end" fill="#64748b" font-family="Consolas, monospace" font-size="12">v0.8.2</text>
+  </g>
+</svg>
