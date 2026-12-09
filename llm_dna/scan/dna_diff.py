@@ -167,7 +167,7 @@ def _hash_budgeted_mmap(
     for t in gf.tensors:
         if len(observed) >= 400:
             break
-        nb = t.expected_bytes() or 0
+        nb = gf.effective_bytes(t) or 0
         if budgeted:
             if hashed_bytes >= MAX_HASH_BYTES:
                 break
@@ -318,7 +318,7 @@ def scan_lineage(
                         arch = recovered
                         borrowed_arch = True
             for sib in sibling.tensors:
-                sib_bytes = sib.expected_bytes() or 0
+                sib_bytes = sibling.effective_bytes(sib) or 0
                 quant_bytes[sib.type_name] = quant_bytes.get(sib.type_name, 0.0) + float(sib_bytes)
         combined_tensors += extra
         notes.append(f"shard merge: {len(shard_paths)} parts, {combined_tensors} tensors, {effective_file_size} bytes")
@@ -333,7 +333,7 @@ def scan_lineage(
     observed: dict[str, str] = {}
     total_tensor_bytes = 0
     for t in gf.tensors:
-        nb = t.expected_bytes() or 0
+        nb = gf.effective_bytes(t) or 0
         total_tensor_bytes += nb
         quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
 

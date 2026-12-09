@@ -16,7 +16,7 @@ STANDARD_TENSOR_RE = re.compile(
     r"blk\.\d+\.(nextn\.|attn_|ffn_|ssm_|hc_|ple_|indexer\.)|"
     r"(v|mm|vision|visual)\.)"
 )
-OUTPUT_ALTERING_RE = re.compile(r"(output\.weight|output_hc_|hc_ffn_inject|hc_attn_inject|lm_head|mtp\.)", re.I)
+OUTPUT_ALTERING_RE = re.compile(r"(output\.weight|output_hc_|hc_ffn_inject|hc_attn_inject|lm_head|mtp\.)", re.IGNORECASE)
 
 
 def _target_for_added_layer(names: list[str]) -> str:

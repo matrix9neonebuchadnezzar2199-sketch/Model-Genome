@@ -87,7 +87,7 @@ def inspect_variant_dir(mdir: Path, variant: str) -> dict[str, Any] | None:
 
 def _cuda_available() -> bool:
     try:
-        import torch  # noqa: F401 — optional
+        import torch
 
         return bool(torch.cuda.is_available())
     except ImportError:
@@ -405,7 +405,7 @@ def _read_stderr(proc: subprocess.Popen[str], chunks: list[str]) -> None:
 
 def _panel_from_worker(payload: object) -> ThetaPanel:
     if not isinstance(payload, dict):
-        raise ValueError("Theta result is missing status")
+        raise TypeError("Theta result is missing status")
     return ThetaPanel(**payload)
 
 
@@ -428,8 +428,11 @@ def _run_inprocess_theta(
         return _panel_from_worker(panel)
     except InterruptedError:
         raise
-    except Exception as exc:
-        _log.warning("Theta in-process failed (%s) for %s: %s", type(exc).__name__, path.name, exc)
+    # 同一プロセスで torch を動かすため、どの失敗も Theta 欄だけの unavailable に閉じ込める。
+    except Exception as exc:  # noqa: BLE001
+        _log.warning(
+            "Theta in-process failed (%s) for %s: %s", type(exc).__name__, path.name, exc, exc_info=True
+        )
         return _unavailable(f"Theta 実行エラー: {exc}")
 
 

@@ -26,6 +26,7 @@ def write_gguf(
     metadata: dict[str, str | list[str]] | None = None,
     tensors: list[tuple[str, list[int], int, bytes]],
     alignment: int = 32,
+    pad_tensors: bool = False,
 ) -> None:
     """Write a GGUF v3 file with caller-supplied metadata and tensor payloads.
 
@@ -34,7 +35,14 @@ def write_gguf(
         metadata: KV map. Values are strings or string arrays (tokenizer tokens).
         tensors: ``(name, shape, ggml_type_id, payload)`` in file order.
         alignment: Data-section alignment. Defaults to 32, matching the reader.
+        pad_tensors: Zero-pad every payload to ``alignment`` like llama.cpp's writer.
     """
+
+    def padded(payload: bytes) -> bytes:
+        if not pad_tensors:
+            return payload
+        return payload + b"\x00" * ((alignment - len(payload) % alignment) % alignment)
+
     kv = dict(metadata or {"general.architecture": "test"})
     header = bytearray()
     header += struct.pack("<I", 0x46554747)
@@ -48,12 +56,12 @@ def write_gguf(
         header += struct.pack("<I", len(shape))
         header += struct.pack(f"<{len(shape)}Q", *shape)
         header += struct.pack("<IQ", type_id, offset)
-        offset += len(_payload)
+        offset += len(padded(_payload))
     pad = (alignment - (len(header) % alignment)) % alignment
     header += b"\x00" * pad
     blob = bytes(header)
     for _name, _shape, _type_id, payload in tensors:
-        blob += payload
+        blob += padded(payload)
     path.write_bytes(blob)
 
 

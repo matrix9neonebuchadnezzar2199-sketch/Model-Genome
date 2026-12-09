@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import http.client
 import logging
 import os
-from collections.abc import Callable
-from pathlib import Path
 import socket
 import sys
 import threading
@@ -13,6 +12,8 @@ import time
 import traceback
 import urllib.request
 import webbrowser
+from collections.abc import Callable
+from pathlib import Path
 
 # 入力ファイル起因の失敗。トレースバックではなく 1 行で返す。
 _EXIT_INPUT_ERROR = 2
@@ -73,7 +74,8 @@ def _notify_startup_error(args: argparse.Namespace, message: str) -> None:
         try:
             ctypes.windll.user32.MessageBoxW(0, message, "Model-Genome 起動エラー", 0x10)
             return
-        except Exception:
+        except (AttributeError, OSError):
+            _logger.warning("startup error dialog failed: %s", message, exc_info=True)
             return
     try:
         input("Enter で閉じます…")
@@ -150,7 +152,8 @@ def _wait_server_ready(url: str, timeout: float = 20.0) -> bool:
             with urllib.request.urlopen(probe, timeout=0.5) as resp:
                 if resp.status == 200:
                     return True
-        except Exception:
+        except (OSError, http.client.HTTPException):
+            # 起動途中の接続拒否・切断・タイムアウトは「まだ準備中」。期限まで待ち直す。
             time.sleep(0.15)
     return False
 
@@ -288,10 +291,11 @@ def _serve(args: argparse.Namespace) -> None:
 
 def _configure_utf8_stdio() -> None:
     # --noconsole EXE では sys.stdout / sys.stderr が None。print や logger が落ちないよう devnull を張る。
+    # プロセス終了まで標準出力として使い続けるため、with で閉じてはいけない。
     if sys.stdout is None:
-        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     if sys.stderr is None:
-        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")  # noqa: SIM115
     for stream in (sys.stdout, sys.stderr):
         reconf = getattr(stream, "reconfigure", None)
         if callable(reconf):
@@ -341,8 +345,9 @@ def main() -> None:
         print(__version__)
         return
     if args.enroll:
-        from llm_dna.references.store import enroll_model
         import json
+
+        from llm_dna.references.store import enroll_model
 
         if not args.name:
             print("llm-dna: --enroll requires --name MODEL_ID", file=sys.stderr)
@@ -355,9 +360,10 @@ def main() -> None:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return
     if args.analyze:
+        import json
+
         from llm_dna.paths import resolve_model_path
         from llm_dna.scan.pipeline import analyze_path
-        import json
 
         try:
             target = resolve_model_path(args.analyze)
@@ -377,9 +383,10 @@ def main() -> None:
         print(payload)
         return
     if args.compare:
+        import json
+
         from llm_dna.paths import resolve_model_path
         from llm_dna.scan.compare import compare_models
-        import json
 
         path_a, path_b = args.compare
         try:

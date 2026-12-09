@@ -5,7 +5,8 @@ import logging
 import threading
 import time
 import uuid
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from llm_dna.history import record_analysis, record_compare
 from llm_dna.paths import resolve_model_path

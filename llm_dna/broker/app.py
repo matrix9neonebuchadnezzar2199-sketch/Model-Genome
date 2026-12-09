@@ -10,7 +10,26 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from llm_dna import file_dialog
-from llm_dna.paths import ensure_models_dir, list_model_files, references_dir, resolve_model_path, web_dir
+from llm_dna.history import (
+    delete_entry,
+    get_entry,
+    list_entries,
+    record_analysis,
+    record_compare,
+)
+from llm_dna.paths import (
+    ensure_models_dir,
+    list_model_files,
+    references_dir,
+    resolve_model_path,
+    web_dir,
+)
+from llm_dna.references.store import (
+    delete_user_reference,
+    enroll_model,
+    list_user_references,
+)
+from llm_dna.report_export import render_analysis_html, render_compare_html
 from llm_dna.scan.compare import compare_models
 from llm_dna.scan.jobs import (
     JobBusyError,
@@ -23,12 +42,9 @@ from llm_dna.scan.jobs import (
 )
 from llm_dna.scan.pipeline import analyze_path
 from llm_dna.scan.theta_adapter import diagnose_theta_gate
+from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
 from llm_dna.theta import manager as theta_manager
 from llm_dna.theta.prefs import set_active_variant
-from llm_dna.history import delete_entry, get_entry, list_entries, record_analysis, record_compare
-from llm_dna.report_export import render_analysis_html, render_compare_html
-from llm_dna.references.store import delete_user_reference, enroll_model, list_user_references
-from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
 from llm_dna.version import __version__
 
 logger = logging.getLogger(__name__)

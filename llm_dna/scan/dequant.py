@@ -150,25 +150,25 @@ def dequant_q6_k(raw: bytes, n_elems: int) -> list[float] | None:
         d = _fp16_to_float(struct.unpack("<H", block[208:210])[0])
         ql = block[0:128]
         qh = block[128:192]
-        sc = block[192:208]
-        yoff = 0
+        # ggml の block_q6_K.scales は int8_t。符号なしで読むと負のスケールが 128〜255 に化ける。
+        sc = struct.unpack("<16b", block[192:208])
         lq = 0
         lqh = 0
         lsc = 0
         for _chunk in range(2):
+            # dequantize_row_q6_K は l ごとに y[l], y[l+32], y[l+64], y[l+96] へ書く。順に extend すると並びが崩れる。
+            values = [0.0] * 128
             for l in range(32):
                 is_idx = l // 16
                 q1 = ((ql[lq + l] & 0x0F) | (((qh[lqh + l] >> 0) & 3) << 4)) - 32
                 q2 = ((ql[lq + l + 32] & 0x0F) | (((qh[lqh + l] >> 2) & 3) << 4)) - 32
                 q3 = ((ql[lq + l] >> 4) | (((qh[lqh + l] >> 4) & 3) << 4)) - 32
                 q4 = ((ql[lq + l + 32] >> 4) | (((qh[lqh + l] >> 6) & 3) << 4)) - 32
-                chunk = [
-                    d * sc[lsc + is_idx] * q1,
-                    d * sc[lsc + is_idx + 2] * q2,
-                    d * sc[lsc + is_idx + 4] * q3,
-                    d * sc[lsc + is_idx + 6] * q4,
-                ]
-                out.extend(chunk)
+                values[l] = d * sc[lsc + is_idx] * q1
+                values[l + 32] = d * sc[lsc + is_idx + 2] * q2
+                values[l + 64] = d * sc[lsc + is_idx + 4] * q3
+                values[l + 96] = d * sc[lsc + is_idx + 6] * q4
+            out.extend(values)
             lq += 64
             lqh += 32
             lsc += 8

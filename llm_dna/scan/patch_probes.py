@@ -17,9 +17,9 @@ from llm_dna.scan.dequant import (
 from llm_dna.scan.vocab_probe import build_token_centroid, match_token_ids
 from llm_dna.schema.report import PatchFindings
 
-RESIDUAL_HINTS = re.compile(r"(attn_output|ssm_out|ffn_down|resid)", re.I)
-HEAD_HINTS = re.compile(r"(output\.weight|token_embd|lm_head)", re.I)
-_DIRECTION_1D = re.compile(r"^direction\.\d+$", re.I)
+RESIDUAL_HINTS = re.compile(r"(attn_output|ssm_out|ffn_down|resid)", re.IGNORECASE)
+HEAD_HINTS = re.compile(r"(output\.weight|token_embd|lm_head)", re.IGNORECASE)
+_DIRECTION_1D = re.compile(r"^direction\.\d+$", re.IGNORECASE)
 _MAX_SAMPLE_ROWS = 16
 _SUPPORTED_PROBE_TYPES = frozenset(
     {"Q4_0", "Q4_K", "Q6_K", "Q8_0", "F32", "F16", "BF16"}
@@ -119,7 +119,7 @@ def _spread_row_indices(n_rows: int, limit: int = _MAX_SAMPLE_ROWS) -> list[int]
     count = min(limit, n_rows)
     if count == 1:
         return [0]
-    return [int(round(i * (n_rows - 1) / (count - 1))) for i in range(count)]
+    return [round(i * (n_rows - 1) / (count - 1)) for i in range(count)]
 
 
 def _mean_projection_rows(
@@ -184,15 +184,20 @@ def _ja_vocab_metrics(
     if per is None:
         return None
 
+    def _token_vector(tid: int) -> list[float] | None:
+        # どちらの向きでもトークン 1 本は hidden 要素の連続領域（vocab_probe.read_token_embedding と同じ）。
+        # 語彙外の ID は隣のテンソル領域を読まないよう、範囲外として捨てる。
+        if tid < 0 or tid >= width:
+            return None
+        raw = gf.read_tensor_slice(mm, head, tid * per, per)
+        if raw is None:
+            return None
+        return dequant_row(head.type_name, raw, hidden)
+
     def _avg_norm(ids: list[int]) -> float:
         norms: list[float] = []
-        layout_row = n_cols == hidden
         for tid in ids[:12]:
-            offset = tid * per if not layout_row else tid * per
-            raw = gf.read_tensor_slice(mm, head, offset, per)
-            if raw is None:
-                continue
-            vec = dequant_row(head.type_name, raw, hidden)
+            vec = _token_vector(tid)
             if vec:
                 norms.append(row_l2_norm(vec))
         return sum(norms) / len(norms) if norms else 0.0
@@ -200,13 +205,8 @@ def _ja_vocab_metrics(
     def _zero_rate(ids: list[int]) -> float:
         zeros = 0
         total = 0
-        layout_row = n_cols == hidden
         for tid in ids[:12]:
-            offset = tid * per if not layout_row else tid * per
-            raw = gf.read_tensor_slice(mm, head, offset, per)
-            if raw is None:
-                continue
-            vec = dequant_row(head.type_name, raw, hidden)
+            vec = _token_vector(tid)
             if not vec:
                 continue
             total += 1

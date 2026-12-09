@@ -39,9 +39,7 @@ def _is_standard_tensor_name(name: str, *, draft_module: bool = False) -> bool:
     """通常 LLM 名、または draft モジュール時の標準 draft 名なら真。"""
     if any(part in name for part in _STANDARD_NAME_PARTS):
         return True
-    if draft_module and any(part in name for part in _DRAFT_STANDARD_PARTS):
-        return True
-    return False
+    return draft_module and any(part in name for part in _DRAFT_STANDARD_PARTS)
 
 
 def _is_draft_speculative_module(header_metadata: dict[str, str], header: dict) -> bool:

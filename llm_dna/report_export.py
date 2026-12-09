@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import html
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
 from llm_dna.version import __version__
@@ -21,7 +21,7 @@ th{color:#94a3b8;}
 
 
 def _header(title: str, sha: str = "") -> str:
-    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ts = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
     sha_line = f" | SHA-256: {html.escape(sha)}" if sha else ""
     return f"""<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"/><title>{html.escape(title)}</title>

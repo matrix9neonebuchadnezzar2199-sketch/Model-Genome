@@ -8,7 +8,6 @@ import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
-
 CHUNK = 1 << 20
 # これ以下は従来の全ファイル SHA-256。超えた GGUF を毎回読み切ると 24GB を往復する。
 FULL_HASH_LIMIT = 64 * 1024 * 1024

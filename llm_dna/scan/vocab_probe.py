@@ -73,9 +73,7 @@ def match_token_ids(vocab: list[str], needles: list[str], max_k: int) -> list[tu
     targets = {_norm_token(n): n for n in needles}
     hits: list[tuple[int, str]] = []
     for tid, nv in enumerate(norm_vocab):
-        if nv in targets:
-            hits.append((tid, vocab[tid]))
-        elif any(t in nv or nv in _norm_token(t) for t in needles if len(t) >= 3):
+        if nv in targets or any(t in nv or nv in _norm_token(t) for t in needles if len(t) >= 3):
             hits.append((tid, vocab[tid]))
         if len(hits) >= max_k:
             break
@@ -198,14 +196,15 @@ def read_token_embedding(
     embed = tensor or _find_tensor(gf, _EMBED_NAMES) or _find_tensor(gf, _OUTPUT_NAMES)
     if embed is None or len(embed.shape) != 2:
         return None
-    layout, hidden, width = _hidden_side(int(embed.shape[0]), int(embed.shape[1]))
+    _layout, hidden, width = _hidden_side(int(embed.shape[0]), int(embed.shape[1]))
     if token_id < 0 or token_id >= width:
         return None
     per = bytes_for_row_prefix(embed.type_name, hidden)
     if per is None:
         return None
-    offset = token_id * per if layout == "col_major" else token_id * per
-    raw = gf.read_tensor_slice(mm, embed, offset, per)
+    # 向きは hidden 軸の選択にだけ効く。トークン 1 本は常に hidden 要素の連続領域で、
+    # build_token_centroid が使う read_matrix_rows / read_matrix_columns と同じ token_id * per から読む。
+    raw = gf.read_tensor_slice(mm, embed, token_id * per, per)
     if raw is None:
         return None
     vec = dequant_row(embed.type_name, raw, hidden)

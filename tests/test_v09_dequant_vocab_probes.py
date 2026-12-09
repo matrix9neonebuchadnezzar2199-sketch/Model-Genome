@@ -39,14 +39,23 @@ def q4_k_reference_block() -> tuple[bytes, list[float]]:
 
 
 def q6_k_reference_block() -> tuple[bytes, list[float]]:
-    """ql[0]=0x21 だけ非ゼロ。先頭 4 値は -31,-32,-30,-32。残りはスケール 1 × (0-32)。"""
+    """ql[0]=0x21 だけ非ゼロ。下位ニブルは y[0]=-31、上位ニブルは y[64]=-30。残りはスケール 1 × (0-32)。
+
+    ggml の dequantize_row_q6_K と同じ配置（l ごとに y[l], y[l+32], y[l+64], y[l+96]）。
+    """
     ql = bytearray(128)
     ql[0] = 0x21
     raw = bytes(ql) + bytes(64) + bytes([1]) * 16 + struct.pack("<e", 1.0)
     expected = [-32.0] * 256
     expected[0] = -31.0
-    expected[2] = -30.0
+    expected[64] = -30.0
     return raw, expected
+
+
+def q6_k_signed_scale_block() -> tuple[bytes, list[float]]:
+    """スケール -2（int8 の 0xFE）。全量子化値 0-32 → 全 256 値が 64.0 になる。"""
+    raw = bytes(128) + bytes(64) + bytes([0xFE]) * 16 + struct.pack("<e", 1.0)
+    return raw, [64.0] * 256
 
 
 def _f32_columns(columns: list[list[float]]) -> bytes:
@@ -190,9 +199,11 @@ def test_dequant_q6_k_known_superblock() -> None:
     assert got is not None
     assert got[0] == -31.0
     assert got[1] == -32.0
-    assert got[2] == -30.0
-    assert got[3] == -32.0
+    assert got[2] == -32.0
+    assert got[64] == -30.0
     assert dequant_row("Q6_K", raw, 256) == expected
+    signed_raw, signed_expected = q6_k_signed_scale_block()
+    assert dequant_q6_k(signed_raw, 256) == signed_expected
     assert dequant_q6_k(raw, 128) is None
     assert dequant_q6_k(raw[:-1], 256) is None
     assert dequant_row("NO_SUCH", raw, 256) is None

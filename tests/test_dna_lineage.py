@@ -55,7 +55,7 @@ def test_api_version_and_no_fixture_endpoint():
     client = TestClient(app)
     vr = client.get("/api/version")
     assert vr.status_code == 200
-    assert vr.json()["version"] == "1.1.2"
+    assert vr.json()["version"] == "1.1.3"
 
     removed = client.get("/api/fixture/qwen38fn?variant=orig")
     assert removed.status_code == 404
@@ -95,6 +95,9 @@ class _FakeGguf:
         self.file_size = file_size
         self.metadata = {"general.architecture": "test"}
         self.hashed: list[str] = []
+
+    def effective_bytes(self, tensor: _Tensor) -> int:
+        return tensor.expected_bytes()
 
     def blake2b_tensor(self, _mm, tensor: _Tensor) -> str:
         self.hashed.append(tensor.name)

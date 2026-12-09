@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LLM-DNA capability probes (PROBE-01 .. PROBE-25)."""
+"""LLM-DNA capability probes (PROBE-01 .. PROBE-26)."""
 from __future__ import annotations
 
 import contextlib
@@ -781,6 +781,69 @@ def probe_25_persistent_log_and_crash_hooks() -> None:
     print("PROBE-25 OK")
 
 
+def probe_26_unknown_quant_type_inference() -> None:
+    """未登録の型 ID でも Stage 1/2・比較が完走し、切り詰めと密度矛盾だけは structure_anomaly になる。"""
+    from llm_dna.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile
+    from llm_dna.scan.compare import compare_models
+    from tests.fixtures.gguf_builder import write_gguf
+
+    official = {34: "TQ1_0", 35: "TQ2_0", 39: "MXFP4", 40: "NVFP4", 41: "Q1_0", 42: "Q2_0", 43: "F8_E4M3"}
+    assert all(GGML_TYPES[type_id] == name for type_id, name in official.items())
+    assert BLOCK_GEOMETRY["TQ1_0"] == (256, 54) and BLOCK_GEOMETRY["MXFP4"] == (32, 17)
+    assert BLOCK_GEOMETRY["NVFP4"] == (64, 36) and BLOCK_GEOMETRY["Q1_0"] == (128, 18)
+
+    def unknown(name: str, blocks: int, seed: int) -> tuple[str, list[int], int, bytes]:
+        payload = bytes((seed * 31 + i * 7) % 251 + 1 for i in range(blocks * 70))
+        return (name, [256, blocks], 99, payload)
+
+    q8_block = bytes(32) + b"\x00\x3c"
+    tensors = [
+        ("token_embd.weight", [32, 4], 8, q8_block * 4),
+        unknown("blk.0.attn_q.weight", 33, 1),
+        unknown("blk.0.ffn_down.weight", 41, 2),
+        ("blk.0.attn_norm.weight", [32, 2], 8, q8_block * 2),
+        unknown("output.weight", 37, 3),
+    ]
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        model = root / "future.gguf"
+        twin = root / "twin.gguf"
+        write_gguf(model, tensors=tensors, pad_tensors=True)
+        write_gguf(twin, tensors=tensors, pad_tensors=True)
+        gf = GGUFFile(model)
+        assert gf.validate_bounds() == []
+        assert (gf.inferred_types[0].block_elems, gf.inferred_types[0].block_bytes) == (256, 70)
+        for deep in (False, True):
+            report = analyze_path(str(model), ref_db={"models": {}, "bases": {}}, deep_verify=deep)
+            assert report.axes.security_assessment.value == "no_known_indicators"
+            assert report.dna_lineage.method_summary != "aborted_structure_anomaly"
+            assert any("未知の量子化型 type99" in note for note in report.notes)
+        stage2 = analyze_path(str(model), deep_verify=True)
+        hashed = {row["name"]: row["blake2b"] for row in stage2.tensors_sample}
+        assert hashed["output.weight"] == hashlib.blake2b(tensors[4][3], digest_size=16).hexdigest()
+        for mode in ("stage1", "stage2_full"):
+            result = compare_models(str(model), str(twin), mode=mode)
+            assert result.identical_tensors == len(tensors) and result.modified_tensors == 0
+
+        cut = root / "cut.gguf"
+        blob = model.read_bytes()
+        cut.write_bytes(blob[: len(blob) - 1200])
+        cut_report = analyze_path(str(cut))
+        assert cut_report.axes.security_assessment.value == "structure_anomaly"
+        assert cut_report.dna_lineage.method_summary == "aborted_structure_anomaly"
+        assert any("unknown-type tensor truncated" in note for note in cut_report.notes)
+
+        forged = root / "forged.gguf"
+        bloated = list(tensors)
+        name, shape, type_id, payload = bloated[1]
+        bloated[1] = (name, shape, type_id, payload * 2)
+        write_gguf(forged, tensors=bloated, pad_tensors=True)
+        forged_report = analyze_path(str(forged))
+        assert forged_report.axes.security_assessment.value == "structure_anomaly"
+        assert any("unknown-type density mismatch" in note for note in forged_report.notes)
+    print("PROBE-26 OK")
+
+
 def main() -> int:
     probe_01_non_execution()
     probe_02_dangerous_files()
@@ -807,6 +870,7 @@ def main() -> int:
     probe_23_q2_0_geometry_and_overlap_warning()
     probe_24_stage2_job_lifecycle_and_listing()
     probe_25_persistent_log_and_crash_hooks()
+    probe_26_unknown_quant_type_inference()
     print("ALL PROBES PASSED")
     return 0
 

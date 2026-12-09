@@ -20,7 +20,7 @@ DANGEROUS_OPCODES = frozenset(
 
 DANGEROUS_GLOBALS = re.compile(
     r"(os|posix|nt|subprocess|builtins|__builtin__|eval|exec|compile|system|popen)",
-    re.I,
+    re.IGNORECASE,
 )
 
 

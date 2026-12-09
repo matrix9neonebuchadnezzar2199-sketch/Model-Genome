@@ -5,6 +5,7 @@ import logging
 import shutil
 import threading
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -12,7 +13,12 @@ from llm_dna.paths import models_dir
 from llm_dna.scan.theta_adapter import inspect_variant_dir
 from llm_dna.theta.catalog import HF_DATASET, THETA_CATALOG, ThetaModelSpec, get_spec
 from llm_dna.theta.download import download_file, hf_resolve_url
-from llm_dna.theta.prefs import get_active_variant, load_prefs, save_prefs, set_active_variant
+from llm_dna.theta.prefs import (
+    get_active_variant,
+    load_prefs,
+    save_prefs,
+    set_active_variant,
+)
 
 logger = logging.getLogger(__name__)
 _MAX_DL_JOBS = 8
@@ -121,6 +127,28 @@ def _download_plan(spec: ThetaModelSpec) -> list[tuple[str, Path, bool]]:
     return plan
 
 
+def _file_progress(
+    job_id: str, index: int, file_count: int, bytes_before: int
+) -> Callable[[int, int | None], None]:
+    """Progress callback for one plan entry.
+
+    The file index and the byte total of earlier files are bound here.
+    A closure over the loop variables would report the wrong file if the
+    downloader ever calls back after the loop has moved on.
+    """
+
+    def progress(received: int, total: int | None) -> None:
+        with _lock:
+            job = _download_jobs[job_id]
+            job["bytes_done"] = bytes_before + received
+            if total:
+                job["bytes_total"] = bytes_before + total
+                file_frac = received / total
+                job["progress_pct"] = min(99.0, ((index + file_frac) / file_count) * 100.0)
+
+    return progress
+
+
 def _run_download(job_id: str, variant_id: str) -> None:
     global _active_download
     spec = get_spec(variant_id)
@@ -140,19 +168,7 @@ def _run_download(job_id: str, variant_id: str) -> None:
                 job["current_file"] = dest.name
                 job["files_done"] = index
                 job["progress_pct"] = (index / len(plan)) * 100.0 if plan else 0.0
-
-            def progress(received: int, total: int | None) -> None:
-                with _lock:
-                    j = _download_jobs[job_id]
-                    j["bytes_done"] = total_known + received
-                    if total:
-                        j["bytes_total"] = total_known + total
-                        file_frac = received / total if total else 0.0
-                        j["progress_pct"] = min(
-                            99.0,
-                            ((index + file_frac) / len(plan)) * 100.0 if plan else 0.0,
-                        )
-
+            progress = _file_progress(job_id, index, len(plan), total_known)
             download_file(url, dest, on_progress=progress, cancel_check=cancel_ev.is_set)
             try:
                 total_known += dest.stat().st_size

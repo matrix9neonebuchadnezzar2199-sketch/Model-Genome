@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.I)
+_SHARD_RE = re.compile(r"-(\d{5})-of-(\d{5})\.gguf$", re.IGNORECASE)
 
 
 def parse_shard_suffix(path: Path) -> tuple[int, int] | None:

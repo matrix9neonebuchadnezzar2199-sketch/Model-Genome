@@ -102,13 +102,13 @@ def _collect_hashes(
     if deep:
         return _collect_hashes_streaming(gf, gf.path)
     observed: dict[str, str] = {}
-    total_tensor_bytes = sum(t.expected_bytes() or 0 for t in gf.tensors)
+    total_tensor_bytes = sum(gf.effective_bytes(t) or 0 for t in gf.tensors)
     budgeted = not deep and total_tensor_bytes > MAX_HASH_BYTES
     hashed_bytes = 0
     for t in gf.tensors:
         if len(observed) >= 400 and not deep:
             break
-        nb = t.expected_bytes() or 0
+        nb = gf.effective_bytes(t) or 0
         if budgeted:
             if hashed_bytes >= MAX_HASH_BYTES:
                 break
@@ -126,7 +126,7 @@ def _geometry_from_gf(gf: GGUFFile) -> tuple[str, dict[str, float], int]:
     arch = str(gf.metadata.get("general.architecture") or "")
     quant_bytes: dict[str, float] = {}
     for t in gf.tensors:
-        nb = t.expected_bytes() or 0
+        nb = gf.effective_bytes(t) or 0
         quant_bytes[t.type_name] = quant_bytes.get(t.type_name, 0.0) + float(nb)
     return arch, quant_bytes, len(gf.tensors)
 

@@ -205,6 +205,7 @@ def _index_gguf(
     issues = gf.validate_bounds()
     if issues:
         notes.append("GGUF bounds: " + "; ".join(issues[:4]))
+    notes.extend(f"{side}: {note}" for note in gf.inferred_type_notes())
     indexed: list[_IndexedTensor] = []
     seen: set[str] = set()
     capped = False
@@ -267,7 +268,8 @@ def _index_safetensors(
         except RecursionError as exc:
             raise ValueError("invalid safetensors header: nesting too deep") from exc
         if not isinstance(header, dict):
-            raise ValueError("safetensors header is not an object")
+            # ファイル内容の不正は入力エラー。API はこの ValueError を HTTP 400 に写す（TypeError だと 500 になる）。
+            raise ValueError("safetensors header is not an object")  # noqa: TRY004
         indexed: list[_IndexedTensor] = []
         seen: set[str] = set()
         capped = False

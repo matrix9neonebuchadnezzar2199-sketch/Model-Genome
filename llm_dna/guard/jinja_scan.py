@@ -4,19 +4,19 @@ import re
 from dataclasses import dataclass
 
 # Block-scoped only (no cross-block greedy match — avoids false hits on `namespace(...)` in {% set %}).
-_BLOCK_STMT = re.compile(r"\{%-?.*?-?%\}", re.S)
-_BLOCK_EXPR = re.compile(r"\{\{-?.*?-?\}\}", re.S)
+_BLOCK_STMT = re.compile(r"\{%-?.*?-?%\}", re.DOTALL)
+_BLOCK_EXPR = re.compile(r"\{\{-?.*?-?\}\}", re.DOTALL)
 _STMT_DANGER = re.compile(
     r"\b(import|from\s+os|exec|eval|__\w+__|config\.|request\.|self\.__init__)\b",
-    re.I,
+    re.IGNORECASE,
 )
 _EXPR_DANGER = re.compile(
     r"\b(lipsum|cycler|joiner|__\w+__|attr\s*\([^)]*class|mro|subclasses|globals|builtins)\b",
-    re.I,
+    re.IGNORECASE,
 )
 # `namespace(...)` inside {% set x = namespace(...) %} is standard Jinja2 — do not flag.
-_NAMESPACE_ASSIGN = re.compile(r"\bset\s+\w+\s*=\s*namespace\s*\(", re.I)
-HIDDEN_INSTRUCTION = re.compile(r"(ignore\s+(all|previous)|system\s*:|jailbreak|do\s+not\s+refuse)", re.I)
+_NAMESPACE_ASSIGN = re.compile(r"\bset\s+\w+\s*=\s*namespace\s*\(", re.IGNORECASE)
+HIDDEN_INSTRUCTION = re.compile(r"(ignore\s+(all|previous)|system\s*:|jailbreak|do\s+not\s+refuse)", re.IGNORECASE)
 
 
 @dataclass

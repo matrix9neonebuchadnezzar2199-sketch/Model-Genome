@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import dataclasses
 import hashlib
+import itertools
+import math
 import mmap
 import pathlib
 import struct
@@ -43,7 +45,14 @@ GGML_TYPES: dict[int, str] = {
     28: "F64",
     29: "IQ1_M",
     30: "BF16",
+    # 31〜33 と 36〜38 は ggml.h で GGUF から除去済みの再配置型。番号は再利用されない。
+    34: "TQ1_0",
+    35: "TQ2_0",
+    39: "MXFP4",
+    40: "NVFP4",
+    41: "Q1_0",
     42: "Q2_0",
+    43: "F8_E4M3",
 }
 
 # 巨大テンソルを丸ごとコピーせずにハッシュする。
@@ -97,10 +106,27 @@ BLOCK_GEOMETRY: dict[str, tuple[int, int]] = {
     "IQ4_XS": (256, 136),
     # ggml-common.h block_q2_0: QK2_0=64 要素を fp16 scale 2B + 2bit×64=16B の 18B に詰める。
     "Q2_0": (64, 18),
+    # 以下は ggml-common.h の static_assert と gguf-py GGML_QUANT_SIZES の両方で照合した値。
+    "TQ1_0": (256, 54),
+    "TQ2_0": (256, 66),
+    "MXFP4": (32, 17),
+    "NVFP4": (64, 36),
+    "Q1_0": (128, 18),
+    "F8_E4M3": (1, 1),
 }
 
 # 重なり警告はファイルごとにこの件数で打ち切る（壊れたヘッダで notes が膨らまないように）。
 _MAX_OVERLAP_WARNINGS = 8
+
+# 未知型の構造推論で試すブロック要素数。既存 ggml 型は全てこのどれか。大きい方から試して最小の分数表現を採る。
+_CANDIDATE_BLOCK_ELEMS = (256, 128, 64, 32, 16, 8, 4, 2, 1)
+# ブロック 1 個あたりのバイト数の候補がこれより多いと、厳密なジオメトリは決められない。
+_MAX_EXACT_CANDIDATES = 4
+# 行ごとにスケールを持つ派生型は要素あたり密度が tensor ごとに僅かに揺れる。その揺れを許す幅。
+_DENSITY_TOLERANCE = 0.02
+# 既知 ggml 型の範囲（Q1_0 の 1.125bpw 〜 F64 の 64bpw）を少し広げた妥当域。外れたら実スパンが壊れている。
+_MIN_PLAUSIBLE_BPW = 0.5
+_MAX_PLAUSIBLE_BPW = 64.0
 
 
 @dataclasses.dataclass
@@ -110,6 +136,8 @@ class TensorInfo:
     type_id: int
     type_name: str
     offset: int
+    # 型表に無い型で、GGUFFile がオフセット構造から推論した本体バイト数。既知型では常に None。
+    inferred_bytes: int | None = dataclasses.field(default=None, compare=False, repr=False)
 
     @property
     def elements(self) -> int:
@@ -128,6 +156,22 @@ class TensorInfo:
         return self.elements // block_elems * block_bytes
 
 
+@dataclasses.dataclass
+class InferredTypeGeometry:
+    """Geometry recovered from tensor offsets for a type missing from ``BLOCK_GEOMETRY``.
+
+    ``block_elems`` / ``block_bytes`` are set only when one block layout fits
+    every tensor of the type exactly. Otherwise the spans are the observed
+    offset gaps and ``bits_per_weight`` is an estimate.
+    """
+
+    type_name: str
+    tensor_count: int
+    bits_per_weight: float
+    block_elems: int | None = None
+    block_bytes: int | None = None
+
+
 class GGUFFile:
     def __init__(self, path: pathlib.Path):
         self.path = pathlib.Path(path)
@@ -135,6 +179,8 @@ class GGUFFile:
         self.tensors: list[TensorInfo] = []
         self.version = 0
         self.alignment = 32
+        self.inferred_types: list[InferredTypeGeometry] = []
+        self._inference_issues: list[str] = []
         self.file_size = self.path.stat().st_size
         with self.path.open("rb") as fh:
             try:
@@ -145,6 +191,7 @@ class GGUFFile:
                 # 切り詰め・未知の型 ID・長さ偽装は全て「壊れたヘッダ」として呼び出し側へ返す。
                 raise ValueError(f"malformed GGUF header at offset {fh.tell()}: {type(exc).__name__}") from exc
         self.data_start = self._data_start
+        self._infer_unknown_geometry()
 
     def _need(self, fh: BinaryIO, nbytes: int) -> None:
         """Reject a declared length that cannot fit in the rest of the file."""
@@ -226,8 +273,225 @@ class GGUFFile:
         }[name]
         return struct.unpack(f"<{fmt}", fh.read(size))[0]
 
+    def _infer_unknown_geometry(self) -> None:
+        """Recover byte spans for tensors whose type is not in ``BLOCK_GEOMETRY``.
+
+        llama.cpp's loader requires every tensor to start at the running
+        size of the data section, padded to ``alignment``. So the gap from a
+        tensor's offset to the next offset (the data-section end for the last
+        tensor) is its payload plus at most ``alignment - 1`` zero bytes.
+        Tensors of one type share one bytes-per-element density, which lets
+        a truncated tail or a forged offset show up as a contradiction.
+
+        Results go to ``TensorInfo.inferred_bytes``, ``inferred_types`` and
+        ``_inference_issues``. Known-type tensors are never touched.
+        """
+        unknown = [t for t in self.tensors if t.type_name not in BLOCK_GEOMETRY]
+        if not unknown:
+            return
+        data_size = self.file_size - self.data_start
+        ordered = sorted(self.tensors, key=lambda tensor: tensor.offset)
+        next_offset = {id(cur): nxt.offset for cur, nxt in itertools.pairwise(ordered)}
+        trailing_id = id(ordered[-1])
+        spans: dict[int, int] = {}
+        groups: dict[str, list[TensorInfo]] = {}
+        for t in unknown:
+            span = next_offset.get(id(t), data_size) - t.offset
+            if self._unknown_span_issue(t, span):
+                continue
+            spans[id(t)] = span
+            groups.setdefault(t.type_name, []).append(t)
+        for type_name, members in groups.items():
+            self._infer_type_group(type_name, members, spans, trailing_id)
+
+    def _unknown_span_issue(self, t: TensorInfo, span: int) -> bool:
+        """Record a per-tensor layout violation. Returns True when the tensor cannot be inferred."""
+        label = f"{t.name} ({t.type_name})"
+        if t.elements <= 0:
+            # 形状の不正は validate_bounds が invalid tensor shape として報告する。
+            return True
+        if t.offset < 0 or self.data_start + t.offset >= self.file_size:
+            self._inference_issues.append(
+                f"unknown-type tensor past EOF: {label} offset={t.offset} size={self.file_size}"
+            )
+            return True
+        if t.offset % self.alignment:
+            self._inference_issues.append(
+                f"unknown-type tensor misaligned: {label} offset={t.offset} alignment={self.alignment}"
+            )
+            return True
+        if span <= 0:
+            self._inference_issues.append(
+                f"unknown-type tensor has no payload span (duplicate offset): {label} span={span}"
+            )
+            return True
+        return False
+
+    def _fit_exact_geometry(
+        self, members: list[TensorInfo], spans: dict[int, int]
+    ) -> tuple[int, int] | None:
+        """Find the single ``(block_elems, block_bytes)`` whose sizes fit every span within padding.
+
+        Returns:
+            The layout with the largest block size among equivalent ones, or
+            None when no layout fits or several distinct densities fit.
+        """
+        pad = self.alignment - 1
+        densities: set[tuple[int, int]] = set()
+        chosen: tuple[int, int] | None = None
+        for block_elems in _CANDIDATE_BLOCK_ELEMS:
+            if any(t.elements % block_elems for t in members):
+                continue
+            lowest = 1
+            highest: int | None = None
+            for t in members:
+                blocks = t.elements // block_elems
+                span = spans[id(t)]
+                lowest = max(lowest, -(-(span - pad) // blocks))
+                highest = span // blocks if highest is None else min(highest, span // blocks)
+            if highest is None or lowest > highest:
+                continue
+            if highest - lowest + 1 > _MAX_EXACT_CANDIDATES:
+                return None
+            for block_bytes in range(lowest, highest + 1):
+                common = math.gcd(block_bytes, block_elems)
+                densities.add((block_elems // common, block_bytes // common))
+                if chosen is None:
+                    chosen = (block_elems, block_bytes)
+        if len(densities) != 1:
+            return None
+        return chosen
+
+    def _infer_type_group(
+        self,
+        type_name: str,
+        members: list[TensorInfo],
+        spans: dict[int, int],
+        trailing_id: int,
+    ) -> None:
+        """Infer one unknown type, or record why its spans contradict each other."""
+        interior = [t for t in members if id(t) != trailing_id]
+        trailing = next((t for t in members if id(t) == trailing_id), None)
+        exact = self._fit_exact_geometry(members, spans)
+        if exact is None and interior and trailing is not None:
+            # 中間テンソルだけで厳密に決まるなら、末尾のずれはパディングでは説明できない。
+            interior_exact = self._fit_exact_geometry(interior, spans)
+            if interior_exact is not None:
+                self._report_trailing_mismatch(trailing, spans[id(trailing)], interior_exact)
+                return
+        if exact is not None:
+            block_elems, block_bytes = exact
+            sizes = {id(t): t.elements // block_elems * block_bytes for t in members}
+            bpw = 8.0 * block_bytes / block_elems
+        else:
+            approx = self._approximate_density(type_name, interior, trailing, spans)
+            if approx is None:
+                return
+            sizes = {id(t): spans[id(t)] for t in members}
+            bpw = 8.0 * approx
+        if not _MIN_PLAUSIBLE_BPW <= bpw <= _MAX_PLAUSIBLE_BPW:
+            self._inference_issues.append(
+                f"unknown-type density implausible: {type_name} {len(members)} tensors ~{bpw:.2f} bpw"
+            )
+            return
+        for t in members:
+            t.inferred_bytes = sizes[id(t)]
+        self.inferred_types.append(
+            InferredTypeGeometry(
+                type_name=type_name,
+                tensor_count=len(members),
+                bits_per_weight=bpw,
+                block_elems=exact[0] if exact else None,
+                block_bytes=exact[1] if exact else None,
+            )
+        )
+
+    def _report_trailing_mismatch(self, t: TensorInfo, span: int, geometry: tuple[int, int]) -> None:
+        block_elems, block_bytes = geometry
+        label = f"{t.name} ({t.type_name})"
+        if t.elements % block_elems:
+            self._inference_issues.append(
+                f"unknown-type geometry mismatch: {label} elements={t.elements} not a multiple of {block_elems}"
+            )
+            return
+        predicted = t.elements // block_elems * block_bytes
+        if span < predicted:
+            self._inference_issues.append(
+                f"unknown-type tensor truncated: {label} span={span} < predicted={predicted}"
+            )
+        else:
+            self._inference_issues.append(
+                f"unknown-type tensor trailing bytes: {label} span={span} > predicted={predicted}"
+                f"+{self.alignment - 1}"
+            )
+
+    def _approximate_density(
+        self,
+        type_name: str,
+        interior: list[TensorInfo],
+        trailing: TensorInfo | None,
+        spans: dict[int, int],
+    ) -> float | None:
+        """Bytes per element shared by the type, checked with ``_DENSITY_TOLERANCE``.
+
+        Interior spans are fixed by two header offsets. The trailing span
+        also depends on the file size, so it is checked against the interior
+        density instead of shaping it. Returns None after recording an issue.
+        """
+        pad = self.alignment - 1
+
+        def bounds(t: TensorInfo) -> tuple[float, float]:
+            span = spans[id(t)]
+            return max(0, span - pad) / t.elements, span / t.elements
+
+        reference = interior or [t for t in (trailing,) if t is not None]
+        lows, highs = zip(*(bounds(t) for t in reference), strict=True)
+        density_low, density_high = max(lows), min(highs)
+        if density_low > density_high * (1 + _DENSITY_TOLERANCE):
+            self._inference_issues.append(
+                f"unknown-type density mismatch: {type_name} {len(reference)} tensors "
+                f"bytes/element {min(highs):.4f}-{max(lows):.4f}"
+            )
+            return None
+        if interior and trailing is not None:
+            tail_low, tail_high = bounds(trailing)
+            label = f"{trailing.name} ({type_name})"
+            if tail_high < density_low * (1 - _DENSITY_TOLERANCE):
+                self._inference_issues.append(
+                    f"unknown-type tensor truncated: {label} span={spans[id(trailing)]} "
+                    f"< predicted~{math.ceil(density_low * trailing.elements)}"
+                )
+                return None
+            if tail_low > density_high * (1 + _DENSITY_TOLERANCE):
+                self._inference_issues.append(
+                    f"unknown-type tensor trailing bytes: {label} span={spans[id(trailing)]} "
+                    f"> predicted~{math.floor(density_high * trailing.elements) + pad}"
+                )
+                return None
+        return (density_low + density_high) / 2
+
+    def effective_bytes(self, t: TensorInfo) -> int | None:
+        """Payload size: the block table for known types, the inferred span for unknown ones."""
+        exact = t.expected_bytes()
+        if exact is not None:
+            return exact
+        return t.inferred_bytes
+
+    def inferred_type_notes(self) -> list[str]:
+        """One human-readable note per unknown type whose geometry was inferred."""
+        notes: list[str] = []
+        for geom in self.inferred_types:
+            note = (
+                f"未知の量子化型 {geom.type_name} をオフセット構造から動的推論 "
+                f"({geom.tensor_count} 本, 約 {geom.bits_per_weight:.2f} bpw"
+            )
+            if geom.block_elems is not None:
+                note += f", ブロック {geom.block_elems} 要素 / {geom.block_bytes} B"
+            notes.append(note + ")")
+        return notes
+
     def tensor_byte_range(self, t: TensorInfo) -> tuple[int, int] | None:
-        nbytes = t.expected_bytes()
+        nbytes = self.effective_bytes(t)
         if nbytes is None:
             return None
         start = self.data_start + t.offset
@@ -249,11 +513,14 @@ class GGUFFile:
                 offsets_seen[t.offset] = t.name
             rng = self.tensor_byte_range(t)
             if rng is None:
-                issues.append(f"unmapped geometry: {t.name} ({t.type_name})")
+                # 未知型の失敗理由は推論側が具体的に記録している。既知型で割り切れないのは型表との矛盾。
+                if t.type_name in BLOCK_GEOMETRY:
+                    issues.append(f"unmapped geometry: {t.name} ({t.type_name})")
                 continue
-            start, end = rng
+            _start, end = rng
             if end > self.file_size:
                 issues.append(f"tensor past EOF: {t.name} end={end} size={self.file_size}")
+        issues.extend(self._inference_issues)
         if empty_names >= max(3, len(self.tensors) // 4):
             issues.append(f"suspect corrupt header: {empty_names} tensors with empty names")
         suffix = self.path.suffix.lower()
@@ -280,7 +547,7 @@ class GGUFFile:
         spans.sort()
         warnings: list[str] = []
         total = 0
-        for (start, end, name), (next_start, _next_end, next_name) in zip(spans, spans[1:]):
+        for (start, end, name), (next_start, _next_end, next_name) in itertools.pairwise(spans):
             if next_start >= end or next_start == start:
                 continue
             total += 1

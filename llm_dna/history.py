@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from llm_dna.paths import ensure_models_dir
 from llm_dna.schema.report import InspectionJobResult, ModelCompareResult
@@ -86,7 +86,7 @@ def _append(entry: dict[str, Any]) -> str:
 
 def record_analysis(result: InspectionJobResult, *, path: str) -> str:
     entry_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     label = Path(path).name
     payload = result.model_dump()
     _append(
@@ -104,7 +104,7 @@ def record_analysis(result: InspectionJobResult, *, path: str) -> str:
 
 def record_compare(result: ModelCompareResult, *, path_a: str, path_b: str) -> str:
     entry_id = str(uuid.uuid4())
-    now = datetime.now(timezone.utc).isoformat()
+    now = datetime.now(UTC).isoformat()
     label = f"{Path(path_a).name} vs {Path(path_b).name}"
     _append(
         {

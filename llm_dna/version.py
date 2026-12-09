@@ -11,7 +11,7 @@ def _read_pyproject_version() -> str | None:
     pyproject = pyproject_path()
     if not pyproject.is_file():
         return None
-    m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.M)
+    m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(encoding="utf-8"), re.MULTILINE)
     return m.group(1) if m else None
 
 

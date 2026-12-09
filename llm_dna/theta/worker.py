@@ -66,7 +66,8 @@ def _cuda_available() -> bool:
         return False
     try:
         return bool(torch.cuda.is_available())
-    except Exception as exc:
+    # ドライバ不整合では RuntimeError 以外も出る。CPU へ落とすだけで解析は続ける。
+    except Exception as exc:  # noqa: BLE001
         _log.warning("Theta CUDA probe failed: %s", exc)
         return False
 
@@ -89,7 +90,7 @@ def _pop_offline(saved: dict[str, str | None]) -> None:
 def _read_json_object(path: Path) -> dict[str, Any]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(data, dict):
-        raise ValueError(f"JSON object expected: {path.name}")
+        raise TypeError(f"JSON object expected: {path.name}")
     return data
 
 
@@ -119,6 +120,7 @@ def _load_pipeline_direct(variant_dir: Path) -> tuple[Any, Any, int]:
     Raises:
         OSError: 設定または重みを読めない。
         ValueError: 設定 JSON が Theta の形ではない。
+        TypeError: 設定 JSON がオブジェクトではない。
         ImportError: ``theta`` ランタイムが無い。
     """
     import torch
@@ -501,12 +503,14 @@ def encode_and_match(
         }
     except InterruptedError:
         raise
-    except Exception as exc:
+    # torch / theta 内部の任意の失敗をパネルの unavailable に落とす。原因追跡のためトレースバックも残す。
+    except Exception as exc:  # noqa: BLE001
         _log.warning(
             "Theta runtime failed (%s) for %s: %s",
             type(exc).__name__,
             target_path.name,
             exc,
+            exc_info=True,
         )
         return {
             "status": "unavailable",
@@ -542,7 +546,7 @@ def _panel_from_stdin() -> dict[str, Any]:
     raw = sys.stdin.read()
     req = json.loads(raw)
     if not isinstance(req, dict):
-        raise ValueError("JSON object expected")
+        raise TypeError("JSON object expected")
     target = Path(str(req["target_path"]))
     variant = Path(str(req["variant_dir"]))
     label = str(req["version_label"])
@@ -575,7 +579,8 @@ def main() -> int:
         panel = _panel_from_stdin()
     except InterruptedError:
         raise
-    except Exception as exc:
+    # 子プロセスの最上位。どんな失敗も result 行に変えないと、親は stdout の終端を待ったまま理由を失う。
+    except Exception as exc:  # noqa: BLE001
         panel = {
             "status": "unavailable",
             "reason": _fail_reason(exc),

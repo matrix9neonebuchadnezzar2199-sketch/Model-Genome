@@ -8,9 +8,9 @@ from collections.abc import Callable
 from pathlib import Path
 
 from llm_dna.guard.file_guard import GuardedHandle
-from llm_dna.parsers.gguf_shard import combined_shard_bytes, discover_shard_siblings
 from llm_dna.guard.safetensors_scan import scan_safetensors_header
 from llm_dna.parsers.gguf_reader import GGUFFile
+from llm_dna.parsers.gguf_shard import combined_shard_bytes, discover_shard_siblings
 from llm_dna.scan.dna_diff import scan_lineage
 from llm_dna.scan.expert_genre import map_experts
 from llm_dna.scan.patch_probes import scan_patches_by_layer
@@ -27,11 +27,11 @@ from llm_dna.schema.report import (
     FiveAxisReport,
     InspectionJobResult,
     JobStatus,
-    ShardInfo,
     LayerDeltaItem,
     LineageIdentification,
     PatchFindings,
     SecurityAssessment,
+    ShardInfo,
     ThetaPanel,
 )
 
@@ -39,7 +39,7 @@ from llm_dna.schema.report import (
 _HEADER_SLICE_CAP = 16 * 1024 * 1024
 _FLOW_PREVIEW = 4
 _LAYER_SAMPLE = 4
-_RESIDUAL_RE = re.compile(r"(attn_output|ssm_out|ffn_down|resid)", re.I)
+_RESIDUAL_RE = re.compile(r"(attn_output|ssm_out|ffn_down|resid)", re.IGNORECASE)
 _LAYER_RE = re.compile(r"(?:blk\.|model\.layers\.)(\d+)")
 _BLOCK_DEFS = (
     ("embed", "トークン埋め込み", "embedding"),
