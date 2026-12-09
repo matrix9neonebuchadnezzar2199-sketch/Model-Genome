@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-09
+
+### Added
+
+- 未知の量子化型（型表に無い `type_id`）をオフセット構造から自律推論する `GGUFFile` の構造推論。llama.cpp の GGUF は全テンソルを `alignment` 境界へ詰めて並べるため、隣接オフセット間の実スパンは「本体 + 最大 `alignment - 1` B のゼロ埋め」になる。同じ型のテンソル群に共通する `(ブロック要素数, ブロックバイト数)` を候補 256〜1 要素から一意に決め、決まらない型（行ごとにスケールを持つ派生型など）は密度の一致を 2% の許容幅で検証する。推論できた型は `tensor_byte_range` / `effective_bytes` が本体スパンを返し、Stage 1 / Stage 2（4 MiB ストリーム `blake2b`）・量子化構成集計・2 モデル比較・セキュリティ監査・MoE・構成図が中止されずに完走する。notes に「未知の量子化型 type99 をオフセット構造から動的推論 (N 本, 約 X.XX bpw, ブロック B 要素 / S B)」を出す
+- 未知型でも本物の破損は `structure_anomaly` のまま止める検証: データ領域外のオフセット、`alignment` 境界外のオフセット、重複オフセット（実スパン 0 以下）、同型テンソル間の密度矛盾（改ざん・挿入）、末尾テンソルの切り詰め（中間テンソルで決まったブロック長から 1 B 単位で検出）、0.5〜64 bpw から外れる密度
+- 公式 ggml の最新型 `TQ1_0`(34) / `TQ2_0`(35) / `MXFP4`(39) / `NVFP4`(40) / `Q1_0`(41) / `F8_E4M3`(43) を型表とブロック定義へ追加（`ggml.h` の enum、`ggml-common.h` の `static_assert`、gguf-py `GGML_QUANT_SIZES` の 3 点で照合）
+- 回帰テスト `tests/test_v113_unknown_quant_inference.py`（15 件）、能力プローブ PROBE-26、ユーザーストーリー DNA-024
+
+### Fixed
+
+- `Q6_K` の部分デコードが ggml の `dequantize_row_q6_K` と異なる並び（128 要素チャンク内で 4 値ずつ交互）で値を返し、`int8_t` のスケールを符号なしで読んでいた問題を修正。拒否方向射影など方向ベクトルとの内積が `Q6_K` テンソルで誤っていた
+- Stage 1 のハッシュ予算判定が型表に無いテンソルを 0 B と数え、巨大な未知型テンソルを 8 MiB 上限を超えて mmap で読む経路を塞いだ（推論サイズで判定）
+- 日本語語彙パッチ判定（`patch_probes`）で語彙幅を超えるトークン ID を範囲外として捨てるよう修正（未使用だった幅の計算を境界検査に使用）
+- Theta ダウンロード進捗のコールバックがループ変数を遅延束縛していた問題を修正（ファイル番号と既知バイト数を生成時に束縛）
+- 起動エラー通知と起動待ちポーリングの `except Exception` を、実際に起こる `AttributeError` / `OSError` / `http.client.HTTPException` に絞った
+
+### Changed
+
+- `uvx ruff check llm_dna` の指摘 54 件を解消（0 件）。意図的な箇所（`--noconsole` の devnull 標準出力、Theta 子プロセス最上位と torch 呼び出しの安全弁、safetensors ヘッダ不正を HTTP 400 に写す `ValueError`）だけ理由付きの `# noqa`
+
 ## [1.1.2] - 2026-12-09
 
 ### Fixed

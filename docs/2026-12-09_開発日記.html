@@ -9,6 +9,25 @@ code { background: #eee; padding: 2px 4px; }
 </style>
 </head>
 <body class="diary">
+<h1>Model-Genome v1.1.3（未知量子化型の自律構造推論・ruff 0 件・Q6_K 復号修正）</h1>
+<h3>概要</h3>
+<p>型表に無い未知量子化型でも「未知モデル」として止まらず解析できるよう、<code>gguf_reader.py</code> にオフセット配置とアライメントからブロック長／要素密度を動的推論する構造推論アルゴリズムを実装（末尾切り詰め・密度矛盾・境界ずれ・EOF 超過・<code>.part</code> は厳密に構造異常検知）。公式最新型 6 種（<code>TQ1_0</code>/<code>TQ2_0</code>/<code>MXFP4</code>/<code>NVFP4</code>/<code>Q1_0</code>/<code>F8_E4M3</code>）も 3 資料照合のうえ追加。あわせて <code>uvx ruff check llm_dna</code> の全 54 指摘を 0 件へ解消し、その調査過程で判明した <code>dequant.py</code> の <code>Q6_K</code> 復号バグ（並び順・符号付きスケール）を修正、<code>dist/Model-Genome.exe</code> v1.1.3 を再ビルドして GitHub へ push。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>llm_dna/parsers/gguf_reader.py</code>（未知型構造推論＋最新 6 型）/ <code>scan/dna_diff.py</code> / <code>scan/compare.py</code> / <code>scan/security.py</code> / <code>references/store.py</code></li>
+<li><code>llm_dna/scan/dequant.py</code>（Q6_K 修正）/ <code>scan/vocab_probe.py</code> / <code>scan/patch_probes.py</code> / <code>theta/manager.py</code>（B023 修正）/ <code>cli.py</code> 他 ruff 整理</li>
+<li><code>tests/test_v113_unknown_quant_inference.py</code>（新規 15 件）/ <code>TEST.py</code>（PROBE-26）/ <code>scripts/user_story_catalog.py</code>（DNA-024）</li>
+<li><code>pyproject.toml</code> (<code>1.1.3</code>) / <code>CHANGELOG.md</code> / <code>README*.md</code> / <code>dist/Model-Genome.exe</code> / <code>.cursor/カタログ.html</code> / <code>.cursor/docs/mistakes.md</code></li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>uvx ruff check llm_dna</code> — 0 errors</li>
+<li><code>node --check</code> web/*.js &amp; <code>poll_job_harness.js</code> — 全 OK</li>
+<li><code>python -m pytest -q</code> — 124 passed / <code>python TEST.py</code> — PROBE-01〜26 ALL PASSED / <code>run-user-story-tests.py</code> — 24/24 pass</li>
+<li>実機 7 ファイル（51 GB IQ3_S・23 GB Qwen4-35B-A3B 等）退行ゼロ、既知型を隠した 5 ファイル 2,600 本超の推論復元率 100%</li>
+<li><code>dist/Model-Genome.exe</code> v1.1.3 スモーク（<code>--version</code>=<code>1.1.3</code>, <code>/api/version</code>=<code>1.1.3</code>, <code>/api/shutdown</code> rc=0）</li>
+</ul>
+<hr />
 <h1>Model-Genome v1.1.2（Stage 2 ストリーム化・永続ログ・ポーリング耐性・Q2_0 修正）</h1>
 <h3>概要</h3>
 <p>51.05 GiB 実機 GGUF（<code>Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf</code>）での Stage 2 途中終了報告を受け、Opus 5.5 high により全経路トレースおよび修正を実施。単体 Stage 2（<code>dna_diff.py</code>）と厳密登録（<code>references/store.py</code>）の <code>mmap</code> 全走査を 4 MiB ストリーム読込（<code>blake2b_streaming</code>）＋チャンク単位進捗/キャンセルへ刷新し、4 秒走査時のワーキングセット増分を <strong>+2,027 MiB → +62 MiB</strong> へ削減。あわせて <code>llm_dna/applog.py</code>（<code>models/model-genome.log</code>＋別ファイル <code>model-genome-crash.log</code>）、Stage 2 実行中のウィンドウ閉鎖確認、<code>cancelling</code> 状態と <code>GET /api/jobs</code>、<code>web/app.js</code> の 5 回リトライ・再読込復帰、<code>gguf_reader.py</code> の <code>Q2_0</code> ブロック長修正（<code>(32,10)</code> → <code>(64,18)</code>）＋重なり警告を実装し、<code>dist/Model-Genome.exe</code> v1.1.2 を再ビルド。</p>
