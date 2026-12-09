@@ -1,0 +1,178 @@
+# Changelog
+
+## [Unreleased]
+
+## [0.8.2] - 2026-12-09
+
+### Removed
+
+- 試験疑似データ UI（`Qwen3.8FN疑似` / `SC117移植疑似` / `JAパッチ疑似`・`試験疑似データ` バッジ）、`GET /api/fixture/qwen38fn`、`build_qwen38fn_fixture`、`InspectionJobResult.is_fixture` を削除
+
+### Fixed
+
+- 左サイドパネル折りたたみ時（`.layout.collapsed`）にツール名・版番号・設定ボタンの文字列が 52px 幅からはみ出していた CSS セレクタ崩れを修正し、折りたたみボタン以外を確実に非表示・中央揃え化
+
+## [0.8.1] - 2026-12-09
+
+### Added
+
+- Stage 2 同時実行ガード（HTTP 409）
+- safetensors Stage 2 での Theta 進捗＆キャンセル
+- 単独 EXE からの外部 Python Theta ワーカー橋渡し
+- `transformers v5` 互換オフライン直ロード＋未登録テンソル向けゼロ LAPE フォールバック
+- Theta ドロワーからの Stage 2 実行ボタン
+
+## [0.8.0] - 2026-12-09
+
+### Added
+
+- Theta ランタイム接続（`wsl-theta` + `population.parquet` の 128D 近傍照合）。Stage 1 は `ready` 待機で低メモリを維持し、Stage 2 で実照合する
+- `qwen4/UD-Q4_K_XL` 基準指紋
+- Stage 2 進捗のリアルタイム更新と途中キャンセル
+- `docs/PHASE-07-runtime-and-precision.md`
+
+### Fixed
+
+- 破損 `.gguf.part`（`structure_anomaly`）時の DNA 誤フォールバックを中止（`primary_match` は空、`method_summary=aborted_structure_anomaly`）
+- 第2シャード単体解析時に第1シャードから arch と量子化構成を補完
+- `dflash2` 投機的デコード safetensors の誤追加層警告を解消（`draft_module` / `draft/`）
+- `build_exe.py` の `models/README.txt` テンプレートを設定画面の案内へ同期
+
+## [0.7.1] - 2026-12-09
+
+### Added
+
+- サイドバー **⚙ 設定**: 分析用 Theta（200M / 1B / 3B）の種類・容量・効果一覧、Hugging Face からのユーザー操作ダウンロード、配置済み表示、削除、使用中モデル選択
+- API: `GET /api/settings/theta`、`POST .../select`、`POST .../download`、`GET|POST .../download/{job_id}`、`DELETE /api/settings/theta/{variant_id}`
+
+## [0.7.0] - 2026-12-09
+
+### Added
+
+- 段階的分析 Stage 0+1（同期 `/api/analyze`・`/api/compare`）と Stage 2 非同期ジョブ API（`POST /api/jobs/deep-analyze` / `deep-compare`・`GET|POST /api/jobs/{id}`）
+- UI: 上部 Stage バッジ・諸元カードの「Stage 2 厳密検証」・進捗バーとキャンセル・比較画面の Stage 2 厳密比較
+- 分割 GGUF シャード自動検出と `shard_info` 返却（`docs/PHASE-06-progressive-and-accuracy.md`）
+
+### Fixed
+
+- 巨大モデル比較のメモリ爆食: Stage 1 は 3 点指紋（`seek+read`）、Stage 2 は 4 MiB ストリーミング blake2b
+- MoE: GGUF 列優先 `[hidden, n_experts]` と `F32`/`BF16`/`F16`/`Q8_0` ゲート部分デコード
+- Jinja 偽陽性（`namespace`）解消・`validate_bounds` とテンプレート検査の両立
+- 破損 `.gguf.part` 検知、`Q2_0` geometry、DNA シャード合算、`clip`/`controlvector` 分類、`blk.*.nextn.*` 正規化、`output_hc_norm` 分類
+
+## [0.6.1] - 2026-12-09
+
+### Added
+
+- 上部バーおよび左サイドバー直下に常時表示の **Theta 稼働ステータスバッジ**（`Theta (<モデル版>) 起動中` / `配置済・ランタイム未接続` / `ファイル不足` / `未配置 (Tier 1 静的のみ)`）を追加。クリックで右ドロワーの Theta Gate C2 詳細へフォーカス
+- `llm_dna/scan/theta_adapter.py` が EXE 隣の `models/`（`dist/models/theta-1B` / `theta-200M` / `theta-3B`）を優先探索し、モデルバージョンとランタイム状態を構造化返却するよう更新
+- `dist/models/README.txt` を分析用 Theta モデル配置構成の案内へ修正
+
+## [0.6.0] - 2026-12-09
+
+### Added
+
+- 外部ブラウザに依存しないネイティブ独自ウィンドウ（Edge WebView2 / `pywebview`）を単独 EXE（`dist/LLM-DNA.exe`）へ統合。ウィンドウを閉じるとバックエンドサーバとプロセスが自動で完全停止する
+- 独自ウィンドウ稼働中のファイル選択ダイアログを WebView2 ウィンドウ親付きモーダルで開くよう `llm_dna/file_dialog.py` を強化
+- 外部ブラウザ起動を選べる `--browser` フラグを追加（`--no-browser` のヘッドレス API モードも維持）
+
+### Fixed
+
+- 左サイドバーの赤い「⏻ 終了」ボタンで未定義 CSS 変数 `var(--err)` を参照していたためマウスオーバー時にボタンが背景に溶けて消えていた不具合を `var(--danger)` へ修正
+
+## [0.5.2] - 2026-12-09
+
+### Changed
+
+- `scripts/build_exe.py` を `--noconsole`（GUI サブシステム）に変更し、`LLM-DNA.exe` 起動時にバックエンドの黒いターミナル画面を表示しないよう修正
+- `llm_dna/cli.py` にコンソール無し環境向けの `stdout`/`stderr` 安全化（`devnull` フォールバック＋`uvicorn` `log_config=None`）と起動失敗時 Win32 `MessageBoxW` 通知を追加
+
+### Added
+
+- `POST /api/shutdown` および左サイドバー最下部の「⏻ 終了」ボタン（インライン確認付き）を追加し、ターミナル無しでもバックエンドをクリーン終了可能に
+
+## [0.5.1] - 2026-12-09
+
+### Added
+
+- `POST /api/pick-file`。Windows の `GetOpenFileNameW` で分析対象モデルを選ぶ（tkinter なし。PyInstaller でも動く）。キャンセルは `{"path": null, "cancelled": true}`
+- 64MiB を超えるファイルの原本照合を、先頭 16MiB + 中央 8MiB + 末尾 16MiB + ファイルサイズ（8 バイト LE）の境界 SHA-256 に変更。`file_guard.hash_mode` は `full` または `sampled_40mb`
+- テンソル合計が 64MiB を超える GGUF は、Tier-1 blake2b を単一 8MiB 以下・合計 64MiB までに制限。量子化バイトの集計は全テンソルのまま
+
+### Changed
+
+- 64MiB 以下の SHA-256 と、テンソル合計 64MiB 以下の blake2b は 0.5.0 と同じ結果
+
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- 単独 EXE ビルド（`python scripts/build_exe.py` → `dist/LLM-DNA.exe`）。Web UI・基準指紋・拒否方向辞書・`pyproject.toml` を本体へ同梱
+- 分析対象モデルは EXE 隣の `dist/models/`（開発時は `models/`。上書きは環境変数 `LLM_DNA_MODELS_DIR`）
+- `GET /api/models` による重みファイルの再帰検出（最大 200 件）
+- 凍結 EXE を引数なしで起動するとローカルサーバを立ち上げ、既定ブラウザを開く。`--no-browser` で抑止。既定ポート使用中は 8766–8799 の空きを使用
+- 能力プローブ PROBE-11 とユーザーストーリー DNA-012
+
+### Changed
+
+- 版番号・基準指紋・拒否方向辞書・静的 UI のパスを、ソースツリーと凍結 EXE の両方で解決
+- `uvicorn.run` にアプリオブジェクトを直接渡す（PyInstaller の文字列 import 失敗を回避）
+
+### Security
+
+- `POST /api/analyze` と `POST /api/compare` の相対パスは models ディレクトリ内に閉じ込め、`..` による脱出は HTTP 400
+
+## [0.4.0] - 2026-12-09
+
+### Added
+
+- アーキテクチャ 5 ブロック（embed / ple / blocks / norm / head）の詳細と層別差分 `layer_deltas`
+- 複数層 MoE の `sampled_layers`・代表アンカー語彙 `anchor_tokens`・`high_impact_count`
+- Safetensors の未登録テンソル（`custom_inject.weight` など）を追加層警告として検出
+- `POST /api/compare` と `llm-dna --compare` による 2 モデル静的比較（読み取り専用・SHA-256 不変）
+- 本番 UI の 7 ビューと右ドロワー（詳細 / 重み・パッチ根拠 / 系譜・安全性）連動
+- 能力プローブ PROBE-08・PROBE-09 とユーザーストーリー DNA-008〜DNA-010
+- 能力プローブ PROBE-10 とユーザーストーリー DNA-011（壊れた・偽装ヘッダの耐性）
+
+### Changed
+
+- `LayerDeltaItem.refusal_projection` は `float | null`。未計測を `null` で返し、UI は「—」表示・射影プロファイルから除外
+- ブローカーの CORS を loopback（`127.0.0.1` / `localhost`）のみに制限
+
+### Fixed（マージ前管理レビュー）
+
+- 切り詰め・長さ偽装・未知型 ID の GGUF ヘッダが `struct.error` / `MemoryError` / `KeyError` で 500 になっていた問題（`structure_anomaly` / HTTP 400 へ）
+- テンソル全量コピーによる OOM（blake2b はチャンク逐次、射影・ゲート標本は必要な先頭だけ読む）。EOF を越えるテンソルは切り詰めたままハッシュしない
+- Safetensors の `Infinity` オフセット（`OverflowError`）と深いネスト JSON（`RecursionError`）でのクラッシュ
+- 512KiB を超える正規 Safetensors ヘッダを `structure_anomaly` と誤判定していた問題
+- 計測できた層だけの射影値が別の層へずれて割り当てられていた問題
+- Q2_K / Q3_K / Q4_1 / Q5_x / IQ 系の量子化幾何が未登録で、正規 GGUF が構造異常・比較で全改変扱いになっていた問題
+- pickle protocol 5 を検査対象外として見逃していた問題
+- CLI の入力エラーがトレースバックになっていた問題（終了コード 2 と 1 行メッセージ）
+
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- 高度な「エキスパート配置」分析画面（層切替・4モード・6ジャンル絞り込み・クリック連動の個別エキスパート詳細：6ジャンル親和バー、ルータノルム、共有相関、量子化ティア、出力影響度、blake2b 指紋）
+- サイドパネルに「🛡 セキュリティ検査」常設サマリ＆詳細ビュー（無検閲・追加された層・追加されたパッチ・出力に影響する層（出力改変）・非実行ガードの 5 カテゴリ判定と該当ブロック遷移）
+- `llm_dna/scan/security_audit.py` と `SecurityInspectionReport` / `ExpertAnalysisSummary` スキーマ追加、`ja_patch` 疑似シナリオ対応
+
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- DNA 鑑定結果（近縁モデル Top-5 類似度％・DNA 組成バー・照合根拠）の算出エンジンと UI パネル
+- Strata `gguf_fingerprints.json` から 12 モデルの構造指紋を `data/references/fingerprints.json` へ独立移植
+- 試験疑似データ（Qwen3.8FN）プレビュー API `/api/fixture/qwen38fn`（`is_fixture: true` 明記）
+- 設計ボード（`docs/mockup.html`, `domain-model.json`, `design-board.html`）へ Qwen3.8FN 試験疑似データ＋DNA 鑑定パネルを反映
+
+## [0.1.0] - 2026-12-09
+
+### Added
+
+- FastAPI ブローカーと 3 ペイン静的 UI（cyber キット）
+- 読み取り専用ファイルガード、GGUF / safetensors / pickle 静的セキュリティ検査
+- Tier 1 DNA 差分・パッチプローブ・静的エキスパートジャンル配置
+- Theta Gate C2 fail-closed 診断
+- `TEST.py` 能力プローブと user-stories ランナー

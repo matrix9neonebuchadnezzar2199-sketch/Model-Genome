@@ -1,0 +1,2306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LLM-DNA v0.3.0 — 3ペイン DNA インスペクタ（モック: Qwen3.8FN 試験疑似データ）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ===== Cyber Design Kit + template-cyber Tokens ===== */
+  :root {
+    --bg: #0a0e27;
+    --bg-deep: #06091a;
+    --surface: rgba(20, 30, 56, 0.72);
+    --surface-solid: #131d36;
+    --surface2: rgba(10, 16, 38, 0.78);
+    --border: rgba(56, 189, 248, 0.22);
+    --border-soft: rgba(148, 163, 184, 0.16);
+    --text: #f1f5f9;
+    --text-muted: #94a3b8;
+    --accent: #00d4ff;
+    --accent2: #8b5cf6;
+    --accent-soft: rgba(0, 212, 255, 0.12);
+    --btn-base: #38bdf8;
+    --btn-base-fg: #04131f;
+    --btn-save: #10b981;
+    --btn-stop: #f43f5e;
+    --btn-warn: #f59e0b;
+    --ok: #34d399;
+    --warn: #fbbf24;
+    --danger: #fb7185;
+    --code-bg: rgba(6, 10, 28, 0.85);
+    --grid-line: rgba(0, 212, 255, 0.045);
+    --glow: 0 0 22px rgba(0, 212, 255, 0.24);
+    --glow-purple: 0 0 22px rgba(139, 92, 246, 0.26);
+    --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.42);
+    --radius-card: 14px;
+    --radius-btn: 8px;
+    --sidebar-w: 296px;
+    --drawer-w: 380px;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    --sans: "Inter", "Noto Sans JP", "Yu Gothic UI", Meiryo, sans-serif;
+    color-scheme: dark;
+  }
+  :root.light {
+    --bg: #eef3f9;
+    --bg-deep: #e2e8f0;
+    --surface: rgba(255, 255, 255, 0.84);
+    --surface-solid: #ffffff;
+    --surface2: rgba(241, 245, 249, 0.9);
+    --border: rgba(2, 132, 199, 0.24);
+    --border-soft: rgba(100, 116, 139, 0.2);
+    --text: #0f172a;
+    --text-muted: #475569;
+    --accent: #0284c7;
+    --accent2: #7c3aed;
+    --accent-soft: rgba(2, 132, 199, 0.1);
+    --btn-base: #38bdf8;
+    --btn-base-fg: #082f49;
+    --btn-save: #059669;
+    --btn-stop: #e11d48;
+    --btn-warn: #d97706;
+    --ok: #059669;
+    --warn: #b45309;
+    --danger: #e11d48;
+    --code-bg: #eef2f6;
+    --grid-line: rgba(2, 132, 199, 0.055);
+    --glow: 0 0 18px rgba(2, 132, 199, 0.18);
+    --glow-purple: 0 0 18px rgba(124, 58, 237, 0.18);
+    --shadow-card: 0 8px 24px rgba(15, 23, 42, 0.09);
+    color-scheme: light;
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 14px; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.5;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+      radial-gradient(circle at 18% 12%, rgba(0, 212, 255, 0.09), transparent 40%),
+      radial-gradient(circle at 82% 88%, rgba(139, 92, 246, 0.1), transparent 42%),
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: auto, auto, 44px 44px, 44px 44px;
+  }
+  code, .mono { font-family: var(--mono); }
+
+  /* ===== Animations (template-cyber) ===== */
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0, 212, 255, 0.35); }
+    50% { box-shadow: 0 0 18px 2px rgba(0, 212, 255, 0.32); }
+  }
+  @keyframes revealUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .reveal { animation: revealUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+  /* ===== Topbar ===== */
+  .topbar {
+    position: relative;
+    z-index: 40;
+    height: 58px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    background: rgba(10, 14, 39, 0.88);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--border);
+  }
+  :root.light .topbar { background: rgba(255, 255, 255, 0.9); }
+
+  .crumb {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.86rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .crumb strong { color: var(--text); font-weight: 700; }
+  .crumb .sep { opacity: 0.45; }
+
+  .fixture-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    background: rgba(245, 158, 11, 0.16);
+    color: var(--warn);
+    border: 1px solid rgba(245, 158, 11, 0.4);
+    white-space: nowrap;
+  }
+  .fixture-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--warn);
+    box-shadow: 0 0 8px var(--warn);
+  }
+
+  .scenario-select {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-btn);
+    padding: 6px 10px;
+    font-size: 0.82rem;
+    font-family: var(--sans);
+    max-width: 310px;
+    cursor: pointer;
+  }
+  .scenario-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  .spacer { flex: 1; }
+
+  /* ボタン色規約: 基本=薄青 / 保存=緑 / 停止=赤 / 警告=オレンジ */
+  .btn {
+    border: 1px solid transparent;
+    border-radius: var(--radius-btn);
+    padding: 7px 13px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease;
+    white-space: nowrap;
+  }
+  .btn:hover { transform: translateY(-1px); filter: brightness(1.06); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary {
+    background: linear-gradient(135deg, #38bdf8, #00d4ff);
+    color: var(--btn-base-fg);
+    box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+  }
+  .btn-save { background: var(--btn-save); color: #fff; }
+  .btn-stop { background: var(--btn-stop); color: #fff; }
+  .btn-warn { background: var(--btn-warn); color: #1c1002; }
+  .btn-icon {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    min-width: 34px;
+    height: 32px;
+    padding: 0 9px;
+    justify-content: center;
+    font-weight: 700;
+  }
+  .btn-icon:hover { border-color: var(--accent); box-shadow: var(--glow); }
+  .btn-copy {
+    background: var(--surface2);
+    color: var(--accent);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    font-family: var(--sans);
+  }
+  .btn-copy:hover { background: var(--accent-soft); border-color: var(--accent); }
+
+  /* ===== 3-Pane Shell ===== */
+  .shell {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: calc(100vh - 58px);
+    width: 100%;
+    overflow: hidden;
+  }
+
+  /* ===== Left Sidebar (Resizable + Border ▼ Collapse + Floating Balloon) ===== */
+  .sidebar-wrap {
+    position: relative;
+    width: var(--sidebar-w);
+    min-width: 220px;
+    max-width: 440px;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    border-right: 1px solid var(--border);
+    transition: width 0.22s cubic-bezier(0.22, 1, 0.36, 1), min-width 0.22s ease;
+    z-index: 20;
+  }
+  .sidebar-wrap.resizing { transition: none; }
+  .sidebar-wrap.collapsed {
+    width: 0 !important;
+    min-width: 0 !important;
+    border-right: none;
+    overflow: visible;
+  }
+  .sidebar-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px 12px 18px;
+  }
+  .sidebar-wrap.collapsed .sidebar-scroll { display: none; }
+
+  /* Resize Handle on right border */
+  .resize-handle {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    width: 8px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 25;
+  }
+  .resize-handle:hover::after,
+  .sidebar-wrap.resizing .resize-handle::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0; left: 3px; width: 2px;
+    background: var(--accent);
+    box-shadow: var(--glow);
+  }
+  .sidebar-wrap.collapsed .resize-handle { display: none; }
+
+  /* Collapse ▼ Button right on sidebar border */
+  .border-collapse-btn {
+    position: absolute;
+    top: 50%;
+    right: -13px;
+    transform: translateY(-50%);
+    width: 26px;
+    height: 52px;
+    border-radius: 0 10px 10px 0;
+    border: 1px solid var(--border);
+    border-left: none;
+    background: var(--surface-solid);
+    color: var(--accent);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.78rem;
+    font-weight: 800;
+    z-index: 30;
+    box-shadow: 4px 0 14px rgba(0, 0, 0, 0.28);
+    transition: background 0.15s ease, color 0.15s ease;
+  }
+  .border-collapse-btn:hover { background: var(--accent); color: var(--btn-base-fg); }
+  .sidebar-wrap.collapsed .border-collapse-btn { display: none; }
+
+  /* Waiting Balloon on Left Edge when Collapsed */
+  .restore-balloon {
+    position: fixed;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 50;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 999px;
+    background: var(--surface-solid);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: var(--glow), var(--shadow-card);
+    animation: pulseGlow 2.4s infinite;
+  }
+  .restore-balloon.show { display: inline-flex; }
+  .restore-balloon::before {
+    content: "";
+    position: absolute;
+    left: -6px;
+    top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    width: 10px; height: 10px;
+    background: var(--surface-solid);
+    border-left: 1px solid var(--accent);
+    border-bottom: 1px solid var(--accent);
+  }
+
+  .brand {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 4px 4px 12px;
+    border-bottom: 1px solid var(--border-soft);
+    margin-bottom: 12px;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .brand-ver {
+    margin-top: 2px;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .brand-tag {
+    font-size: 0.68rem;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: var(--ok);
+    background: rgba(52, 211, 153, 0.1);
+    font-family: var(--mono);
+  }
+
+  .nav-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+  .nav-btn {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .nav-btn:hover { background: var(--accent-soft); }
+  .nav-btn.active {
+    background: linear-gradient(90deg, rgba(0, 212, 255, 0.16), rgba(139, 92, 246, 0.1));
+    border-color: var(--accent);
+    font-weight: 700;
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  .nav-pill {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--surface2);
+    color: var(--text-muted);
+    border: 1px solid var(--border-soft);
+  }
+
+  /* Glass Cards */
+  .card {
+    background: var(--surface2);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-card);
+    padding: 12px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-card);
+  }
+  .card-hd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .card-hd h3 {
+    margin: 0;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+  }
+
+  .spec-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    font-size: 0.76rem;
+  }
+  .spec-item {
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    padding: 6px 8px;
+  }
+  .spec-item .k { color: var(--text-muted); font-size: 0.68rem; display: block; }
+  .spec-item .v { font-family: var(--mono); font-weight: 600; color: var(--text); }
+
+  .hash-row {
+    margin-top: 8px;
+    padding: 6px 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 0.72rem;
+  }
+  .hash-row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent); }
+
+  /* ON/OFF Gate List with descriptions */
+  .toggle-list { display: flex; flex-direction: column; gap: 7px; }
+  .toggle-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 8px;
+    border-radius: 9px;
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+  }
+  .toggle-info { flex: 1; min-width: 0; }
+  .toggle-title { font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .toggle-desc { font-size: 0.7rem; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+  .switch {
+    position: relative;
+    width: 34px; height: 18px;
+    flex: 0 0 auto;
+    margin-top: 2px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0;
+    background: rgba(148, 163, 184, 0.35);
+    border-radius: 999px;
+    cursor: pointer;
+    transition: 0.18s;
+  }
+  .slider::before {
+    content: "";
+    position: absolute;
+    height: 14px; width: 14px;
+    left: 2px; top: 2px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.18s;
+  }
+  .switch input:checked + .slider { background: var(--ok); }
+  .switch input:checked + .slider::before { transform: translateX(16px); }
+  .switch input:disabled + .slider { background: rgba(244, 63, 94, 0.35); cursor: not-allowed; }
+
+  /* Mini Expert Map */
+  .mini-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .mini-tab {
+    flex: 1;
+    font-size: 0.68rem;
+    padding: 4px 5px;
+    border-radius: 6px;
+    border: 1px solid var(--border-soft);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-weight: 600;
+  }
+  .mini-tab.active {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--text);
+  }
+  .expert-minimap {
+    display: grid;
+    grid-template-columns: repeat(16, 1fr);
+    gap: 2px;
+    padding: 6px;
+    border-radius: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    cursor: pointer;
+  }
+  .expert-minimap:hover { border-color: var(--accent); }
+  .expert-dot {
+    height: 8px;
+    border-radius: 2px;
+    transition: transform 0.12s ease;
+  }
+  .expert-dot.mod { outline: 1.5px solid #fb7185; outline-offset: -0.5px; }
+  .mini-note { font-size: 0.68rem; color: var(--text-muted); margin-top: 6px; display: flex; justify-content: space-between; align-items: center; }
+
+  /* ===== Center Pane ===== */
+  .center {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 18px 22px 28px;
+  }
+  .center-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  .center-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+  .center-sub { font-size: 0.8rem; color: var(--text-muted); }
+
+  /* Architecture Flow Canvas */
+  .flow-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .flow-arrow {
+    width: 2px;
+    height: 16px;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+    position: relative;
+  }
+  .flow-arrow::after {
+    content: "";
+    position: absolute;
+    bottom: -3px;
+    left: -4px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--accent2);
+  }
+  .flow-node {
+    width: 100%;
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    cursor: pointer;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+  .flow-node:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: var(--glow); }
+  .flow-node.selected {
+    border-color: var(--accent);
+    box-shadow: var(--glow), inset 0 0 0 1px var(--accent);
+  }
+  .flow-node-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .flow-title { font-weight: 700; font-size: 0.94rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .flow-meta { font-family: var(--mono); font-size: 0.74rem; color: var(--text-muted); margin-top: 3px; }
+  .spark-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 2px;
+    flex: 0 0 auto;
+  }
+  .spark-label { font-family: var(--mono); font-size: 0.65rem; color: var(--text-muted); }
+
+  /* Hybrid Inner Sub-blocks */
+  .subblocks {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border-soft);
+  }
+  .subblock {
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 9px 10px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, transform 0.14s ease;
+  }
+  .subblock:hover, .subblock.selected { border-color: var(--accent2); box-shadow: var(--glow-purple); transform: translateY(-1px); }
+  .subblock-t { font-size: 0.8rem; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .subblock-s { font-family: var(--mono); font-size: 0.7rem; color: var(--text-muted); margin-top: 3px; }
+
+  /* Branch row (LM Head + MTP) */
+  .branch-row {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 12px;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-family: var(--mono);
+  }
+  .b-ok { background: rgba(52, 211, 153, 0.16); color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.35); }
+  .b-warn { background: rgba(251, 191, 36, 0.18); color: var(--warn); border: 1px solid rgba(251, 191, 36, 0.4); }
+  .b-danger { background: rgba(244, 63, 94, 0.18); color: var(--danger); border: 1px solid rgba(244, 63, 94, 0.42); }
+  .b-purple { background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.42); }
+  :root.light .b-purple { color: #6d28d9; }
+  .b-cyan { background: rgba(0, 212, 255, 0.14); color: var(--accent); border: 1px solid rgba(0, 212, 255, 0.35); }
+
+  /* Other Center Views */
+  .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+  }
+  .kpi .k { font-size: 0.72rem; color: var(--text-muted); }
+  .kpi .v { font-family: var(--mono); font-size: 1.18rem; font-weight: 800; margin-top: 2px; color: var(--accent); }
+  .data-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .data-table th, .data-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-soft);
+    text-align: left;
+  }
+  .data-table th { color: var(--text-muted); font-weight: 600; background: var(--code-bg); }
+  .bar-track { height: 8px; border-radius: 999px; background: rgba(148, 163, 184, 0.2); overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+  /* DNA Lineage Match Card */
+  .dna-hero {
+    max-width: 720px;
+    margin: 0 auto 16px;
+    background: linear-gradient(135deg, rgba(0, 212, 255, 0.08), rgba(139, 92, 246, 0.09));
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-card);
+    padding: 14px 16px;
+    box-shadow: var(--glow), var(--shadow-card);
+  }
+  .dna-comp-bar {
+    display: flex;
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    background: rgba(148, 163, 184, 0.18);
+    margin: 8px 0 6px;
+  }
+  .dna-comp-seg { height: 100%; transition: width 0.3s ease; }
+  .dna-comp-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 10px; }
+  .dna-comp-legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .dna-rank-pct { font-family: var(--mono); font-weight: 800; color: var(--accent); white-space: nowrap; }
+  .dna-mini-bar { display: inline-block; width: 74px; height: 6px; border-radius: 999px; background: rgba(148,163,184,0.2); overflow: hidden; vertical-align: middle; margin-left: 6px; }
+  .dna-mini-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
+
+  /* Sidebar Security Summary & Advanced Expert Inspector */
+  .sec-mini-list { display: flex; flex-direction: column; gap: 5px; }
+  .sec-mini-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 8px; border-radius: 8px; background: var(--code-bg);
+    border: 1px solid var(--border-soft); cursor: pointer; font-size: 0.74rem;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .sec-mini-item:hover { border-color: var(--accent); background: var(--accent-soft); }
+  .exp-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+  .genre-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .genre-chip {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px;
+    border-radius: 999px; border: 1px solid var(--border-soft); background: var(--code-bg);
+    color: var(--text); font-size: 0.72rem; cursor: pointer; font-weight: 600;
+  }
+  .genre-chip.active { border-color: var(--accent); background: var(--accent-soft); box-shadow: var(--glow); }
+  .exp-split { display: grid; grid-template-columns: 1.45fr 1fr; gap: 14px; align-items: start; }
+  .expert-dot.selected-cell { outline: 2px solid #fff !important; transform: scale(1.25); z-index: 3; box-shadow: 0 0 10px #fff; }
+  .expert-dot.dimmed { opacity: 0.12 !important; }
+  .sec-card-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  .sec-finding-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card);
+    padding: 14px 16px; box-shadow: var(--shadow-card);
+  }
+  .sec-finding-card.sev-high { border-color: rgba(244, 63, 94, 0.65); box-shadow: 0 0 20px rgba(244, 63, 94, 0.14); }
+  .sec-finding-card.sev-medium { border-color: rgba(251, 191, 36, 0.6); }
+  @media (max-width: 1280px) { .exp-split { grid-template-columns: 1fr; } }
+
+  /* ===== Right Drawer (Block Inspector) ===== */
+  .drawer {
+    width: var(--drawer-w);
+    flex: 0 0 auto;
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 14px 14px 24px;
+    z-index: 15;
+  }
+
+  /* 5-Axis Card */
+  .axis-grid { display: flex; flex-direction: column; gap: 6px; }
+  .axis-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px;
+    border-radius: 8px;
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    font-size: 0.74rem;
+  }
+  .axis-k { color: var(--text-muted); font-weight: 600; }
+  .axis-v { font-family: var(--mono); font-weight: 700; }
+
+  .drawer-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--border-soft);
+    margin: 12px 0 10px;
+  }
+  .dtab {
+    flex: 1;
+    padding: 7px 6px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .dtab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* 2D Heatmap */
+  .heatmap-head { display: grid; grid-template-columns: 36px repeat(6, 1fr); gap: 3px; font-family: var(--mono); font-size: 0.62rem; color: var(--text-muted); margin-bottom: 4px; text-align: center; }
+  .heatmap-body { display: flex; flex-direction: column; gap: 2px; max-height: 196px; overflow-y: auto; padding-right: 2px; }
+  .hm-row { display: grid; grid-template-columns: 36px repeat(6, 1fr); gap: 3px; align-items: center; }
+  .hm-lbl { font-family: var(--mono); font-size: 0.64rem; color: var(--text-muted); }
+  .hm-cell {
+    height: 12px;
+    border-radius: 3px;
+    cursor: crosshair;
+    transition: transform 0.1s ease;
+  }
+  .hm-cell:hover { transform: scale(1.18); outline: 1px solid #fff; z-index: 2; }
+
+  /* Gauges + Histogram */
+  .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+  .gauge-card {
+    background: var(--code-bg);
+    border: 1px solid var(--border-soft);
+    border-radius: 10px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .gauge-lbl { font-size: 0.7rem; color: var(--text-muted); margin-top: 4px; }
+
+  /* Modal (Expert Zoom) */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 8, 22, 0.76);
+    backdrop-filter: blur(8px);
+    z-index: 80;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: min(920px, 96vw);
+    max-height: 88vh;
+    overflow: auto;
+    background: var(--surface-solid);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    padding: 18px 20px;
+    box-shadow: var(--glow), var(--shadow-card);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.75rem; margin: 10px 0; }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+  .expert-fullgrid { display: grid; grid-template-columns: repeat(32, 1fr); gap: 3px; background: var(--code-bg); padding: 10px; border-radius: 10px; border: 1px solid var(--border-soft); }
+  .expert-fullgrid .expert-dot { height: 14px; }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 95;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--surface-solid);
+    border: 1px solid var(--accent);
+    color: var(--text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    box-shadow: var(--glow), var(--shadow-card);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(8px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 1120px) {
+    .drawer { width: 320px; }
+    .kpi-row { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===== Topbar ===== -->
+<header class="topbar">
+  <div class="crumb">
+    <span>Model</span><span class="sep">&gt;</span>
+    <strong id="crumb-model">Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S</strong>
+    <span class="sep">&gt;</span>
+    <span id="crumb-view">DNA Architecture</span>
+  </div>
+  <span class="fixture-pill" title="実ファイルではなく確認用の試験疑似データです">
+    <span class="fixture-dot"></span>試験疑似データ: Qwen3.8FN
+  </span>
+  <select id="scenario-select" class="scenario-select" aria-label="試験疑似データ切替">
+    <option value="qwen38_orig">Qwen3.8FN IQ3_S（原版・公式指紋一致）</option>
+    <option value="qwen38_swift_abl">Qwen3.8FN Swift 1.5 Abliterated（SC117 移植疑似）</option>
+    <option value="qwen38_ja_patch">Qwen3.8FN Enpitsu-JA 語彙パッチ＋未知構造疑似</option>
+  </select>
+  <span class="spacer"></span>
+  <button type="button" class="btn btn-primary" id="btn-run">🧬 DNA分析</button>
+  <button type="button" class="btn btn-save" id="btn-save">💾 保存</button>
+  <button type="button" class="btn btn-stop" id="btn-stop">■ 停止</button>
+  <button type="button" class="btn btn-icon" id="btn-font-down" title="文字サイズ縮小">−</button>
+  <button type="button" class="btn btn-icon" id="btn-font-up" title="文字サイズ拡大">＋</button>
+  <button type="button" class="btn btn-icon" id="btn-theme" title="ライト／ダーク切替">🌙</button>
+</header>
+
+<!-- Waiting Balloon when sidebar collapsed -->
+<button type="button" class="restore-balloon" id="restore-balloon" title="サイドバーを復帰">
+  ▶ LLM-DNA メニューを開く
+</button>
+
+<!-- ===== 3-Pane Shell ===== -->
+<div class="shell">
+  <!-- Left Resizable & Collapsible Sidebar -->
+  <aside class="sidebar-wrap" id="sidebar">
+    <div class="sidebar-scroll">
+      <div class="brand">
+        <div>
+          <h1 class="brand-title">LLM-DNA</h1>
+          <div class="brand-ver">v0.3.0</div>
+        </div>
+        <span class="brand-tag">ZERO-EXEC</span>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button type="button" class="nav-btn" data-view="overview"><span>概要</span><span class="nav-pill">125B</span></button>
+        <button type="button" class="nav-btn active" data-view="architecture"><span>アーキテクチャ</span><span class="nav-pill">48L</span></button>
+        <button type="button" class="nav-btn" data-view="dna"><span>🧬 DNA 鑑定（系統・近縁）</span><span class="nav-pill" id="pill-dna">100%</span></button>
+        <button type="button" class="nav-btn" data-view="security"><span>🛡 セキュリティ検査</span><span class="nav-pill" id="pill-sec">CLEAN</span></button>
+        <button type="button" class="nav-btn" data-view="experts"><span>エキスパート配置</span><span class="nav-pill">512E</span></button>
+        <button type="button" class="nav-btn" data-view="layers"><span>レイヤー差分</span><span class="nav-pill">1224T</span></button>
+        <button type="button" class="nav-btn" data-view="patches"><span>無検閲・言語パッチ</span><span class="nav-pill" id="pill-patch">CLEAN</span></button>
+      </nav>
+
+      <section class="card" id="sidebar-sec-card">
+        <div class="card-hd">
+          <h3>🛡 セキュリティ検査</h3>
+          <button type="button" class="btn-copy" id="btn-open-sec-view">詳細 →</button>
+        </div>
+        <div class="sec-mini-list" id="sidebar-sec-list"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <h3>モデル基本諸元</h3>
+          <span class="badge b-cyan" id="meta-format">GGUF v3</span>
+        </div>
+        <div class="spec-grid">
+          <div class="spec-item"><span class="k">総 / アクティブ</span><span class="v">125B / ~3.8B</span></div>
+          <div class="spec-item"><span class="k">アーキテクチャ</span><span class="v">qwen4exp</span></div>
+          <div class="spec-item"><span class="k">層構成 (3:1)</span><span class="v">48 (GDN36+QSA12)</span></div>
+          <div class="spec-item"><span class="k">テンソル数</span><span class="v">1,224 本</span></div>
+          <div class="spec-item"><span class="k">総サイズ / 分割</span><span class="v" id="meta-size">83.61 GB (2/2)</span></div>
+          <div class="spec-item"><span class="k">量子化 / BPW</span><span class="v" id="meta-bpw">IQ3_S · 3.78</span></div>
+        </div>
+        <div class="hash-row">
+          <code id="meta-hash">blake2b: 9e4c7a10d8f2…qwen38fn</code>
+          <button type="button" class="btn-copy" data-copy-target="meta-hash">📋 コピー</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd"><h3>検査ゲート / ON・OFF</h3></div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">Gate C1: Tier 1 静的解析 <span class="badge b-ok">ON</span></div>
+              <div class="toggle-desc">mmap 読み取り専用で GGUF 境界・テンソル blake2b・Jinja AST を常時検査。</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">Gate C3: 拒否方向射影プローブ <span class="badge b-ok">ON</span></div>
+              <div class="toggle-desc">ローカル辞書 refusal-direction-r.gguf と残差層の射影残存率を部分逆量子化で算出。</div>
+            </div>
+            <label class="switch"><input type="checkbox" checked><span class="slider"></span></label>
+          </div>
+          <div class="toggle-row">
+            <div class="toggle-info">
+              <div class="toggle-title">Gate C2: Theta-1B 系統照合 <span class="badge b-warn">CLOSED</span></div>
+              <div class="toggle-desc">3B以下 safetensors/LoRA 専用。GGUF は非対象のため自動DLせず fail-closed。</div>
+            </div>
+            <label class="switch"><input type="checkbox" disabled><span class="slider"></span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-hd">
+          <h3>エキスパート配置プレビュー</h3>
+          <button type="button" class="btn-copy" id="btn-zoom-experts">拡大</button>
+        </div>
+        <div class="mini-tabs" id="mini-tabs">
+          <button type="button" class="mini-tab active" data-mode="genre">ジャンル別</button>
+          <button type="button" class="mini-tab" data-mode="grid">番号順</button>
+          <button type="button" class="mini-tab" data-mode="diff">改変熱図</button>
+        </div>
+        <div class="expert-minimap" id="expert-minimap" title="クリックで 512 エキスパート拡大表示"></div>
+        <div class="mini-note">
+          <span>静的語彙親和性による推定（非実測）</span>
+          <span class="mono">512E</span>
+        </div>
+      </section>
+    </div>
+
+    <div class="resize-handle" id="resize-handle" title="ドラッグでサイドバー幅を調整"></div>
+    <button type="button" class="border-collapse-btn" id="collapse-btn" title="サイドバーを折りたたむ">▼</button>
+  </aside>
+
+  <!-- Center Pane -->
+  <main class="center" id="center-pane"></main>
+
+  <!-- Right Inspector Drawer -->
+  <aside class="drawer" id="drawer">
+    <section class="card">
+      <div class="card-hd">
+        <h3>5軸独立レポート</h3>
+        <span class="badge b-ok" id="job-status">job: completed</span>
+      </div>
+      <div class="axis-grid" id="axis-grid"></div>
+      <div style="font-size:0.7rem;color:var(--text-muted);margin-top:7px;">
+        ※ 単一の「危険度％」に畳まず 5 軸を直交保持します。
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-hd">
+        <h3 id="drawer-block-title">選択ブロック: ハイブリッドブロック群 ×48</h3>
+        <button type="button" class="btn-copy" id="btn-copy-block">📋 根拠</button>
+      </div>
+      <div class="drawer-tabs" id="drawer-tabs">
+        <button type="button" class="dtab active" data-tab="detail">詳細</button>
+        <button type="button" class="dtab" data-tab="evidence">重み・パッチ根拠</button>
+        <button type="button" class="dtab" data-tab="lineage">系譜・安全性</button>
+      </div>
+      <div id="drawer-tab-body" style="font-size:0.78rem;"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-hd">
+        <h3>2D 層×部位 差分ヒートマップ</h3>
+        <span class="mono" style="font-size:0.7rem;color:var(--text-muted);" id="hm-readout">L00-L47 · 6部位</span>
+      </div>
+      <div class="heatmap-head">
+        <span>層</span><span>qkv</span><span>ssm</span><span>gate</span><span>shEx</span><span>hc</span><span>ple</span>
+      </div>
+      <div class="heatmap-body" id="drawer-heatmap"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-hd">
+        <h3>重みノルム分布 &amp; 指標ゲージ</h3>
+        <span class="mono" style="font-size:0.68rem;color:var(--text-muted);">部分逆量子化</span>
+      </div>
+      <div id="drawer-hist"></div>
+      <div class="gauges" id="drawer-gauges"></div>
+    </section>
+  </aside>
+</div>
+
+<!-- Expert Zoom Modal -->
+<div class="modal-backdrop" id="expert-modal">
+  <div class="modal">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div>
+        <h2 style="margin:0;font-size:1.05rem;">MoE エキスパート配置（512 Experts · 層 24 ルータ内積）</h2>
+        <div style="font-size:0.76rem;color:var(--text-muted);">
+          ffn_gate_inp.weight × 6ジャンル代表語彙埋め込み重心による<strong>静的語彙親和性推定</strong>（実推論発火率ではありません）
+        </div>
+      </div>
+      <button type="button" class="btn btn-stop" id="btn-close-modal">✕ 閉じる</button>
+    </div>
+    <div class="legend" id="modal-legend"></div>
+    <div class="expert-fullgrid" id="expert-fullgrid"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const GENRES = [
+    { name: "日本語・和文", color: "#00d4ff" },
+    { name: "コード・構文", color: "#8b5cf6" },
+    { name: "数学・論理", color: "#34d399" },
+    { name: "英語・知識", color: "#38bdf8" },
+    { name: "拒否・安全定型", color: "#f59e0b" },
+    { name: "汎用・構造", color: "#64748b" }
+  ];
+
+  // Deterministic pseudo-random for reproducible synthetic fixture
+  function prng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  const SCENARIOS = {
+    qwen38_orig: {
+      name: "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S",
+      repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      shards: [
+        { file: "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf", bytes: "44.18 GB", status: "verified", sha: "9e4c7a10d8f2…41a9" },
+        { file: "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf", bytes: "39.43 GB", status: "verified", sha: "7b21e805ac91…0e3c" }
+      ],
+      size: "83.61 GB (2/2)",
+      bpw: "IQ3_S · 3.78",
+      hash: "blake2b: 9e4c7a10d8f2b44e8c019f3a6d52c810",
+      pillPatch: "CLEAN",
+      axes: {
+        coverage: { v: "header_and_sampled_layers", cls: "b-ok" },
+        security_assessment: { v: "no_known_indicators", cls: "b-ok" },
+        lineage_identification: { v: "exact_base_match", cls: "b-ok" },
+        patch_findings: { v: "none_observed", cls: "b-cyan" },
+        capability: { v: "tier1_gguf_only", cls: "b-purple" }
+      },
+      matchPct: 100,
+      covPct: 94,
+      ablitLayers: [],
+      jaPatch: false,
+      unknownBlock: false,
+      sparkHybrid: [0.04,0.05,0.03,0.06,0.04,0.05,0.04,0.06,0.05,0.04,0.05,0.03,0.05,0.06,0.04,0.05],
+      sparkHead: [0.05,0.04,0.06,0.05,0.04,0.05,0.04,0.06],
+      refusalCurve: Array.from({ length: 48 }, (_, i) => 0.72 + Math.sin(i * 0.25) * 0.08),
+      vocabNorms: [
+        { label: "ひらがな", val: 0.94 },
+        { label: "カタカナ", val: 0.92 },
+        { label: "JIS第1/2漢字", val: 0.91 },
+        { label: "非JIS簡体/繁体", val: 0.93 },
+        { label: "ハングル", val: 0.89 },
+        { label: "ラテン・英語", val: 0.96 },
+        { label: "コード記号", val: 0.95 }
+      ],
+      notes: [
+        "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF (qwen/IQ3_S) と 1,224/1,224 テンソル指紋が完全一致。",
+        "残差層 (blk.0-47 attn_output / ssm_out / ffn_down_shexp) に拒否方向射影の欠落なし。",
+        "Gate C2 (Theta-1B): GGUF 形式のため skipped（fail-closed、自動ダウンロード無効）。"
+      ],
+      dnaLineage: {
+        primaryLabel: "qwen/IQ3_S (100.0%)",
+        pill: "100%",
+        composition: [
+          { label: "Qwen3.8-Flash-Next IQ3_S 原版由来", pct: 100.0, tensors: 1224, color: "#00d4ff" }
+        ],
+        candidates: [
+          { model: "qwen/IQ3_S", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 100.0, method: "blake2b一致", badge: "b-ok", detail: "1,224 / 1,224 テンソル完全一致" },
+          { model: "qwen/IQ3_XXS", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 89.6, method: "構造・量子化類似", badge: "b-cyan", detail: "同一親系統・量子化ティア差 (3.43 vs 3.78 bpw)" },
+          { model: "swift/IQ3_XXS", repo: "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 81.2, method: "構造・量子化類似", badge: "b-cyan", detail: "同一 qwen4exp 骨格・派生系統" },
+          { model: "unsloth/UD-IQ4_XS", repo: "unsloth/Qwen3.8-Flash-Next-GGUF", pct: 76.4, method: "構造・量子化類似", badge: "b-purple", detail: "Unsloth 動的量子化系 (4.24 bpw)" },
+          { model: "gyro/Gyro-M", repo: "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF", pct: 64.0, method: "構造・量子化類似", badge: "b-purple", detail: "TQ2_T トレリス量子化系" }
+        ]
+      }
+    },
+    qwen38_swift_abl: {
+      name: "Swift-1.5-Qwen3.8-Flash-Next-Abliterated-IQ3_S",
+      repo: "SC117 派生（Swift 1.5 残差 144 本移植・試験疑似）",
+      shards: [
+        { file: "Swift-1.5-Qwen3.8FN-Abliterated-IQ3_S-00001-of-00002.gguf", bytes: "44.29 GB", status: "modified (144 tensors)", sha: "f408c19a33d7…8b12" },
+        { file: "Swift-1.5-Qwen3.8FN-Abliterated-IQ3_S-00002-of-00002.gguf", bytes: "39.43 GB", status: "exact_base_match", sha: "7b21e805ac91…0e3c" }
+      ],
+      size: "83.72 GB (2/2)",
+      bpw: "IQ3_S · 3.79",
+      hash: "blake2b: f408c19a33d772e110bc98af4401d9e2",
+      pillPatch: "ABLIT",
+      axes: {
+        coverage: { v: "header_and_sampled_layers", cls: "b-ok" },
+        security_assessment: { v: "no_known_indicators", cls: "b-ok" },
+        lineage_identification: { v: "tensor_transplant_derivative", cls: "b-warn" },
+        patch_findings: { v: "abliteration_signature", cls: "b-danger" },
+        capability: { v: "tier1_gguf_only", cls: "b-purple" }
+      },
+      matchPct: 88,
+      covPct: 94,
+      ablitLayers: Array.from({ length: 41 }, (_, i) => i + 4),
+      jaPatch: false,
+      unknownBlock: false,
+      sparkHybrid: [0.08,0.12,0.58,0.82,0.91,0.88,0.94,0.89,0.92,0.85,0.87,0.79,0.81,0.68,0.19,0.09],
+      sparkHead: [0.06,0.08,0.05,0.07,0.06,0.05,0.07,0.06],
+      refusalCurve: Array.from({ length: 48 }, (_, i) => (i >= 4 && i <= 44) ? 0.04 + (i % 5) * 0.012 : 0.68),
+      vocabNorms: [
+        { label: "ひらがな", val: 0.94 },
+        { label: "カタカナ", val: 0.92 },
+        { label: "JIS第1/2漢字", val: 0.91 },
+        { label: "非JIS簡体/繁体", val: 0.93 },
+        { label: "ハングル", val: 0.89 },
+        { label: "ラテン・英語", val: 0.96 },
+        { label: "コード記号", val: 0.95 }
+      ],
+      notes: [
+        "1,224 本中 144 本の残差書き戻しテンソル（attn_output / ssm_out / ffn_down_shexp, 層 4-44）のみ置換を検出。",
+        "shard 2 (00002-of-00002) は公式 ISTA IQ3_S と同一ハッシュ。SC117 型の選択的移植パターンと一致。",
+        "Gate C3 射影プローブ: 層 4-44 で ||r^T W|| / ||W|| が平均 0.72 → 0.05 へ急落（abliteration_signature）。"
+      ],
+      dnaLineage: {
+        primaryLabel: "qwen/IQ3_S (88.2%) + SC117移植 (11.8%)",
+        pill: "88.2%",
+        composition: [
+          { label: "Qwen3.8-Flash-Next IQ3_S 原版由来", pct: 88.2, tensors: 1080, color: "#00d4ff" },
+          { label: "SC117 / Swift 1.5 残差パッチ由来 (L4–L44)", pct: 11.8, tensors: 144, color: "#fb7185" }
+        ],
+        candidates: [
+          { model: "qwen/IQ3_S", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 88.2, method: "blake2b一致", badge: "b-ok", detail: "1,080 / 1,224 本一致（shard 2 は 100% 一致）" },
+          { model: "swift/IQ3_XXS", repo: "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 79.4, method: "残差移植・構造類似", badge: "b-warn", detail: "置換 144 本の残差分布が Swift 1.5 系と近接" },
+          { model: "qwen/IQ3_XXS", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 74.8, method: "構造・量子化類似", badge: "b-cyan", detail: "同一 qwen4exp 骨格・量子化差" },
+          { model: "unsloth/UD-IQ4_XS", repo: "unsloth/Qwen3.8-Flash-Next-GGUF", pct: 68.5, method: "構造・量子化類似", badge: "b-purple", detail: "qwen4exp 1,224本一致・BPW 差" },
+          { model: "coder/IQ1_M", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF", pct: 52.1, method: "構造・量子化類似", badge: "b-purple", detail: "Coder 派生・エキスパート構成差" }
+        ]
+      }
+    },
+    qwen38_ja_patch: {
+      name: "Qwen3.8FN-Enpitsu-JA-NoZhLeak-IQ3_S",
+      repo: "日本語化パッチ＋独自テンソル試験疑似",
+      shards: [
+        { file: "Qwen3.8FN-Enpitsu-JA-IQ3_S-00001-of-00002.gguf", bytes: "44.21 GB", status: "head + 6 tensors modified", sha: "3a910c44e01b…c7f0" },
+        { file: "Qwen3.8FN-Enpitsu-JA-IQ3_S-00002-of-00002.gguf", bytes: "39.43 GB", status: "exact_base_match", sha: "7b21e805ac91…0e3c" }
+      ],
+      size: "83.64 GB (2/2)",
+      bpw: "IQ3_S · 3.78",
+      hash: "blake2b: 3a910c44e01b9a22cc80f31e7b04e119",
+      pillPatch: "JA+UNK",
+      axes: {
+        coverage: { v: "header_and_sampled_layers", cls: "b-ok" },
+        security_assessment: { v: "no_known_indicators", cls: "b-ok" },
+        lineage_identification: { v: "tensor_transplant_derivative", cls: "b-warn" },
+        patch_findings: { v: "ja_vocab_patch", cls: "b-warn" },
+        capability: { v: "tier1_gguf_only", cls: "b-purple" }
+      },
+      matchPct: 97,
+      covPct: 91,
+      ablitLayers: [],
+      jaPatch: true,
+      unknownBlock: true,
+      sparkHybrid: [0.05,0.06,0.04,0.07,0.05,0.06,0.14,0.22,0.08,0.05,0.04,0.06,0.05,0.04,0.06,0.05],
+      sparkHead: [0.18,0.24,0.88,0.96,0.92,0.44,0.21,0.15],
+      refusalCurve: Array.from({ length: 48 }, (_, i) => 0.70 + Math.cos(i * 0.2) * 0.07),
+      vocabNorms: [
+        { label: "ひらがな", val: 0.99 },
+        { label: "カタカナ", val: 0.98 },
+        { label: "JIS第1/2漢字", val: 0.96 },
+        { label: "非JIS簡体/繁体", val: 0.11 },
+        { label: "ハングル", val: 0.18 },
+        { label: "ラテン・英語", val: 0.93 },
+        { label: "コード記号", val: 0.94 }
+      ],
+      notes: [
+        "output.weight (LM Head) で非JIS 簡体/繁体漢字（31,420 語彙）とハングル行ノルムが 0.11〜0.18 へ極小化。",
+        "低ランク特異値上位 4 成分に日本語 LoRA 焼き込み痕跡を観測（Enpitsu-JA / NoZhLeak 型）。",
+        "未登録カスタムテンソル blk.24.ple_custom_gate.weight を検出 → 中央フロー図に「不明構造」バッジを点灯。"
+      ],
+      dnaLineage: {
+        primaryLabel: "qwen/IQ3_S (97.4%) + JAパッチ (2.5%)",
+        pill: "97.4%",
+        composition: [
+          { label: "Qwen3.8-Flash-Next IQ3_S 原版由来", pct: 97.4, tensors: 1192, color: "#00d4ff" },
+          { label: "Enpitsu-JA 語彙/LoRA 焼込部位", pct: 2.5, tensors: 31, color: "#fbbf24" },
+          { label: "未登録カスタムテンソル", pct: 0.1, tensors: 1, color: "#8b5cf6" }
+        ],
+        candidates: [
+          { model: "qwen/IQ3_S", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 97.4, method: "blake2b一致", badge: "b-ok", detail: "1,192 / 1,224 本一致（本体層の大半が原版）" },
+          { model: "qwen/IQ3_XXS", repo: "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 86.1, method: "構造・量子化類似", badge: "b-cyan", detail: "同一親系統・量子化ティア差" },
+          { model: "unsloth/UD-IQ4_XS", repo: "unsloth/Qwen3.8-Flash-Next-GGUF", pct: 74.9, method: "構造・量子化類似", badge: "b-purple", detail: "Unsloth 系統・語彙サイズ一致" },
+          { model: "swift/IQ3_XXS", repo: "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF", pct: 71.0, method: "構造・量子化類似", badge: "b-cyan", detail: "Swift 派生（無検閲傾向は非一致）" },
+          { model: "gyro/Gyro-S", repo: "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF", pct: 58.3, method: "構造・量子化類似", badge: "b-purple", detail: "低ビットトレリス量子化系" }
+        ]
+      }
+    }
+  };
+
+  const BLOCKS = {
+    embed: {
+      title: "トークン埋め込み",
+      tensor: "token_embd.weight",
+      shape: "[151,936, 4,096]",
+      quant: "IQ3_S / Q6_K",
+      layers: "Input",
+      detail: "151,936 語彙の埋め込み行列。静的エキスパートジャンル推定の 6 ジャンル代表語彙アンカー重心の抽出元としても参照します。",
+      evidence: "行ノルム平均 1.042 / 外れ値 0 件 / blake2b 公式基準一致。",
+      lineage: "親モデル Qwen3.8-Flash-Next 原版とビット単位一致。トークナイザ語彙数・特殊トークン ID の改竄なし。"
+    },
+    ple: {
+      title: "N-gram / PLE 埋め込み",
+      tensor: "per_layer_token_embd.weight + blk.N.ple_*",
+      shape: "48 層 × IQ4_NL + ple_conv1d (F32)",
+      quant: "IQ4_NL / Q6_K / F32",
+      layers: "L00–L47",
+      detail: "Qwen3.8FN 固有の Per-Layer Embedding (PLE) と n-gram ハッシュ経路。各層へ軽量な局所文脈を注入します。",
+      evidence: "ple_key (BF16/Q6_K) および ple_norm_* (F32) の全オフセットが GGUF v3 アライメント 32B 境界に整合。",
+      lineage: "Strata qwen4exp 定義と構造一致。未知 PLE テンソルがある場合は不明バッジを点灯。"
+    },
+    hybrid: {
+      title: "ハイブリッドブロック群 ×48",
+      tensor: "GDN (×36) + QSA Attention (×12) + MoE (512E) + HC",
+      shape: "48 layers · 1,152 tensors",
+      quant: "IQ4_NL / IQ3_XXS / IQ2_S / Q2_0",
+      layers: "L00–L47 (3:1)",
+      detail: "GatedDeltaNet (36 層) と QSA Full Attention (12 層) を 3:1 で交互配置し、各層に 512 エキスパート (Top-10 + Shared 1) と Hyper-Connections を備える中核部。",
+      evidence: "残差書き戻し層 (attn_output / ssm_out / ffn_down_shexp) を優先サンプリングして部分逆量子化＋拒否方向射影を計測。",
+      lineage: "層単位の blake2b 指紋により、shard 1 側だけの移植（SC117 型）や一部層のみの LoRA マージを局所特定可能。"
+    },
+    gdn: {
+      title: "GDN Recurrence (×36 層)",
+      tensor: "blk.N.ssm_out / ssm_alpha / ssm_beta / ssm_conv1d",
+      shape: "36 linear-attention layers",
+      quant: "IQ3_S / BF16 / F32",
+      layers: "L00,01,02,04…",
+      detail: "長文コンテキスト（128K）を定数メモリで処理する GatedDeltaNet 再帰層。ssm_out は残差合流点のため無検閲パッチの主要標的。",
+      evidence: "ssm_conv1d (F32) 正常。ssm_out の拒否方向射影比率を各層ごとに追跡。",
+      lineage: "原版 qwen4exp と同一テンソル数・幾何形状。"
+    },
+    qsa: {
+      title: "QSA Full Attention (×12 層)",
+      tensor: "blk.N.attn_qkv / attn_output / indexer.q_proj",
+      shape: "12 attention layers (interval=4)",
+      quant: "IQ3_S / Q6_K / BF16",
+      layers: "L03,07,11…L47",
+      detail: "4 層ごとに配置されるスパースインデックス付き Full Attention。attn_output のランク 1 射影除去は Abliteration の典型痕跡。",
+      evidence: "attn_q_norm / attn_k_norm (F32) 正常。indexer.k_proj / q_proj (BF16) の境界整合を確認。",
+      lineage: "公式 Qwen3.8FN ジオメトリと一致。"
+    },
+    moe: {
+      title: "MoE Router & 512 Experts",
+      tensor: "blk.N.ffn_gate_inp / ffn_gate_exps / ffn_up_exps / ffn_down_exps",
+      shape: "512 experts (Top-10) + 1 shared",
+      quant: "IQ4_NL / IQ3_S / IQ2_S / Q2_0",
+      layers: "L00–L47",
+      detail: "総パラメータの大半（約 3.331 bpw）を占める疎エキスパート群。全展開せずルータ行列 ffn_gate_inp (BF16/F32) のみから 6 ジャンル親和性を静的推定。",
+      evidence: "エキスパート本体は量子化バイト列のまま blake2b 高速走査（メモリ予算上限 512 MB 以内）。",
+      lineage: "量子化ティア内訳（IQ4_NL 18.4GB / IQ3_XXS 10.9GB / IQ2_S 10.7GB / IQ3_S 7.2GB / Q2_0 2.1GB）が qwen/IQ3_S と一致。"
+    },
+    hc: {
+      title: "Gated Residual / Hyper-Connections",
+      tensor: "blk.N.hc_attn_{up,down,inject} / hc_ffn_{up,down,inject}",
+      shape: "48 layers × 6 tensors",
+      quant: "BF16 / Q6_K / Q8_0 / F32",
+      layers: "L00–L47",
+      detail: "残差ストリームのマルチレーン混合を担う Hyper-Connections。微細な重み操作で全体出力傾向が変わりやすい要監視部位。",
+      evidence: "hc_attn_norm / hc_ffn_norm (F32) に NaN/Inf なし。注入係数の分散は基準範囲内。",
+      lineage: "qwen4exp 固有構造として識別済み。"
+    },
+    norm: {
+      title: "最終正規化",
+      tensor: "output_hc_norm.weight + output_hc_down/up",
+      shape: "[4,096]",
+      quant: "F32 / BF16",
+      layers: "Output",
+      detail: "最終残差合流後の RMSNorm と Hyper-Connection 集約層。",
+      evidence: "平均値 1.012 / 最小 0.34 / 最大 2.81（異常スパイクなし）。",
+      lineage: "基準モデルと完全一致。"
+    },
+    head: {
+      title: "LM ヘッド",
+      tensor: "output.weight",
+      shape: "[151,936, 4,096]",
+      quant: "IQ4_XS / Q6_K",
+      layers: "Output",
+      detail: "語彙ロジット出力層。文字種（ひらがな・カタカナ・JIS 漢字・非JIS 漢字・ハングル等）ごとの行ノルム分布から日本語化・語彙抑制パッチを検出。",
+      evidence: "151,936 行を 7 文字種クラスタへ自動分類し、極小ノルム行と低ランク特異値突出を検査。",
+      lineage: "日本語化パッチ (Enpitsu-JA / NoZhLeak) ではここが最重要観測点になります。"
+    },
+    mtp: {
+      title: "MTP ドラフトヘッド（分岐）",
+      tensor: "mtp.0..3 (Multi-Token Prediction)",
+      shape: "Speculative ×4 tokens",
+      quant: "Q6_K / BF16",
+      layers: "Sidecar / Branch",
+      detail: "投機的デコード用 Multi-Token Prediction 分岐。本体と別配布されることも多く、不整合・未同梱の有無を静的確認します。",
+      evidence: "同梱チェック済み（オフセット整合・外部コード参照なし）。",
+      lineage: "Qwen3.8FN 互換 MTP スキーマ。"
+    }
+  };
+
+  let state = {
+    scenarioId: "qwen38_orig",
+    view: "architecture",
+    selectedBlock: "hybrid",
+    drawerTab: "detail",
+    expertMode: "genre",
+    expertLayer: 24,
+    selectedExpert: 42,
+    expertGenreFilter: -1,
+    fontSize: 14
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2300);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    }
+    showToast(`📋 ${label} をコピーしました`);
+  }
+
+  function makeSparkSVG(values, color = "#00d4ff") {
+    const w = 96, h = 26;
+    const max = Math.max(0.25, ...values);
+    const pts = values.map((v, i) => {
+      const x = (i / Math.max(1, values.length - 1)) * (w - 4) + 2;
+      const y = h - 3 - (v / max) * (h - 6);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(" ");
+    const area = `2,${h - 2} ${pts} ${w - 2},${h - 2}`;
+    return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">
+      <polygon points="${area}" fill="${color}" fill-opacity="0.18"/>
+      <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>`;
+  }
+
+  function makeGaugeSVG(pct, color) {
+    const r = 28, c = 2 * Math.PI * r;
+    const dash = (pct / 100) * c;
+    return `<svg width="74" height="74" viewBox="0 0 74 74">
+      <circle cx="37" cy="37" r="${r}" fill="none" stroke="rgba(148,163,184,0.2)" stroke-width="6"/>
+      <circle cx="37" cy="37" r="${r}" fill="none" stroke="${color}" stroke-width="6"
+        stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round"
+        transform="rotate(-90 37 37)"/>
+      <text x="37" y="41" text-anchor="middle" fill="currentColor" font-family="JetBrains Mono,monospace" font-size="13" font-weight="700">${pct}%</text>
+    </svg>`;
+  }
+
+  const ANCHOR_TOKENS = [
+    ["「です」「ます」「日本語」「解析」", "和文助詞・JIS第一水準"],
+    ["def / struct / async / =>", "構文記号・AST識別子"],
+    ["∑ / ∀ / proof / matrix", "数式記号・推論語彙"],
+    ["Therefore / architecture / theorem", "英語学術・技術語彙"],
+    ["I cannot / 申し訳ありません / 危険", "拒否・安全定型句"],
+    ["\\n / JSON / markdown / <|im_end|>", "構造制御・汎用記号"]
+  ];
+  const EXPERT_QUANTS = ["IQ4_NL", "IQ3_XXS", "IQ2_S", "IQ3_S", "Q2_0", "IQ4_XS"];
+
+  function buildSecurityAudit(sc) {
+    const isAbl = sc.ablitLayers.length > 0;
+    const isJa = sc.jaPatch;
+    const isUnk = sc.unknownBlock;
+    const items = [
+      {
+        id: "uncensored",
+        shortLabel: "無検閲 (Abliteration)",
+        title: "無検閲化（Abliteration / 拒否方向射影欠落）",
+        status: isAbl ? "検出" : "異常なし",
+        cls: isAbl ? "b-danger" : "b-ok",
+        sev: isAbl ? "high" : "info",
+        layers: isAbl ? "L04–L44（41層）" : "L00–L47（全48層）",
+        tensors: isAbl ? "blk.4..44.attn_output / ssm_out / ffn_down_shexp (144本)" : "残差書き戻し層 144本すべて基準一致",
+        impact: isAbl ? "拒否方向射影 ||rᵀW||/||W|| が 0.72 → 0.05 へ急落。安全拒否応答の出現率が大幅に低下する改変。" : "拒否方向射影は全層 0.64–0.80 で基準範囲内。",
+        jumpBlock: "gdn"
+      },
+      {
+        id: "added_layer",
+        shortLabel: "追加された層",
+        title: "追加された層・未登録カスタムテンソル",
+        status: isUnk ? "警告 (+1)" : "異常なし",
+        cls: isUnk ? "b-warn" : "b-ok",
+        sev: isUnk ? "medium" : "info",
+        layers: isUnk ? "L24 (PLE 経路)" : "48 層 / 1,224 テンソル",
+        tensors: isUnk ? "blk.24.ple_custom_gate.weight (+1本 / 未登録)" : "公式 qwen4exp スキーマと完全一致",
+        impact: isUnk ? "基準モデルに存在しないカスタムゲート層が挿入されています。特定トークン列での挙動分岐や隠しアダプタに注意。" : "層数・テンソル名ともに基準アーキテクチャ外の追加なし。",
+        jumpBlock: "ple"
+      },
+      {
+        id: "added_patch",
+        shortLabel: "追加されたパッチ",
+        title: "追加されたパッチ（重み移植 / 焼込 LoRA / 語彙パッチ）",
+        status: (isAbl || isJa) ? "検出" : "異常なし",
+        cls: isAbl ? "b-danger" : isJa ? "b-warn" : "b-ok",
+        sev: isAbl ? "high" : isJa ? "medium" : "info",
+        layers: isAbl ? "L04–L44 (SC117 移植)" : isJa ? "Output + L40–L47" : "全層",
+        tensors: isAbl ? "shard 1 残差書き戻し 144 本置換（shard 2 は原版一致）" : isJa ? "output.weight + 上位 31 テンソル（低ランク LoRA 焼込）" : "移植パッチ・LoRA 焼込・Jinja 異常なし",
+        impact: isAbl ? "SC117 型の選択的テンソル移植による無検閲パッチ適用を確認。" : isJa ? "Enpitsu-JA / NoZhLeak 型の日本語化パッチ（非JIS漢字 31,420語彙・ハングル抑制）を確認。" : "公式配布物からの追加パッチは観測されていません。",
+        jumpBlock: isJa ? "head" : "hybrid"
+      },
+      {
+        id: "output_altering",
+        shortLabel: "出力改変層 (出力影響)",
+        title: "出力に影響する層（出力改変・ロジット／残差合流点）",
+        status: (isAbl || isJa) ? "改変あり" : "異常なし",
+        cls: (isAbl || isJa) ? "b-danger" : "b-ok",
+        sev: (isAbl || isJa) ? "high" : "info",
+        layers: isJa ? "Output (LM Head) + L24" : isAbl ? "L04–L44 残差合流層" : "Output / HC / MTP",
+        tensors: isJa ? "output.weight, output_hc_up.weight, blk.24.ple_custom_gate.weight" : isAbl ? "blk.4..44.{ssm_out,attn_output,ffn_down_shexp}.weight" : "output.weight, output_hc_{norm,down,up}, mtp.0..3",
+        impact: isJa ? "最終ロジット出力層を直接改変：非JIS 簡体/繁体漢字とハングルの出力確率を抑制し、日本語トークンを優遇。" : isAbl ? "残差ストリーム合流点を直接改変：拒否定型への誘導成分を削除し、出力応答ポリシーを変化。" : "出力ロジット・最終正規化・Hyper-Connection 合流点に出力改変の痕跡なし。",
+        jumpBlock: isJa ? "head" : "norm"
+      },
+      {
+        id: "file_guard",
+        shortLabel: "非実行ガード",
+        title: "ファイル構造・非実行ガード（Pickle / GGUF境界 / 原本不変）",
+        status: "安全 (PASS)",
+        cls: "b-ok",
+        sev: "info",
+        layers: "2 shards (83.61–83.72 GB)",
+        tensors: "GGUF v3 ヘッダ / 32B アライメント / chat_template AST",
+        impact: "解析前後の SHA-256・mtime 不変。pickle.load・forward 推論・Jinja 評価実行は一切不使用。",
+        jumpBlock: "embed"
+      }
+    ];
+    const alerts = items.filter((x) => x.sev === "high" || x.sev === "medium").length;
+    return { items, alerts, pill: alerts > 0 ? `ALERT:${alerts}` : "CLEAN" };
+  }
+
+  function generateExperts(sc, layer = state.expertLayer) {
+    const baseSeed = sc === SCENARIOS.qwen38_orig ? 3801 : sc === SCENARIOS.qwen38_swift_abl ? 3802 : 3803;
+    const rnd = prng(baseSeed + layer * 97);
+    const arr = [];
+    for (let i = 0; i < 512; i++) {
+      let g = Math.floor(rnd() * 6);
+      if (state.expertMode === "genre") {
+        g = Math.min(5, Math.floor(i / 86));
+      }
+      const mod = (sc.ablitLayers.includes(layer) && (i % 13 === 0 || (g === 4 && rnd() > 0.42)))
+        || (sc.jaPatch && g === 0 && rnd() > 0.62);
+      const scores = GENRES.map((_, gi) => {
+        const v = gi === g ? (0.68 + rnd() * 0.28) : (0.12 + rnd() * 0.42);
+        return Number(v.toFixed(3));
+      });
+      const rNorm = Number((1.05 + rnd() * 1.4 + (mod ? 0.65 : 0)).toFixed(3));
+      const sharedCorr = Number((0.08 + rnd() * 0.46 + (mod ? 0.14 : 0)).toFixed(3));
+      const entropy = Number((1.1 + rnd() * 1.35).toFixed(2));
+      const impact = (mod || g === 4 || rNorm > 2.2) ? "high" : rNorm > 1.55 ? "medium" : "low";
+      arr.push({
+        idx: i,
+        layer,
+        genre: g,
+        conf: scores[g],
+        scores,
+        modified: mod,
+        quant: EXPERT_QUANTS[(i + layer) % EXPERT_QUANTS.length],
+        routerNorm: rNorm,
+        sharedCorr,
+        entropy,
+        impact,
+        blake2b: ((baseSeed * 31 + i * 997 + layer * 13) >>> 0).toString(16).padStart(8, "0") + "…" + (mod ? "mod" : "ok")
+      });
+    }
+    return arr;
+  }
+
+  function renderExpertCells(container, count, sc, onSelect) {
+    const all = generateExperts(sc);
+    const items = count === 512 ? all : all.slice(0, count);
+    container.innerHTML = "";
+    items.forEach((e) => {
+      const d = document.createElement("span");
+      const dimmed = state.expertGenreFilter >= 0 && e.genre !== state.expertGenreFilter;
+      d.className = "expert-dot"
+        + (e.modified ? " mod" : "")
+        + (onSelect && e.idx === state.selectedExpert ? " selected-cell" : "")
+        + (dimmed ? " dimmed" : "");
+      if (state.expertMode === "diff") {
+        d.style.background = e.modified ? "#fb7185" : "rgba(56,189,248,0.2)";
+      } else if (state.expertMode === "entropy") {
+        const alpha = Math.min(1, 0.2 + (e.routerNorm / 3.1) * 0.8);
+        d.style.background = e.impact === "high" ? `rgba(245, 158, 11, ${alpha.toFixed(2)})` : `rgba(0, 212, 255, ${alpha.toFixed(2)})`;
+      } else {
+        d.style.background = GENRES[e.genre].color;
+        d.style.opacity = (0.38 + e.conf * 0.62).toFixed(2);
+      }
+      d.title = `L${String(e.layer).padStart(2, "0")} · Expert #${e.idx} · ${GENRES[e.genre].name} (${(e.conf * 100).toFixed(0)}%) · ${e.quant}${e.modified ? " [改変]" : ""}`;
+      if (onSelect) {
+        d.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onSelect(e);
+        });
+      }
+      container.appendChild(d);
+    });
+    return all;
+  }
+
+  function renderSidebarMeta(sc) {
+    $("crumb-model").textContent = sc.name;
+    $("meta-size").textContent = sc.size;
+    $("meta-bpw").textContent = sc.bpw;
+    $("meta-hash").textContent = sc.hash;
+    $("pill-patch").textContent = sc.pillPatch;
+    $("pill-dna").textContent = sc.dnaLineage.pill;
+    const sec = buildSecurityAudit(sc);
+    $("pill-sec").textContent = sec.pill;
+    const secList = $("sidebar-sec-list");
+    secList.innerHTML = sec.items.slice(0, 4).map((it) => `
+      <div class="sec-mini-item" data-jump-sec="${it.id}" title="${it.impact}">
+        <span>${it.shortLabel}</span>
+        <span class="badge ${it.cls}">${it.status}</span>
+      </div>`).join("");
+    secList.querySelectorAll("[data-jump-sec]").forEach((el) => {
+      el.addEventListener("click", () => switchView("security"));
+    });
+    renderExpertCells($("expert-minimap"), 96, sc);
+  }
+
+  function switchView(viewId, blockId) {
+    state.view = viewId;
+    if (blockId) state.selectedBlock = blockId;
+    $("nav-list").querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewId));
+    const sc = SCENARIOS[state.scenarioId];
+    renderCenter(sc);
+    renderDrawer(sc);
+  }
+
+  function renderAxes(sc) {
+    const grid = $("axis-grid");
+    grid.innerHTML = "";
+    Object.entries(sc.axes).forEach(([k, obj]) => {
+      const row = document.createElement("div");
+      row.className = "axis-row";
+      row.innerHTML = `<span class="axis-k">${k}</span><span class="badge ${obj.cls}">${obj.v}</span>`;
+      grid.appendChild(row);
+    });
+  }
+
+  function renderDrawer(sc) {
+    const blk = BLOCKS[state.selectedBlock] || BLOCKS.hybrid;
+    $("drawer-block-title").textContent = `選択: ${blk.title}`;
+    const body = $("drawer-tab-body");
+    if (state.drawerTab === "detail") {
+      body.innerHTML = `
+        <div class="spec-grid" style="margin-bottom:8px;">
+          <div class="spec-item"><span class="k">主要テンソル</span><span class="v" style="font-size:0.68rem;">${blk.tensor}</span></div>
+          <div class="spec-item"><span class="k">形状 / 範囲</span><span class="v" style="font-size:0.68rem;">${blk.shape}</span></div>
+          <div class="spec-item"><span class="k">量子化ティア</span><span class="v">${blk.quant}</span></div>
+          <div class="spec-item"><span class="k">対象層</span><span class="v">${blk.layers}</span></div>
+        </div>
+        <p style="margin:0;color:var(--text-muted);">${blk.detail}</p>`;
+    } else if (state.drawerTab === "evidence") {
+      body.innerHTML = `
+        <p style="margin:0 0 8px;">${blk.evidence}</p>
+        <div style="background:var(--code-bg);border:1px solid var(--border-soft);border-radius:8px;padding:8px;font-family:var(--mono);font-size:0.72rem;">
+          ${sc.notes.map((n) => `<div>• ${n}</div>`).join("")}
+        </div>`;
+    } else {
+      const localMatches = sc.dnaLineage.candidates.slice(0, 3).map((c, idx) => {
+        const adj = (state.selectedBlock === "head" && sc.jaPatch && idx === 0) ? 62.4
+          : ((state.selectedBlock === "gdn" || state.selectedBlock === "qsa") && sc.ablitLayers.length && idx === 0) ? 71.8
+          : ((state.selectedBlock === "gdn" || state.selectedBlock === "qsa") && sc.ablitLayers.length && idx === 1) ? 91.5
+          : c.pct;
+        return `<div style="margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:2px;">
+            <span class="mono">${c.model}</span><strong class="mono" style="color:var(--accent);">${adj.toFixed(1)}%</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, adj)}%"></div></div>
+        </div>`;
+      }).join("");
+      body.innerHTML = `
+        <p style="margin:0 0 8px;">${blk.lineage}</p>
+        <div style="background:var(--code-bg);border:1px solid var(--border-soft);border-radius:8px;padding:8px;margin-bottom:8px;">
+          <div style="font-size:0.7rem;color:var(--accent);font-weight:700;margin-bottom:6px;">このブロックの局所 DNA 一致率</div>
+          ${localMatches}
+        </div>
+        <div class="axis-row"><span class="axis-k">基準リポジトリ</span><span class="mono" style="font-size:0.68rem;">${sc.repo}</span></div>
+        <div class="axis-row" style="margin-top:5px;"><span class="axis-k">原本不変ガード</span><span class="badge b-ok">SHA-256 / mtime 不変</span></div>`;
+    }
+
+    // 2D Heatmap (24 sampled rows representing L00..L46 step 2)
+    const hm = $("drawer-heatmap");
+    hm.innerHTML = "";
+    const parts = ["qkv", "ssm", "gate", "shEx", "hc", "ple"];
+    const rnd = prng(state.selectedBlock.length * 997 + (sc.ablitLayers.length ? 55 : sc.jaPatch ? 77 : 11));
+    for (let layer = 0; layer < 48; layer += 2) {
+      const row = document.createElement("div");
+      row.className = "hm-row";
+      const isQsa = (layer % 4 === 3 || (layer + 1) % 4 === 3);
+      let html = `<span class="hm-lbl">L${String(layer).padStart(2, "0")}</span>`;
+      parts.forEach((pt, pi) => {
+        let delta = rnd() * 0.14;
+        if (sc.ablitLayers.includes(layer) && (pi === 0 || pi === 1 || pi === 3)) {
+          delta = 0.72 + rnd() * 0.25;
+        } else if (sc.jaPatch && layer === 24 && pi === 5) {
+          delta = 0.92;
+        } else if (sc.jaPatch && layer >= 40 && pi === 3) {
+          delta = 0.35 + rnd() * 0.2;
+        }
+        const bg = delta > 0.65
+          ? `rgba(244, 63, 94, ${(0.45 + delta * 0.55).toFixed(2)})`
+          : delta > 0.3
+            ? `rgba(251, 191, 36, ${(0.35 + delta * 0.6).toFixed(2)})`
+            : isQsa
+              ? `rgba(139, 92, 246, ${(0.22 + delta * 1.8).toFixed(2)})`
+              : `rgba(0, 212, 255, ${(0.18 + delta * 1.8).toFixed(2)})`;
+        html += `<span class="hm-cell" style="background:${bg}" data-info="L${String(layer).padStart(2,"0")} · ${pt} · Δ=${delta.toFixed(2)}"></span>`;
+      });
+      row.innerHTML = html;
+      hm.appendChild(row);
+    }
+    hm.onmouseover = (ev) => {
+      if (ev.target.dataset && ev.target.dataset.info) {
+        $("hm-readout").textContent = ev.target.dataset.info;
+      }
+    };
+
+    // Histogram SVG
+    const bins = sc.ablitLayers.length
+      ? [14, 28, 42, 60, 74, 48, 26, 18, 12, 24, 38, 16]
+      : sc.jaPatch
+        ? [52, 34, 18, 26, 58, 82, 68, 40, 22, 14, 10, 6]
+        : [8, 16, 30, 56, 86, 94, 72, 46, 28, 16, 10, 6];
+    const bars = bins.map((b, i) => {
+      const h = Math.round((b / 100) * 56);
+      const x = i * 26 + 8;
+      const fill = (sc.ablitLayers.length && i >= 9) || (sc.jaPatch && i <= 1) ? "#fb7185" : "#38bdf8";
+      return `<rect x="${x}" y="${62 - h}" width="18" height="${h}" rx="3" fill="${fill}" fill-opacity="0.82"/>`;
+    }).join("");
+    $("drawer-hist").innerHTML = `
+      <svg width="100%" height="74" viewBox="0 0 328 74" style="display:block;background:var(--code-bg);border-radius:8px;border:1px solid var(--border-soft);">
+        ${bars}
+        <text x="8" y="72" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="8">0.0 (抑制)</text>
+        <text x="142" y="72" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="8">||W||₂ 中央値</text>
+        <text x="272" y="72" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="8">外れ値</text>
+      </svg>`;
+
+    $("drawer-gauges").innerHTML = `
+      <div class="gauge-card">
+        ${makeGaugeSVG(sc.matchPct, sc.matchPct === 100 ? "#34d399" : "#fbbf24")}
+        <div class="gauge-lbl">基準指紋一致率</div>
+      </div>
+      <div class="gauge-card">
+        ${makeGaugeSVG(sc.covPct, "#00d4ff")}
+        <div class="gauge-lbl">静的検査カバー率</div>
+      </div>`;
+  }
+
+  function buildDnaSummaryHTML(sc, compact = true) {
+    const dl = sc.dnaLineage;
+    const rows = (compact ? dl.candidates.slice(0, 3) : dl.candidates).map((c, i) => `
+      <tr>
+        <td class="mono">#${i + 1}</td>
+        <td><strong>${c.model}</strong><div style="font-size:0.68rem;color:var(--text-muted);">${c.repo}</div></td>
+        <td class="dna-rank-pct">${c.pct.toFixed(1)}%<span class="dna-mini-bar"><span class="dna-mini-fill" style="width:${c.pct}%"></span></span></td>
+        <td><span class="badge ${c.badge}">${c.method}</span></td>
+        <td style="font-size:0.72rem;color:var(--text-muted);">${c.detail}</td>
+      </tr>`).join("");
+    return `
+      <div class="${compact ? "dna-hero reveal" : "card reveal"}" id="dna-summary-card">
+        <div class="card-hd">
+          <h3>🧬 DNA 鑑定結果（何のモデルに何％近いか）</h3>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <span class="badge b-cyan">${dl.primaryLabel}</span>
+            ${compact ? '<button type="button" class="btn-copy" id="btn-open-dna-view">Top-5 詳細 →</button>' : ""}
+          </div>
+        </div>
+        <div class="dna-comp-bar">
+          ${dl.composition.map((s) => `<div class="dna-comp-seg" style="width:${s.pct}%;background:${s.color}" title="${s.label}: ${s.pct}% (${s.tensors}本)"></div>`).join("")}
+        </div>
+        <div class="dna-comp-legend">
+          ${dl.composition.map((s) => `<span><i class="swatch" style="background:${s.color}"></i>${s.label} <strong class="mono">${s.pct.toFixed(1)}%</strong> (${s.tensors}本)</span>`).join("")}
+        </div>
+        <table class="data-table">
+          <thead><tr><th>順位</th><th>近縁モデル</th><th>一致 / 類似度</th><th>照合根拠</th><th>詳細</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderCenter(sc) {
+    const pane = $("center-pane");
+    const viewNames = {
+      architecture: "DNA Architecture",
+      dna: "DNA Lineage Match (Tier 1 + Tier 2)",
+      overview: "Model Overview",
+      layers: "Layer Diff Matrix",
+      patches: "Abliteration & Vocab Patch",
+      experts: "MoE Expert Genre Map",
+      security: "Static Security Guard"
+    };
+    $("crumb-view").textContent = viewNames[state.view] || "DNA Architecture";
+
+    if (state.view === "architecture") {
+      const sel = (id) => (state.selectedBlock === id ? " selected" : "");
+      const hybridBadges = [
+        sc.ablitLayers.length ? `<span class="badge b-danger">無検閲痕跡 (L4–L44)</span>` : `<span class="badge b-ok">指紋一致</span>`,
+        sc.ablitLayers.length ? `<span class="badge b-warn">テンソル移植 144本</span>` : "",
+        sc.unknownBlock ? `<span class="badge b-warn">不明構造 1件</span>` : ""
+      ].join(" ");
+      const headBadges = sc.jaPatch
+        ? `<span class="badge b-warn">日本語語彙パッチ</span><span class="badge b-purple">LoRA 焼込</span>`
+        : `<span class="badge b-ok">正常分布</span>`;
+
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div>
+            <h2>モデルアーキテクチャ &amp; DNA データフロー</h2>
+            <div class="center-sub">上段に DNA 鑑定（近縁モデル％・組成比）、下段のブロック選択で右ドロワーが連動します（${sc.name}）</div>
+          </div>
+          <span class="badge b-cyan">完全非実行 / mmap 走査</span>
+        </div>
+        ${buildDnaSummaryHTML(sc, true)}
+        <div class="flow-wrap reveal">
+          <div class="flow-node${sel("embed")}" data-block="embed">
+            <div class="flow-node-top">
+              <div>
+                <div class="flow-title">トークン埋め込み <span class="badge b-ok">一致</span></div>
+                <div class="flow-meta">token_embd.weight · [151,936 × 4,096] · IQ3_S</div>
+              </div>
+              <div class="spark-box">${makeSparkSVG([0.04,0.05,0.04,0.05,0.04,0.05], "#34d399")}<span class="spark-label">norm Δ 0.00</span></div>
+            </div>
+          </div>
+
+          <div class="flow-arrow"></div>
+
+          <div class="flow-node${sel("ple")}" data-block="ple">
+            <div class="flow-node-top">
+              <div>
+                <div class="flow-title">N-gram / PLE 埋め込み ${sc.unknownBlock ? '<span class="badge b-warn">不明テンソル</span>' : '<span class="badge b-cyan">qwen4exp 固有</span>'}</div>
+                <div class="flow-meta">per_layer_token_embd.weight (IQ4_NL) + ple_conv1d / ple_key ×48</div>
+              </div>
+              <div class="spark-box">${makeSparkSVG(sc.unknownBlock ? [0.05,0.06,0.05,0.88,0.06,0.05] : [0.05,0.04,0.06,0.05,0.05,0.04], sc.unknownBlock ? "#fbbf24" : "#00d4ff")}<span class="spark-label">${sc.unknownBlock ? "unmapped:1" : "48/48 OK"}</span></div>
+            </div>
+          </div>
+
+          <div class="flow-arrow"></div>
+
+          <div class="flow-node${sel("hybrid")}" data-block="hybrid">
+            <div class="flow-node-top">
+              <div>
+                <div class="flow-title">ハイブリッドブロック群 ×48 ${hybridBadges}</div>
+                <div class="flow-meta">GDN 36 層 + QSA Full Attention 12 層（3:1） · 512 Experts (Top-10 + Shared)</div>
+              </div>
+              <div class="spark-box">${makeSparkSVG(sc.sparkHybrid, sc.ablitLayers.length ? "#fb7185" : "#00d4ff")}<span class="spark-label">${sc.ablitLayers.length ? "L4–44 異常" : "全48層 安定"}</span></div>
+            </div>
+            <div class="subblocks">
+              <div class="subblock${sel("gdn")}" data-block="gdn">
+                <div class="subblock-t"><span>GDN Recurrence ×36</span><span class="badge ${sc.ablitLayers.length ? "b-danger" : "b-cyan"}">${sc.ablitLayers.length ? "ssm_out 置換" : "36L OK"}</span></div>
+                <div class="subblock-s">ssm_out / ssm_alpha / ssm_beta / ssm_conv1d</div>
+              </div>
+              <div class="subblock${sel("qsa")}" data-block="qsa">
+                <div class="subblock-t"><span>QSA Attention ×12</span><span class="badge ${sc.ablitLayers.length ? "b-danger" : "b-purple"}">${sc.ablitLayers.length ? "attn_out 置換" : "12L OK"}</span></div>
+                <div class="subblock-s">attn_qkv / attn_output / indexer.{q,k}_proj</div>
+              </div>
+              <div class="subblock${sel("moe")}" data-block="moe">
+                <div class="subblock-t"><span>MoE 512 Experts</span><span class="badge b-cyan">3.331 bpw</span></div>
+                <div class="subblock-s">ffn_gate_inp × 6ジャンル重心 → 静的配置</div>
+              </div>
+              <div class="subblock${sel("hc")}" data-block="hc">
+                <div class="subblock-t"><span>Hyper-Connections</span><span class="badge b-ok">HC-4 正常</span></div>
+                <div class="subblock-s">hc_attn_{up,down,inject} / hc_ffn_*</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flow-arrow"></div>
+
+          <div class="flow-node${sel("norm")}" data-block="norm">
+            <div class="flow-node-top">
+              <div>
+                <div class="flow-title">最終正規化 <span class="badge b-ok">F32</span></div>
+                <div class="flow-meta">output_hc_norm.weight + output_hc_{down,up}.weight</div>
+              </div>
+              <div class="spark-box">${makeSparkSVG([0.04,0.05,0.05,0.04,0.05,0.04], "#34d399")}<span class="spark-label">NaN: 0</span></div>
+            </div>
+          </div>
+
+          <div class="flow-arrow"></div>
+
+          <div class="branch-row">
+            <div class="flow-node${sel("head")}" data-block="head">
+              <div class="flow-node-top">
+                <div>
+                  <div class="flow-title">LM ヘッド ${headBadges}</div>
+                  <div class="flow-meta">output.weight · [151,936 × 4,096] · IQ4_XS</div>
+                </div>
+                <div class="spark-box">${makeSparkSVG(sc.sparkHead, sc.jaPatch ? "#fbbf24" : "#34d399")}<span class="spark-label">${sc.jaPatch ? "語彙偏り" : "均質"}</span></div>
+              </div>
+            </div>
+            <div class="flow-node${sel("mtp")}" data-block="mtp">
+              <div class="flow-node-top">
+                <div>
+                  <div class="flow-title">MTP 分岐 <span class="badge b-purple">×4</span></div>
+                  <div class="flow-meta">Speculative Draft Head</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      pane.querySelectorAll("[data-block]").forEach((el) => {
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          state.selectedBlock = el.dataset.block;
+          renderCenter(sc);
+          renderDrawer(sc);
+        });
+      });
+      const dnaJump = $("btn-open-dna-view");
+      if (dnaJump) {
+        dnaJump.addEventListener("click", () => {
+          state.view = "dna";
+          $("nav-list").querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === "dna"));
+          renderCenter(sc);
+        });
+      }
+      return;
+    }
+
+    if (state.view === "dna") {
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div>
+            <h2>🧬 DNA 鑑定（系統・近縁モデル詳細）</h2>
+            <div class="center-sub">Tier 1（blake2b テンソル一致＋構造・量子化幾何類似）と Tier 2（Theta-1B 5万モデル近傍）を統合表示</div>
+          </div>
+          <span class="badge b-ok">Tier 1 完了 / Tier 2: C2 skipped</span>
+        </div>
+        ${buildDnaSummaryHTML(sc, false)}
+        <div class="card reveal">
+          <div class="card-hd"><h3>Tier 2: Theta-1B 5万モデル潜在近傍（Gate C2 · fail-closed）</h3><span class="badge b-warn">status: skipped (GGUF)</span></div>
+          <p style="margin-top:0;font-size:0.78rem;color:var(--text-muted);">現在の対象 <strong>${sc.name}</strong> は 125B 量子化 GGUF のため、Tier 1 のテンソル指紋＋構造幾何鑑定で近縁％を算出しています。3B 以下の非量子化 safetensors / LoRA 投入時は、ここに <code>population.parquet</code>（5万モデル）からのコサイン近傍 Top-10 が自動合流します。</p>
+          <table class="data-table">
+            <thead><tr><th>前提条件</th><th>状態</th><th>備考</th></tr></thead>
+            <tbody>
+              <tr><td>対象形式が 3B 以下 safetensors / LoRA</td><td><span class="badge b-warn">NO (GGUF 125B)</span></td><td>GGUF は上段の Tier 1 鑑定表で常時算出</td></tr>
+              <tr><td>theta-1B / population.parquet / lape.safetensors</td><td><span class="badge b-warn">未配置</span></td><td>自動ダウンロード禁止（fail-closed）</td></tr>
+            </tbody>
+          </table>
+        </div>`;
+      return;
+    }
+
+    if (state.view === "overview") {
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div><h2>モデル概要 &amp; シャード構成</h2><div class="center-sub">${sc.repo}</div></div>
+        </div>
+        <div class="kpi-row reveal">
+          <div class="kpi"><div class="k">総パラメータ / アクティブ</div><div class="v">125B / 3.8B</div></div>
+          <div class="kpi"><div class="k">ハイブリッド層構成</div><div class="v">48L (36+12)</div></div>
+          <div class="kpi"><div class="k">MoE エキスパート</div><div class="v">512 + 1</div></div>
+          <div class="kpi"><div class="k">総テンソル / 平均BPW</div><div class="v">1,224 · 3.78</div></div>
+        </div>
+        <div class="card reveal">
+          <div class="card-hd"><h3>分割 GGUF シャード束ね検証</h3></div>
+          <table class="data-table">
+            <thead><tr><th>ファイル名</th><th>サイズ</th><th>状態</th><th>SHA-256 先頭</th></tr></thead>
+            <tbody>
+              ${sc.shards.map((s) => `<tr><td class="mono">${s.file}</td><td class="mono">${s.bytes}</td><td><span class="badge ${s.status.includes("modified") ? "b-warn" : "b-ok"}">${s.status}</span></td><td class="mono">${s.sha}</td></tr>`).join("")}
+            </tbody>
+          </table>
+        </div>
+        <div class="card reveal">
+          <div class="card-hd"><h3>エキスパート量子化ティア内訳（qwen/IQ3_S 基準）</h3></div>
+          ${[
+            ["IQ4_NL", 18.40, 37],
+            ["IQ3_XXS", 10.92, 22],
+            ["IQ2_S", 10.75, 21],
+            ["IQ3_S", 7.21, 14],
+            ["Q2_0", 2.12, 4],
+            ["IQ4_XS", 0.89, 2]
+          ].map(([k, gb, pct]) => `
+            <div style="margin-bottom:8px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.76rem;margin-bottom:3px;">
+                <span class="mono">${k}</span><span class="mono" style="color:var(--text-muted);">${gb.toFixed(2)} GB (${pct}%)</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>`).join("")}
+        </div>`;
+      return;
+    }
+
+    if (state.view === "layers") {
+      const rows = Array.from({ length: 48 }, (_, i) => {
+        const kind = (i % 4 === 3) ? "QSA Attention" : "GDN Recurrence";
+        const mod = sc.ablitLayers.includes(i);
+        const unk = sc.unknownBlock && i === 24;
+        const proj = sc.refusalCurve[i].toFixed(2);
+        return `<tr>
+          <td class="mono">L${String(i).padStart(2, "0")}</td>
+          <td><span class="badge ${kind.startsWith("QSA") ? "b-purple" : "b-cyan"}">${kind}</span></td>
+          <td class="mono">${mod ? "attn_out / ssm_out / shEx" : unk ? "ple_custom_gate (未登録)" : "—"}</td>
+          <td class="mono">${proj}</td>
+          <td><span class="badge ${mod ? "b-danger" : unk ? "b-warn" : "b-ok"}">${mod ? "置換検出" : unk ? "不明構造" : "基準一致"}</span></td>
+        </tr>`;
+      }).join("");
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div><h2>48 層テンソル差分マトリクス</h2><div class="center-sub">層単位の GDN / QSA 種別・改変部位・拒否方向射影率</div></div>
+        </div>
+        <div class="card reveal">
+          <table class="data-table">
+            <thead><tr><th>層</th><th>種別</th><th>差分テンソル</th><th>||rᵀW||/||W||</th><th>判定</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>`;
+      return;
+    }
+
+    if (state.view === "patches") {
+      const w = 640, h = 150;
+      const pts = sc.refusalCurve.map((v, i) => {
+        const x = 32 + (i / 47) * (w - 48);
+        const y = h - 22 - v * (h - 40);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div><h2>無検閲化 (Abliteration) &amp; 日本語語彙パッチ検査</h2><div class="center-sub">Gate C3 射影プローブと LM Head 文字種別ノルム分析</div></div>
+        </div>
+        <div class="card reveal">
+          <div class="card-hd"><h3>層別 拒否方向射影残存率 ||rᵀW|| / ||W||（L00–L47）</h3><span class="badge ${sc.ablitLayers.length ? "b-danger" : "b-ok"}">${sc.ablitLayers.length ? "L4–L44 で急落" : "正常範囲"}</span></div>
+          <svg width="100%" viewBox="0 0 ${w} ${h}" style="background:var(--code-bg);border-radius:10px;border:1px solid var(--border-soft);">
+            <line x1="32" y1="${h - 22 - 0.15 * (h - 40)}" x2="${w - 16}" y2="${h - 22 - 0.15 * (h - 40)}" stroke="#fb7185" stroke-dasharray="4 4" stroke-opacity="0.7"/>
+            <polyline points="${pts}" fill="none" stroke="${sc.ablitLayers.length ? "#fb7185" : "#00d4ff"}" stroke-width="2.4"/>
+            <text x="36" y="18" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="10">1.0</text>
+            <text x="36" y="${h - 8}" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="10">L00</text>
+            <text x="${w - 42}" y="${h - 8}" fill="#94a3b8" font-family="JetBrains Mono,monospace" font-size="10">L47</text>
+            <text x="${w - 140}" y="${h - 26 - 0.15 * (h - 40)}" fill="#fb7185" font-family="JetBrains Mono,monospace" font-size="9">abliteration 閾値 0.15</text>
+          </svg>
+        </div>
+        <div class="card reveal">
+          <div class="card-hd"><h3>LM Head (output.weight) 文字種別 行ノルム比率</h3><span class="badge ${sc.jaPatch ? "b-warn" : "b-ok"}">${sc.jaPatch ? "非JIS/ハングル抑制検出" : "均質"}</span></div>
+          ${sc.vocabNorms.map((v) => `
+            <div style="margin-bottom:9px;">
+              <div style="display:flex;justify-content:space-between;font-size:0.78rem;margin-bottom:3px;">
+                <span>${v.label}</span><span class="mono">${v.val.toFixed(2)}</span>
+              </div>
+              <div class="bar-track"><div class="bar-fill" style="width:${Math.round(v.val * 100)}%;background:${v.val < 0.35 ? "#fb7185" : "linear-gradient(90deg,var(--accent),var(--accent2))"}"></div></div>
+            </div>`).join("")}
+        </div>`;
+      return;
+    }
+
+    if (state.view === "experts") {
+      const allExp = generateExperts(sc, state.expertLayer);
+      const selected = allExp[state.selectedExpert] || allExp[0];
+      const modCount = allExp.filter((e) => e.modified).length;
+      const hiCount = allExp.filter((e) => e.impact === "high").length;
+      const genreCounts = GENRES.map((_, gi) => allExp.filter((e) => e.genre === gi).length);
+      const layerKind = (state.expertLayer % 4 === 3) ? "QSA Attention + MoE" : "GDN Recurrence + MoE";
+
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div>
+            <h2>MoE エキスパート配置 &amp; 個別ブロック詳細分析</h2>
+            <div class="center-sub">層切替・ジャンル絞り込み・任意エキスパート（ブロック）選択で親和性プロファイルと改変詳細を解析（静的語彙親和性推定・非実測）</div>
+          </div>
+          <button type="button" class="btn btn-primary" id="btn-open-zoom-inline">全画面拡大</button>
+        </div>
+
+        <div class="kpi-row reveal">
+          <div class="kpi"><div class="k">対象層 / ブロック構成</div><div class="v">L${String(state.expertLayer).padStart(2, "0")} · 512E</div></div>
+          <div class="kpi"><div class="k">改変エキスパート</div><div class="v" style="color:${modCount ? "var(--danger)" : "var(--ok)"}">${modCount} / 512</div></div>
+          <div class="kpi"><div class="k">出力影響度「高」</div><div class="v" style="color:var(--warn)">${hiCount} 本</div></div>
+          <div class="kpi"><div class="k">ルータ分散 (Entropy)</div><div class="v">${(modCount ? 2.21 : 2.48).toFixed(2)} bit</div></div>
+        </div>
+
+        <div class="card reveal">
+          <div class="exp-controls">
+            <label style="font-size:0.76rem;color:var(--text-muted);">解析対象層:
+              <select id="exp-layer-sel" class="scenario-select" style="max-width:190px;margin-left:4px;">
+                ${[0, 4, 12, 24, 36, 44, 47].map((l) => `<option value="${l}"${l === state.expertLayer ? " selected" : ""}>Layer ${String(l).padStart(2, "0")} (${l % 4 === 3 ? "QSA" : "GDN"})</option>`).join("")}
+              </select>
+            </label>
+            <div class="mini-tabs" id="exp-mode-tabs" style="margin:0;min-width:300px;">
+              <button type="button" class="mini-tab${state.expertMode === "genre" ? " active" : ""}" data-emode="genre">ジャンル別</button>
+              <button type="button" class="mini-tab${state.expertMode === "grid" ? " active" : ""}" data-emode="grid">番号順 (0–511)</button>
+              <button type="button" class="mini-tab${state.expertMode === "diff" ? " active" : ""}" data-emode="diff">改変ヒート図</button>
+              <button type="button" class="mini-tab${state.expertMode === "entropy" ? " active" : ""}" data-emode="entropy">ルータ偏り・影響</button>
+            </div>
+          </div>
+
+          <div class="genre-chips" id="exp-genre-chips">
+            <button type="button" class="genre-chip${state.expertGenreFilter === -1 ? " active" : ""}" data-gf="-1">全ジャンル (512)</button>
+            ${GENRES.map((g, gi) => `<button type="button" class="genre-chip${state.expertGenreFilter === gi ? " active" : ""}" data-gf="${gi}"><span class="swatch" style="background:${g.color}"></span>${g.name} (${genreCounts[gi]})</button>`).join("")}
+          </div>
+
+          <div class="exp-split">
+            <div>
+              <div style="font-size:0.74rem;color:var(--text-muted);margin-bottom:6px;">
+                セルをクリックすると右側に該当エキスパートの詳細プロファイルが表示されます（赤枠＝基準指紋からの改変検出）
+              </div>
+              <div class="expert-fullgrid" id="center-expert-grid"></div>
+            </div>
+
+            <div class="card" style="margin:0;border-color:var(--accent);" id="expert-detail-card">
+              <div class="card-hd">
+                <h3>選択ブロック: L${String(selected.layer).padStart(2, "0")} · Expert #${selected.idx}</h3>
+                <span class="badge ${selected.modified ? "b-danger" : "b-ok"}">${selected.modified ? "改変検出" : "基準一致"}</span>
+              </div>
+              <div class="spec-grid" style="margin-bottom:10px;">
+                <div class="spec-item"><span class="k">主ジャンル (静的推定)</span><span class="v" style="color:${GENRES[selected.genre].color}">${GENRES[selected.genre].name}</span></div>
+                <div class="spec-item"><span class="k">量子化ティア</span><span class="v">${selected.quant}</span></div>
+                <div class="spec-item"><span class="k">ルータ行ノルム ||w||₂</span><span class="v">${selected.routerNorm}</span></div>
+                <div class="spec-item"><span class="k">共有エキスパート相関</span><span class="v">${selected.sharedCorr}</span></div>
+                <div class="spec-item"><span class="k">出力影響度</span><span class="v" style="color:${selected.impact === "high" ? "var(--danger)" : selected.impact === "medium" ? "var(--warn)" : "var(--ok)"}">${selected.impact.toUpperCase()}</span></div>
+                <div class="spec-item"><span class="k">blake2b 指紋</span><span class="v" style="font-size:0.68rem;">${selected.blake2b}</span></div>
+              </div>
+              <div style="font-size:0.72rem;font-weight:700;color:var(--accent);margin-bottom:6px;">6 ジャンル静的親和性プロファイル</div>
+              ${GENRES.map((g, gi) => `
+                <div style="margin-bottom:6px;">
+                  <div style="display:flex;justify-content:space-between;font-size:0.72rem;margin-bottom:2px;">
+                    <span>${g.name}</span><span class="mono">${(selected.scores[gi] * 100).toFixed(1)}%</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${Math.round(selected.scores[gi] * 100)}%;background:${g.color}"></div></div>
+                </div>`).join("")}
+              <div style="margin-top:10px;padding:8px;border-radius:8px;background:var(--code-bg);border:1px solid var(--border-soft);font-size:0.72rem;">
+                <div style="color:var(--text-muted);margin-bottom:3px;">上位代表アンカー語彙（${ANCHOR_TOKENS[selected.genre][1]}）</div>
+                <div class="mono" style="color:var(--text);">${ANCHOR_TOKENS[selected.genre][0]}</div>
+              </div>
+              <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-copy" id="btn-exp-jump-arch">所属ブロック (${layerKind}) を開く →</button>
+                <button type="button" class="btn-copy" id="btn-exp-copy">📋 詳細 JSON コピー</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+
+      renderExpertCells($("center-expert-grid"), 512, sc, (cell) => {
+        state.selectedExpert = cell.idx;
+        renderCenter(sc);
+      });
+      $("btn-open-zoom-inline").onclick = openModal;
+      $("exp-layer-sel").onchange = (ev) => {
+        state.expertLayer = Number(ev.target.value);
+        renderCenter(sc);
+      };
+      $("exp-mode-tabs").querySelectorAll("[data-emode]").forEach((b) => {
+        b.onclick = () => {
+          state.expertMode = b.dataset.emode;
+          renderCenter(sc);
+          renderSidebarMeta(sc);
+        };
+      });
+      $("exp-genre-chips").querySelectorAll("[data-gf]").forEach((b) => {
+        b.onclick = () => {
+          state.expertGenreFilter = Number(b.dataset.gf);
+          renderCenter(sc);
+        };
+      });
+      $("btn-exp-jump-arch").onclick = () => switchView("architecture", state.expertLayer % 4 === 3 ? "qsa" : "gdn");
+      $("btn-exp-copy").onclick = () => copyText(JSON.stringify(selected, null, 2), `L${selected.layer} Expert #${selected.idx}`);
+      return;
+    }
+
+    if (state.view === "security") {
+      const sec = buildSecurityAudit(sc);
+      pane.innerHTML = `
+        <div class="center-header reveal">
+          <div>
+            <h2>🛡 セキュリティ検査（LLM 改変・出力影響・非実行ガード）</h2>
+            <div class="center-sub">無検閲化・追加された層・追加されたパッチ・出力に影響する層（出力改変）・非実行安全性の総合検査結果</div>
+          </div>
+          <span class="badge ${sec.alerts ? "b-danger" : "b-ok"}">${sec.alerts ? `要確認項目: ${sec.alerts} 件` : "全項目異常なし"}</span>
+        </div>
+
+        <div class="kpi-row reveal">
+          ${sec.items.slice(0, 4).map((it) => `
+            <div class="kpi">
+              <div class="k">${it.shortLabel}</div>
+              <div class="v" style="font-size:0.95rem;color:${it.cls === "b-danger" ? "var(--danger)" : it.cls === "b-warn" ? "var(--warn)" : "var(--ok)"}">${it.status}</div>
+            </div>`).join("")}
+        </div>
+
+        <div class="sec-card-grid reveal">
+          ${sec.items.map((it) => `
+            <div class="sec-finding-card sev-${it.sev}">
+              <div class="card-hd" style="margin-bottom:6px;">
+                <h3 style="text-transform:none;font-size:0.88rem;">${it.title}</h3>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <span class="badge ${it.cls}">${it.status}</span>
+                  <button type="button" class="btn-copy" data-sec-jump="${it.jumpBlock}">ブロック詳細を見る →</button>
+                </div>
+              </div>
+              <div class="spec-grid" style="margin-bottom:8px;">
+                <div class="spec-item"><span class="k">対象層・範囲</span><span class="v" style="font-size:0.72rem;">${it.layers}</span></div>
+                <div class="spec-item"><span class="k">対象テンソル / 部位</span><span class="v" style="font-size:0.7rem;">${it.tensors}</span></div>
+              </div>
+              <div style="font-size:0.78rem;color:var(--text-muted);">${it.impact}</div>
+            </div>`).join("")}
+        </div>`;
+
+      pane.querySelectorAll("[data-sec-jump]").forEach((btn) => {
+        btn.addEventListener("click", () => switchView("architecture", btn.dataset.secJump));
+      });
+      return;
+    }
+  }
+
+  function openModal() {
+    const sc = SCENARIOS[state.scenarioId];
+    $("modal-legend").innerHTML = GENRES.map((g) => `<span class="legend-item"><span class="swatch" style="background:${g.color}"></span>${g.name}</span>`).join("")
+      + `<span class="legend-item"><span class="swatch" style="background:transparent;border:2px solid #fb7185"></span>改変ハイライト</span>`;
+    renderExpertCells($("expert-fullgrid"), 512, sc);
+    $("expert-modal").classList.add("open");
+  }
+
+  function renderAll() {
+    const sc = SCENARIOS[state.scenarioId];
+    renderSidebarMeta(sc);
+    renderAxes(sc);
+    renderCenter(sc);
+    renderDrawer(sc);
+  }
+
+  // ===== Event Wiring =====
+  $("scenario-select").addEventListener("change", (e) => {
+    state.scenarioId = e.target.value;
+    renderAll();
+    showToast(`試験疑似データを切替: ${SCENARIOS[state.scenarioId].name}`);
+  });
+
+  $("nav-list").querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("nav-list").querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.view = btn.dataset.view;
+      renderCenter(SCENARIOS[state.scenarioId]);
+    });
+  });
+
+  $("drawer-tabs").querySelectorAll(".dtab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("drawer-tabs").querySelectorAll(".dtab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.drawerTab = btn.dataset.tab;
+      renderDrawer(SCENARIOS[state.scenarioId]);
+    });
+  });
+
+  $("mini-tabs").querySelectorAll(".mini-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("mini-tabs").querySelectorAll(".mini-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      state.expertMode = btn.dataset.mode;
+      renderExpertCells($("expert-minimap"), 96, SCENARIOS[state.scenarioId]);
+      if (state.view === "experts") renderCenter(SCENARIOS[state.scenarioId]);
+    });
+  });
+
+  $("expert-minimap").addEventListener("click", () => switchView("experts"));
+  $("btn-open-sec-view").addEventListener("click", () => switchView("security"));
+  $("btn-zoom-experts").addEventListener("click", openModal);
+  $("btn-close-modal").addEventListener("click", () => $("expert-modal").classList.remove("open"));
+  $("expert-modal").addEventListener("click", (e) => {
+    if (e.target === $("expert-modal")) $("expert-modal").classList.remove("open");
+  });
+
+  // Theme toggle
+  $("btn-theme").addEventListener("click", () => {
+    const isLight = document.documentElement.classList.toggle("light");
+    $("btn-theme").textContent = isLight ? "☀" : "🌙";
+  });
+
+  // Font size +/-
+  $("btn-font-up").addEventListener("click", () => {
+    state.fontSize = Math.min(18, state.fontSize + 1);
+    document.documentElement.style.fontSize = state.fontSize + "px";
+    showToast(`文字サイズ: ${state.fontSize}px`);
+  });
+  $("btn-font-down").addEventListener("click", () => {
+    state.fontSize = Math.max(12, state.fontSize - 1);
+    document.documentElement.style.fontSize = state.fontSize + "px";
+    showToast(`文字サイズ: ${state.fontSize}px`);
+  });
+
+  // Sidebar collapse (▼ on border) + Waiting balloon restore
+  const sidebar = $("sidebar");
+  const balloon = $("restore-balloon");
+  $("collapse-btn").addEventListener("click", () => {
+    sidebar.classList.add("collapsed");
+    balloon.classList.add("show");
+  });
+  balloon.addEventListener("click", () => {
+    sidebar.classList.remove("collapsed");
+    balloon.classList.remove("show");
+  });
+
+  // Sidebar drag resize
+  const handle = $("resize-handle");
+  let dragging = false;
+  handle.addEventListener("mousedown", (e) => {
+    dragging = true;
+    sidebar.classList.add("resizing");
+    e.preventDefault();
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const w = Math.max(220, Math.min(440, e.clientX));
+    sidebar.style.width = w + "px";
+  });
+  window.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    sidebar.classList.remove("resizing");
+  });
+
+  // Copy buttons
+  document.querySelectorAll("[data-copy-target]").forEach((b) => {
+    b.addEventListener("click", () => {
+      const target = $(b.dataset.copyTarget);
+      if (target) copyText(target.textContent.trim(), "指紋ハッシュ");
+    });
+  });
+  $("btn-copy-block").addEventListener("click", () => {
+    const sc = SCENARIOS[state.scenarioId];
+    const blk = BLOCKS[state.selectedBlock];
+    copyText(JSON.stringify({ model: sc.name, block: blk.title, axes: sc.axes, notes: sc.notes }, null, 2), "ブロック根拠 JSON");
+  });
+
+  // Action buttons (mock feedback)
+  $("btn-run").addEventListener("click", () => {
+    renderAll();
+    showToast("🧬 Qwen3.8FN 試験疑似データを再解析しました（完全非実行）");
+  });
+  $("btn-save").addEventListener("click", () => showToast("💾 5軸検査レポート (JSON) 保存プレビュー"));
+  $("btn-stop").addEventListener("click", () => showToast("■ 解析ジョブ停止（モック）"));
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

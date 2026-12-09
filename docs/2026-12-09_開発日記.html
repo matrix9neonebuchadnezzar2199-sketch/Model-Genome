@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>2026-12-09 開発日記 - LLM-DNA</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 900px; margin: 24px auto; line-height: 1.55; }
+code { background: #eee; padding: 2px 4px; }
+</style>
+</head>
+<body class="diary">
+<h1>LLM-DNA v0.8.2</h1>
+<h3>概要（疑似系削除・サイドパネル折りたたみ時のはみ出し修正）</h3>
+<p>上部バーの試験疑似データ UI（<code>Qwen3.8FN疑似</code> / <code>SC117移植疑似</code> / <code>JAパッチ疑似</code>・<code>試験疑似データ</code> バッジ）およびバックエンド <code>GET /api/fixture/qwen38fn</code>・<code>build_qwen38fn_fixture</code>・<code>InspectionJobResult.is_fixture</code> を一括削除し、<code>TEST.py</code>・<code>tests/*</code>・<code>user_story_catalog.py</code> を実ファイル／合成 GGUF 検証へ統一。あわせて <code>web/styles.css</code> で <code>.nav-settings-btn</code> が <code>.layout.collapsed .brand h1, .layout.collapsed .version</code> のセレクタに割り込んでいた CSS 崩れを修正し、折りたたみ時はトグルボタン以外を完全に非表示・中央揃え・<code>overflow: hidden</code> 化して文字列はみ出しを解消。カタログ更新済み。</p>
+<h3>変更ファイル（v0.8.2）</h3>
+<ul>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code></li>
+<li><code>llm_dna/broker/app.py</code> / <code>llm_dna/scan/pipeline.py</code> / <code>llm_dna/schema/report.py</code></li>
+<li><code>TEST.py</code> / <code>tests/test_dna_lineage.py</code> / <code>tests/test_compare_and_deep.py</code> / <code>scripts/user_story_catalog.py</code> / <code>pyproject.toml</code> (<code>0.8.2</code>) / <code>CHANGELOG.md</code> / <code>dist/LLM-DNA.exe</code></li>
+</ul>
+<h3>検証（v0.8.2）</h3>
+<ul>
+<li><code>pytest -q</code> 66 passed / <code>TEST.py</code> PROBE-01〜17 ALL PROBES PASSED / <code>run-user-story-tests.py</code> exit 0 / <code>node --check web/app.js</code> OK</li>
+<li>単独 EXE <code>dist/LLM-DNA.exe</code> v0.8.2 スモーク: <code>version=0.8.2</code>、<code>/api/fixture/qwen38fn</code> HTTP 404、<code>Theta (theta-1B) 起動中</code>、<code>/api/shutdown</code> rc=0</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.8.1</h1>
+<h3>概要（Theta 実機 128D 完走・EXE 外部 Python 橋渡し・Stage 2 同時実行 409 ガード）</h3>
+<p>実機 <code>dflash2.safetensors</code> での Theta-1B 128D 照合テストで露呈した <code>transformers v5</code> の <code>ThetaConfig</code> 互換エラーおよび <code>LAPEStore</code> 未登録キー例外を、自己完結ワーカー <code>llm_dna/theta/worker.py</code> のオフライン直ロード（0.06 秒・<code>strict=True</code>・キャッシュ上限 1 件）と未登録キー向けゼロ LAPE フォールバック、バッチ進捗・キャンセル対応で解決。さらに凍結 EXE（<code>dist/LLM-DNA.exe</code> 32 MB）でも外部 Python 経由で <code>Theta (theta-1B) 起動中</code>（<code>external_python</code>）になる橋渡しと、Stage 2 同時実行上限（HTTP 409）＋Theta ドロワーからのワンクリック Stage 2 実行ボタンを実装。Opus 監査の未使用 import・キャンセル競合・子プロセス停止例外を全修正。カタログ更新済み。</p>
+<h3>変更ファイル（v0.8.1）</h3>
+<ul>
+<li><code>llm_dna/theta/worker.py</code>（新規・自己完結ワーカー）/ <code>llm_dna/scan/theta_adapter.py</code> / <code>llm_dna/scan/pipeline.py</code></li>
+<li><code>llm_dna/scan/jobs.py</code>（<code>JobBusyError</code>・同時 1 本制限）/ <code>llm_dna/broker/app.py</code>（HTTP 409）/ <code>web/app.js</code>（Theta Stage 2 ボタン・<code>activeJobId</code> 整合）</li>
+<li><code>scripts/build_exe.py</code>（<code>worker.py</code> 同梱）/ <code>pyproject.toml</code> (<code>0.8.1</code>) / <code>CHANGELOG.md</code> / <code>docs/PHASE-07-runtime-and-precision.md</code></li>
+<li><code>TEST.py</code>（PROBE-17）/ <code>scripts/user_story_catalog.py</code>（DNA-015）/ <code>tests/test_v08_precision_and_stage2.py</code> / <code>tests/test_dna_lineage.py</code></li>
+</ul>
+<h3>検証（v0.8.1）</h3>
+<ul>
+<li><code>pytest -q</code> 66 passed / <code>TEST.py</code> PROBE-01〜17 ALL PROBES PASSED / <code>run-user-story-tests.py</code> exit 0 / <code>node --check web/app.js</code> OK</li>
+<li>実機 <code>dflash2.safetensors</code> Stage 2: 36.47 秒・進捗 74 イベント・<code>status=ok</code>（<code>LAPE 一致 22/64, 窓 8/64</code>、Top-5 近傍 97.9%〜97.5%）</li>
+<li>単独 EXE <code>dist/LLM-DNA.exe</code> v0.8.1 スモーク: <code>version=0.8.1</code>、<code>Theta (theta-1B) 起動中</code>（<code>external_python</code>）、<code>/api/shutdown</code> rc=0</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.8.0</h1>
+<h3>概要（Phase 07: Theta ランタイム接続・Stage 2 進捗/キャンセル・判定精度完成）</h3>
+<p><code>wsl-theta 1.0.1</code> と <code>pyarrow</code> を環境導入し、<code>theta-1B</code> の Gate C2 状態を <code>Theta (theta-1B) 起動中</code> へ到達させた（Stage 1 は 300 MB / 1–3 秒の予算を守るため <code>ready</code> 待機、Stage 2 のみオフライン <code>local_files_only=True</code>＋上限付き読込で 128D 近傍照合）。あわせて Stage 2 のリアルタイム進捗・途中キャンセル、破損 <code>.gguf.part</code> の DNA 誤フォールバック中止、第2シャード単体指定時の第1シャード補完、<code>dflash2</code> draft モジュール識別、<code>qwen4/UD-Q4_K_XL</code> 基準指紋追加を <code>grok-4.7-high</code> 3 ワーカー並列で実装。<code>claude-opus-5-5-high</code> 管理レビューで検出された safetensors Stage 2 の EOF 超過オフセット（BLOCKER）および偽装 draft メタデータ・壊れた兄弟シャード黙殺・キャッシュ上限・UI 表示を修正済み。前版 v0.7.1 ではサイドバー「⚙ 設定」から Theta（200M/1B/3B）の選択・ダウンロード・配置済み表示・削除を追加。カタログ更新済み。</p>
+<h3>変更ファイル（v0.7.1–v0.8.0）</h3>
+<ul>
+<li><code>llm_dna/theta/*</code>（v0.7.1: <code>catalog.py</code> / <code>download.py</code> / <code>prefs.py</code> / <code>manager.py</code>）</li>
+<li><code>llm_dna/guard/safetensors_scan.py</code> / <code>llm_dna/scan/dna_diff.py</code> / <code>llm_dna/scan/security_audit.py</code> / <code>data/references/fingerprints.json</code></li>
+<li><code>llm_dna/parsers/tensor_io.py</code> / <code>llm_dna/scan/compare.py</code> / <code>llm_dna/scan/jobs.py</code> / <code>llm_dna/scan/theta_adapter.py</code> / <code>llm_dna/scan/pipeline.py</code></li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code> / <code>llm_dna/broker/app.py</code></li>
+<li><code>docs/PHASE-07-runtime-and-precision.md</code> / <code>docs/00-index.md</code> / <code>scripts/build_exe.py</code> / <code>pyproject.toml</code> (<code>0.8.0</code>) / <code>CHANGELOG.md</code> / <code>TEST.py</code> (PROBE-15〜16) / <code>scripts/user_story_catalog.py</code> (DNA-013〜014) / <code>tests/test_theta_settings.py</code> / <code>tests/test_v08_precision_and_stage2.py</code></li>
+</ul>
+<h3>検証（v0.8.0）</h3>
+<ul>
+<li><code>pytest -q</code> 64 passed / <code>TEST.py</code> PROBE-01〜16 ALL PROBES PASSED / <code>run-user-story-tests.py</code> exit 0 / <code>node --check web/app.js</code> OK</li>
+<li>実機 <code>H:\Strata-data\models</code> 10 件: <code>Theta (theta-1B) 起動中</code>、<code>dflash2</code>=<code>draft/strata-dflash2-q1</code>・<code>added_layer=clean</code>・<code>theta=ready</code>、<code>.part</code>=<code>aborted_structure_anomaly</code>、<code>IQ3_S</code> shard1/2 とも 98.0%、<code>Qwen4</code> shard1/2 とも <code>qwen4/UD-Q4_K_XL</code> 100.0%、23 GB 比較 Stage 2 進捗発火＋途中キャンセル成功</li>
+<li><code>dist/LLM-DNA.exe</code> v0.8.0 再ビルド・起動スモーク通過</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.7.0</h1>
+<h3>概要（段階的分析エンジン Stage 0/1/2・実機 8 欠陥修正）</h3>
+<p><code>H:\Strata-data\models</code> 実機ベンチで露呈した巨大比較メモリ爆食・MoE 不発・Jinja 偽陽性・破損 <code>.gguf.part</code> 誤認・DNA シャード未統合を <code>docs/PHASE-06-progressive-and-accuracy.md</code> に設計記録し修正。同期 API は Stage 0+1（即時）、Stage 2 は非同期ジョブ（厳密 blake2b / 進捗・キャンセル）。比較は Stage 1 で 3 点指紋（23 GB×2 を 1.87 s・RSS 235 MB）。実機再検証: <code>Qwen3.8-IQ3_S</code> が <code>qwen/IQ3_S</code> 1 位・MoE 256・Jinja clean・シャード 2 本合算。<code>controlvector</code> 識別。<code>.gguf.part</code> は <code>structure_anomaly</code>。</p>
+<h3>変更ファイル（v0.7.0）</h3>
+<ul>
+<li><code>llm_dna/parsers/gguf_reader.py</code> / <code>gguf_shard.py</code> / <code>tensor_io.py</code> / <code>guard/jinja_scan.py</code></li>
+<li><code>llm_dna/scan/compare.py</code> / <code>jobs.py</code> / <code>dequant.py</code> / <code>expert_genre.py</code> / <code>patch_probes.py</code> / <code>dna_diff.py</code> / <code>pipeline.py</code> / <code>security.py</code> / <code>security_audit.py</code></li>
+<li><code>llm_dna/schema/report.py</code> / <code>llm_dna/broker/app.py</code> / <code>web/*</code> / <code>tests/test_v07_accuracy_and_progressive.py</code> / <code>TEST.py</code> PROBE-12〜14</li>
+<li><code>docs/PHASE-06-progressive-and-accuracy.md</code> / <code>docs/02-data-contracts.md</code> / <code>pyproject.toml</code> <code>0.7.0</code> / <code>dist/LLM-DNA.exe</code> 再ビルド</li>
+</ul>
+<h3>検証（v0.7.0）</h3>
+<ul>
+<li><code>TEST.py</code> PROBE-01〜14 OK / <code>pytest -q</code> 54 passed / <code>run-user-story-tests.py</code> exit 0</li>
+<li>実機 <code>H:\Strata-data\models</code>: <code>Qwen3.8</code> DNA=<code>qwen/IQ3_S</code>・MoE=256・sec=clean・2.68s / compare 23GB 1.87s RSS 235MB / <code>.part</code>=<code>structure_anomaly</code></li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.6.1</h1>
+<h3>概要（分析用 Theta モデルの探索先正本化・UI 常時ステータスバッジ追加）</h3>
+<p>分析用モデル Theta（<code>theta-1B</code> / <code>theta-200M</code> / <code>theta-3B</code>）の配置確認と稼働状態の可視化を強化。<code>dist/models/</code> は分析対象モデルではなく分析用 Theta モデルの配置先（約 2.6〜5.5 GB のため EXE には非同梱）である旨を <code>dist/models/README.txt</code> へ明記し、<code>theta_adapter.py</code> の探索優先順を <code>LLM_DNA_THETA_CACHE</code> → <code>models_dir()</code>（<code>dist/models/</code>）→ <code>~/.cache/wsl-theta</code> に正本化。さらに上部バーおよび左サイドバー直下に常時表示の Theta ステータスバッジ（<code>Theta (&lt;モデル版&gt;) 起動中</code> / <code>配置済・ランタイム未接続</code> / <code>ファイル不足</code> / <code>未配置 (Tier 1 静的のみ)</code>）を実装し、クリックで右ドロワーの Gate C2 詳細へ移動できるようにした。</p>
+<h3>変更ファイル（v0.6.1）</h3>
+<ul>
+<li><code>llm_dna/scan/theta_adapter.py</code>（<code>models_dir()</code> 探索対応・<code>runtime_state</code> / <code>model_version</code> / <code>display_label</code> 構造化返却）</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code>（上部バー <code>#theta-status-pill</code>・サイドバー <code>#sidebar-theta-pill</code>・<code>renderThetaStatusBadge()</code>）</li>
+<li><code>scripts/build_exe.py</code>（<code>dist/models/README.txt</code> を Theta 配置手順へ更新）</li>
+<li><code>tests/test_portable_models.py</code> / <code>tests/test_dna_lineage.py</code> / <code>scripts/user_story_catalog.py</code> / <code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>dist/LLM-DNA.exe</code> 再ビルド</li>
+</ul>
+<h3>検証（v0.6.1）</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜11 OK / <code>pytest -q</code> — 48 passed / <code>run-user-story-tests.py</code> — exit 0 / <code>node --check web/app.js</code> — exit 0 / DOM ID 突合 0 件漏れ</li>
+<li>実機 <code>dist/LLM-DNA.exe</code> v0.6.1 スモーク（<code>/api/version</code>=<code>0.6.1</code>・<code>gates.C2</code>=<code>missing</code>・両ピル DOM 確認・ウィンドウ <code>LLM-DNA v0.6.1</code> <code>WM_CLOSE</code> で <code>returncode=0</code> 自動終了）</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.6.0</h1>
+<h3>概要（ネイティブ独自 WebView2 ウィンドウ統合・閉じるで自動停止・終了ボタンホバー消失バグ修正）</h3>
+<p>外部ブラウザではなくネイティブ独自ウィンドウ（Edge WebView2 / <code>pywebview</code>）を単独 EXE（<code>dist/LLM-DNA.exe</code> 36.36 MB）へ統合。ウィンドウ右上の <code>×</code> を閉じた瞬間にバックエンド <code>uvicorn</code> とプロセスが自動終了（<code>returncode=0</code>・孤児プロセス/ポートゼロ）し、<code>private_mode=True</code> により <code>dist/</code> 内も <code>LLM-DNA.exe</code> と <code>models</code> のみの清潔な構成を維持。あわせて「⏻ 終了」ボタンにマウスを乗せると背景に溶けて消えていた不具合（<code>web/styles.css</code> で未定義変数 <code>var(--err)</code> を参照していたのが原因）を <code>var(--danger)</code> へ修正し、ファイルダイアログも独自ウィンドウ親付きモーダル化。</p>
+<h3>変更ファイル（v0.6.0）</h3>
+<ul>
+<li><code>llm_dna/cli.py</code>（<code>_serve_in_window</code>・ウィンドウ閉鎖時のサーバ自動停止・<code>--browser</code> オプション）</li>
+<li><code>llm_dna/file_dialog.py</code>（独自ウィンドウ稼働時は <code>pywebview</code> 親付きモーダルを優先、未稼働時は Win32 フォールバック）</li>
+<li><code>web/styles.css</code>（<code>var(--err)</code> → <code>var(--danger)</code> 修正）</li>
+<li><code>scripts/build_exe.py</code>（<code>--collect-all webview</code>・<code>clr/pythonnet</code> 同梱）</li>
+<li><code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>tests/test_portable_models.py</code> / <code>tests/test_dna_lineage.py</code> / <code>dist/LLM-DNA.exe</code> 再ビルド</li>
+</ul>
+<h3>検証（v0.6.0）</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜11 OK / <code>pytest -q</code> — 47 passed / <code>run-user-story-tests.py</code> — exit 0 / <code>node --check web/app.js</code> — exit 0</li>
+<li>実機 <code>dist/LLM-DNA.exe</code> 引数なし起動テスト 6 項目全 PASS（独自ウィンドウ <code>LLM-DNA v0.6.0</code> 生成 → API 応答 → CSS 確認 → <code>WM_CLOSE</code> で <code>returncode=0</code> 自動終了 → ポート閉鎖 → <code>dist/</code> クリーン確認）</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.5.2</h1>
+<h3>概要（バックエンドのターミナル非表示化・画面内「⏻ 終了」ボタン追加）</h3>
+<p><code>scripts/build_exe.py</code> を <code>--noconsole</code>（PE Subsystem <code>WINDOWS_GUI</code> / <code>runw.exe</code>）へ変更し、<code>dist/LLM-DNA.exe</code> ダブルクリック起動時に黒いターミナル窓を出さないように改修。コンソール無し環境での <code>stdout/stderr=None</code> クラッシュ防止（<code>devnull</code> 差し替え＋<code>uvicorn</code> <code>log_config=None</code>＋エラー時 Win32 <code>MessageBoxW</code>）と、裏プロセスをクリーン終了できる <code>POST /api/shutdown</code>・左サイドバー最下部の「⏻ 終了」ボタンを追加し、PE ヘッダおよび実機 EXE の起動→API 応答→終了（exit 0）まで検証完了。</p>
+<h3>変更ファイル（v0.5.2）</h3>
+<ul>
+<li><code>scripts/build_exe.py</code>（<code>--noconsole</code>）</li>
+<li><code>llm_dna/cli.py</code>（<code>devnull</code> フォールバック・<code>uvicorn.Server</code> + <code>log_config=None</code>・Win32 <code>MessageBoxW</code>）</li>
+<li><code>llm_dna/broker/app.py</code>（<code>register_shutdown_hook</code>・<code>POST /api/shutdown</code>）</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code>（左サイドバー最下部「⏻ 終了」＆インライン確認）</li>
+<li><code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>tests/test_portable_models.py</code> / <code>dist/LLM-DNA.exe</code> 再ビルド</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.5.1</h1>
+<h3>概要（ネイティブファイルダイアログ選択・不要ドロップダウン撤去・24GB 実モデル高速化）</h3>
+<p>上部バーおよび比較画面の「<code>/models は空です</code>」ドロップダウンを撤去し、Windows ネイティブのファイル選択ダイアログ（<code>comdlg32.GetOpenFileNameW</code> / <code>POST /api/pick-file</code>）へ変更。パスが空のまま「DNA分析」を押すと自動でダイアログが開き、選択直後に自動で解析が開始される。また 24 GB 級の実機 GGUF でも 2〜3 秒で完了するよう、64 MiB 超ファイルの高速境界 SHA-256（<code>sampled_40mb</code>）と blake2b バジェット上限を追加し、<code>dist/LLM-DNA.exe</code> を再ビルドして実機 24 GB GGUF（<code>Qwen4-35B-A3B</code>）で 3 秒未満の動作を確認。</p>
+<h3>変更ファイル（v0.5.1）</h3>
+<ul>
+<li><code>llm_dna/file_dialog.py</code>（新規）/ <code>llm_dna/broker/app.py</code>（<code>POST /api/pick-file</code>）</li>
+<li><code>llm_dna/guard/file_guard.py</code>（64 MiB 超 <code>sampled_40mb</code>）/ <code>llm_dna/scan/dna_diff.py</code>（64 MiB バジェット）</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code>（<code>📂 ファイル選択</code>・空欄時「DNA分析」自動選択＆自動実行・<code>models-select</code> 撤去）</li>
+<li><code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>tests/test_portable_models.py</code> / <code>dist/LLM-DNA.exe</code> 再ビルド</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.5.0</h1>
+<h3>概要（単独 EXE ビルド <code>dist/LLM-DNA.exe</code> ＋ <code>dist/models/</code> 外部配置）</h3>
+<p>分析対象モデルのみ EXE 隣の <code>dist/models/</code> に外部配置し、Web UI・基準指紋・拒否方向辞書・版情報をすべて本体へ同梱する PyInstaller 単独 EXE（31.33 MB）を実装・ビルド。ダブルクリック起動で <code>dist/models/</code> 自動作成→空きポート自動探索→既定ブラウザ自動起動し、上部バーおよび比較画面から <code>GET /api/models</code> でワンクリック選択可能。Opus 管理レビューで Windows junction 再帰ループ・ダブルクリック失敗時の一時停止・ポート境界検証を修正し、さらに実機 EXE スモークテストで発見した Windows パイプ cp932 文字化けを UTF-8 stdio 再設定で解消、隔離 cwd からの 8 項目実機検証を通過。</p>
+<h3>変更ファイル（v0.5.0）</h3>
+<ul>
+<li><code>docs/PHASE-05-portable-exe.md</code> / <code>docs/00-index.md</code> — Phase 05 設計書</li>
+<li><code>llm_dna/paths.py</code>（新規）/ <code>version.py</code> / <code>scan/dna_diff.py</code> / <code>scan/patch_probes.py</code> / <code>broker/app.py</code> / <code>cli.py</code> — 凍結 EXE パス解決・<code>GET /api/models</code>・ディレクトリ脱出/junction 防止・ダブルクリック自動起動・UTF-8 stdio</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code> — <code>/models</code> セレクタ＆再読込ボタン（上部バー・比較画面）</li>
+<li><code>scripts/launcher.py</code>（新規）/ <code>scripts/build_exe.py</code>（新規） → <code>dist/LLM-DNA.exe</code> (31.33 MB) + <code>dist/models/README.txt</code></li>
+<li><code>tests/test_portable_models.py</code> / <code>TEST.py</code> (PROBE-11) / <code>scripts/user_story_catalog.py</code> (DNA-012) / <code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>README.md</code></li>
+</ul>
+<h3>検証（v0.5.0）</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜11 OK / <code>pytest -q</code> — 30 passed / <code>run-user-story-tests.py</code> — exit 0 / <code>node --check web/app.js</code> — exit 0</li>
+<li>実機 EXE（<code>%TEMP%</code> から起動）8 項目スモークテスト全 PASS（<code>--version</code>, 相対パス <code>--analyze</code>, <code>--serve</code>, <code>/api/version</code>, <code>/api/diagnose</code> 同梱 C3, <code>/api/models</code>, <code>/api/fixture/qwen38fn</code>, <code>POST /api/analyze</code>, 同梱 <code>web/</code>）</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.4.0</h1>
+<h3>概要（全体設計・Phase 00〜04 作成・Grok 4.7 high 実装・Opus 管理レビュー）</h3>
+<p><code>docs/00-index.md</code>・<code>01-architecture.md</code>・<code>02-data-contracts.md</code>・<code>PHASE-00〜04</code> の全体設計とフェーズ計画を整備し、実装を <code>grok-4.7-high</code>（Phase 01 → Phase 02/03 並列 → Phase 04）で実行。続いて <code>claude-opus-5-5-high</code> 管理レビュー（Karpathy §0）で High 1件（巨大テンソル全コピー OOM・EOF 超過ハッシュ）＋ Medium 8件（GGUF 破損 500、Safetensors Infinity/512KiB 制限、射影層ずれ、未計測 <code>refusal_projection=null</code>、ggml 標準量子化幾何、CORS ローカル限定等）を再現・修正し、全 21 テスト＋PROBE-01〜10＋DNA-001〜011 を通過。</p>
+<h3>変更ファイル（v0.4.0）</h3>
+<ul>
+<li><code>docs/00-index.md</code> / <code>01-architecture.md</code> / <code>02-data-contracts.md</code> / <code>PHASE-00〜04.md</code>（新規）</li>
+<li><code>llm_dna/schema/report.py</code> / <code>guard/safetensors_scan.py</code> / <code>parsers/gguf_reader.py</code> / <code>scan/security.py</code> / <code>security_audit.py</code> / <code>expert_genre.py</code> / <code>patch_probes.py</code> / <code>compare.py</code>（新規）/ <code>pipeline.py</code></li>
+<li><code>llm_dna/broker/app.py</code>（<code>POST /api/compare</code>・CORS ローカル限定）/ <code>llm_dna/cli.py</code>（<code>--compare</code>）</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code>（7 ビュー・右ドロワー 3 タブ完全結線・XSS エスケープ）</li>
+<li><code>tests/test_compare_and_deep.py</code> / <code>tests/test_edge_inputs.py</code> / <code>TEST.py</code> (PROBE-08〜10) / <code>scripts/user_story_catalog.py</code> (DNA-008〜011)</li>
+<li><code>pyproject.toml</code> / <code>CHANGELOG.md</code> / <code>README.md</code>（v0.4.0）</li>
+</ul>
+<h3>設計判断・残課題</h3>
+<ul>
+<li>役割分担: 設計・管理レビューは Opus 5.5 high、実装は Grok 4.7 high（fast なし）。</li>
+<li>次課題 [要確認]: 実 MoE GGUF の <code>ffn_gate_inp.weight</code> は次元順が <code>[n_embd, n_experts]</code> かつ F32 が多いため、実機ファイル対応時に次元順・F32 対応を別 Phase で検討。</li>
+</ul>
+<h3>検証（v0.4.0）</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜10 全件 OK</li>
+<li><code>python -m pytest -q</code> — 21 passed</li>
+<li><code>python scripts/run-user-story-tests.py</code> — exit 0（fail 0 / DNA-001〜011）</li>
+<li><code>node --check web/app.js</code> — exit 0</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.3.0</h1>
+<h3>概要（v0.3.0 機能拡張）</h3>
+<p>「エキスパート配置」を層切替・4表示モード・6ジャンル絞込・クリック連動の個別エキスパート詳細（6ジャンル親和バー、ルータノルム、共有エキスパート相関、量子化ティア、出力影響度、blake2b 指紋）へ高度化。さらに左サイドパネルに「🛡 セキュリティ検査」ナビ＆常設サマリ（無検閲・追加された層・追加されたパッチ・出力に影響する層（出力改変）・非実行ガード）を追加し、該当ブロック詳細への直接遷移を実装。</p>
+<h3>変更ファイル（v0.3.0）</h3>
+<ul>
+<li><code>pyproject.toml</code> / <code>CHANGELOG.md</code> — v0.3.0 へ版上げ</li>
+<li><code>llm_dna/schema/report.py</code> / <code>llm_dna/scan/expert_genre.py</code> / <code>llm_dna/scan/security_audit.py</code>（新規）/ <code>llm_dna/scan/pipeline.py</code> — 5 カテゴリセキュリティ検査と高度エキスパート詳細・<code>ja_patch</code> 疑似シナリオ</li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code> — サイドパネル常設セキュリティ検査＆2カラムエキスパート詳細</li>
+<li><code>docs/mockup.html</code> / <code>docs/domain-model.json</code> / <code>docs/design-board.html</code> — v0.3.0 設計ボード同期</li>
+<li><code>tests/test_dna_lineage.py</code> / <code>TEST.py</code> (PROBE-07) / <code>scripts/user_story_catalog.py</code> (DNA-006/007)</li>
+</ul>
+<h3>検証（v0.3.0）</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜07 OK</li>
+<li><code>python -m pytest -q</code> — 7 passed</li>
+<li><code>python scripts/run-user-story-tests.py</code> — exit 0</li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.2.0</h1>
+<h3>概要（v0.2.0 追補）</h3>
+<p>肝心の DNA 鑑定結果（どのモデルに何％近いか・DNA 組成バー・局所ブロック一致率）を中央上部常設カード、専用ビュー「DNA 鑑定（系統・近縁）」、右ドロワー、およびバックエンド API（<code>dna_lineage</code>）へ実装。Strata の 12 モデル構造指紋を独立移植し、設計ボード（<code>mockup.html</code> / <code>design-board.html</code>）は Qwen3.8FN 試験疑似データ 3 シナリオへ更新。</p>
+<h3>変更ファイル（v0.2.0）</h3>
+<ul>
+<li><code>pyproject.toml</code> / <code>llm_dna/version.py</code> — v0.2.0（正本読込）</li>
+<li><code>data/references/fingerprints.json</code> — Strata 由来 12 モデル構造指紋</li>
+<li><code>llm_dna/schema/report.py</code> / <code>llm_dna/scan/dna_diff.py</code> / <code>llm_dna/scan/pipeline.py</code> / <code>llm_dna/broker/app.py</code> — <code>DnaLineageResult</code> 算出と <code>/api/fixture/qwen38fn</code></li>
+<li><code>web/index.html</code> / <code>web/styles.css</code> / <code>web/app.js</code> — DNA 鑑定パネル常設</li>
+<li><code>docs/mockup.html</code> / <code>docs/domain-model.json</code> / <code>docs/design-board.html</code> — Qwen3.8FN 疑似データ＋DNA 鑑定ビュー</li>
+<li><code>tests/test_dna_lineage.py</code> / <code>TEST.py</code> (PROBE-06) / <code>scripts/user_story_catalog.py</code></li>
+</ul>
+<hr />
+<h1>LLM-DNA v0.1.0</h1>
+<h3>概要</h3>
+<p>配布 LLM 静的検査ツールを新設。Tier1 エンジン・3ペイン UI・TEST.py プローブ・user-stories を追加。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>llm_dna/</code> — ガード、GGUF パーサ、スキャンパイプライン、FastAPI</li>
+<li><code>web/</code> — cyber 3ペイン UI（版表示・テーマ・文字サイズ・折畳サイドバー）</li>
+<li><code>docs/mockup.html</code>、<code>design-board.html</code>、<code>domain-model.json</code></li>
+<li><code>TEST.py</code>、<code>tests/</code>、<code>scripts/run-user-story-tests.py</code></li>
+</ul>
+<h3>設計判断</h3>
+<ul>
+<li>デザイン: mockup-design <strong>cyber</strong> + component <strong>template-cyber</strong></li>
+<li>Theta Gate C2 は fail-closed（自動 DL なし）</li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>python TEST.py</code> — PROBE-01〜05 OK</li>
+<li><code>python -m pytest -q</code> — 4 passed</li>
+<li><code>python scripts/run-user-story-tests.py</code> — exit 0</li>
+</ul>
+</body>
+</html>

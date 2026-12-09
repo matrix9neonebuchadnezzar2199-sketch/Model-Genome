@@ -1,0 +1,271 @@
+{
+  "schema_version": 2,
+  "source": "imported from Strata gguf_fingerprints.json (read-only reference copy)",
+  "models": {
+    "qwen/Q2_0": {
+      "display_name": "qwen/Q2_0",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 66412853760,
+      "bpw": 3.003,
+      "experts_bpw": 2.25,
+      "expert_bytes": {
+        "Q2_0": 33973862400
+      },
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+        "Q2_0/Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "qwen/IQ2_XS": {
+      "display_name": "qwen/IQ2_XS",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 68015068160,
+      "bpw": 3.075,
+      "experts_bpw": 2.348,
+      "expert_bytes": {
+        "IQ1_M": 1101004800,
+        "IQ2_S": 18271436800,
+        "IQ2_XXS": 4757913600,
+        "Q2_0": 11324620800
+      },
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+        "IQ2_XS/Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "qwen/IQ3_XXS": {
+      "display_name": "qwen/IQ3_XXS",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 75828974080,
+      "bpw": 3.428,
+      "experts_bpw": 2.842,
+      "expert_bytes": {
+        "IQ2_S": 5373952000,
+        "IQ2_XS": 4849664000,
+        "IQ2_XXS": 3892838400,
+        "IQ3_S": 9371648000,
+        "IQ3_XXS": 3853516800,
+        "IQ4_NL": 8493465600,
+        "Q2_0": 7077888000
+      },
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+        "IQ3_XXS/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "qwen/IQ3_S": {
+      "display_name": "qwen/IQ3_S",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 83606638080,
+      "bpw": 3.78,
+      "experts_bpw": 3.331,
+      "expert_bytes": {
+        "IQ2_S": 10747904000,
+        "IQ3_S": 7208960000,
+        "IQ3_XXS": 10918297600,
+        "IQ4_NL": 18402508800,
+        "IQ4_XS": 891289600,
+        "Q2_0": 2123366400
+      },
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+        "IQ3_S/Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "swift/Q2_0": {
+      "display_name": "swift/Q2_0",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 66538928640,
+      "bpw": 3.008,
+      "experts_bpw": 2.25,
+      "expert_bytes": {
+        "Q2_0": 33973862400
+      },
+      "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "swift/IQ2_XS": {
+      "display_name": "swift/IQ2_XS",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 68141143040,
+      "bpw": 3.081,
+      "experts_bpw": 2.348,
+      "expert_bytes": {
+        "IQ1_M": 1101004800,
+        "IQ2_S": 18271436800,
+        "IQ2_XXS": 4757913600,
+        "Q2_0": 11324620800
+      },
+      "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00001-of-00002.gguf",
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ2_XS-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "swift/IQ3_XXS": {
+      "display_name": "swift/IQ3_XXS",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 75955048960,
+      "bpw": 3.434,
+      "experts_bpw": 2.842,
+      "expert_bytes": {
+        "IQ2_S": 5373952000,
+        "IQ2_XS": 4849664000,
+        "IQ2_XXS": 3892838400,
+        "IQ3_S": 9371648000,
+        "IQ3_XXS": 3853516800,
+        "IQ4_NL": 8493465600,
+        "Q2_0": 7077888000
+      },
+      "repo": "ukisai/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
+      "files": [
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf",
+        "Swift-Qwen3.8-Flash-Next-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "coder/IQ1_M": {
+      "display_name": "coder/IQ1_M",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 58397560320,
+      "bpw": 4.01,
+      "experts_bpw": 3.331,
+      "expert_bytes": {
+        "IQ2_S": 5373952000,
+        "IQ3_S": 3604480000,
+        "IQ3_XXS": 5459148800,
+        "IQ4_NL": 9201254400,
+        "IQ4_XS": 445644800,
+        "Q2_0": 1061683200
+      },
+      "repo": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF",
+      "files": [
+        "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf",
+        "IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "unsloth/UD-IQ4_XS": {
+      "display_name": "unsloth/UD-IQ4_XS",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 93671559680,
+      "bpw": 4.235,
+      "experts_bpw": 3.942,
+      "expert_bytes": {
+        "IQ3_S": 33882112000,
+        "IQ4_NL": 20289945600,
+        "IQ4_XS": 891289600,
+        "Q8_0": 4456448000
+      },
+      "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "files": [
+        "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00001-of-00003.gguf",
+        "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00002-of-00003.gguf",
+        "UD-IQ4_XS/Qwen3.8-Flash-Next-UD-IQ4_XS-00003-of-00003.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "unsloth/UD-Q4_K_XL": {
+      "display_name": "unsloth/UD-Q4_K_XL",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 111323630080,
+      "bpw": 5.033,
+      "experts_bpw": 5.101,
+      "expert_bytes": {
+        "Q4_K": 44354764800,
+        "Q5_1": 27053260800,
+        "Q5_K": 1153433600,
+        "Q8_0": 4456448000
+      },
+      "repo": "unsloth/Qwen3.8-Flash-Next-GGUF",
+      "files": [
+        "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00001-of-00004.gguf",
+        "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00002-of-00004.gguf",
+        "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00003-of-00004.gguf",
+        "UD-Q4_K_XL/Qwen3.8-Flash-Next-UD-Q4_K_XL-00004-of-00004.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "gyro/Gyro-S": {
+      "display_name": "gyro/Gyro-S",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 58475973120,
+      "bpw": 2.644,
+      "experts_bpw": 1.708,
+      "expert_bytes": {
+        "TQK6": 16357785600,
+        "TQK7": 9437184000
+      },
+      "repo": "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF",
+      "files": [
+        "Qwen3.8-Flash-Next-Gyro-S-TQ1_0.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "gyro/Gyro-M": {
+      "display_name": "gyro/Gyro-M",
+      "arch": "qwen4exp",
+      "tensors": 1224,
+      "bytes": 91954731520,
+      "bpw": 4.157,
+      "experts_bpw": 2.125,
+      "expert_bytes": {
+        "TQ2_T": 32086425600
+      },
+      "repo": "agentionai/Qwen3.8-Flash-Next-Gyro-GGUF",
+      "files": [
+        "Qwen3.8-Flash-Next-Gyro-M-TQ2_0.gguf"
+      ],
+      "tensor_hashes": {}
+    },
+    "qwen4/UD-Q4_K_XL": {
+      "display_name": "qwen4/UD-Q4_K_XL",
+      "arch": "qwen4exp",
+      "tensors": 912,
+      "bytes": 36239364384,
+      "bpw": 5.0,
+      "experts_bpw": 4.8,
+      "expert_bytes": {
+        "F32": 93199872,
+        "Q8_0": 1860845568,
+        "F16": 65536,
+        "BF16": 70778880,
+        "Q4_K": 7247757312,
+        "Q5_K": 9447387136,
+        "Q6_K": 5702000640,
+        "IQ4_NL": 11806322688
+      },
+      "repo": "unsloth/Qwen4-35B-A3B-GGUF",
+      "files": [
+        "Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+        "Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf"
+      ],
+      "tensor_hashes": {}
+    }
+  },
+  "bases": {}
+}

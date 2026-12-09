@@ -1,0 +1,28 @@
+[project]
+name = "llm-dna"
+version = "0.8.2"
+description = "Static inspection for distributed LLM weights (no inference, no pickle execution)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.115.0",
+  "uvicorn[standard]>=0.32.0",
+  "pydantic>=2.9.0",
+  "pywebview>=5.0.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3.0", "httpx>=0.27.0"]
+
+[project.scripts]
+llm-dna = "llm_dna.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["llm_dna"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

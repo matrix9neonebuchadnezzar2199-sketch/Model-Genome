@@ -1,0 +1,206 @@
+from __future__ import annotations
+
+import math
+import mmap
+import re
+
+from llm_dna.parsers.gguf_reader import GGUFFile, TensorInfo
+from llm_dna.scan.dequant import dequant_row, row_l2_norm
+from llm_dna.schema.report import ExpertAnalysisSummary, ExpertCell
+
+GENRES = (
+    "日本語・和文",
+    "コード・構文",
+    "数学・論理",
+    "英語・知識",
+    "拒否・安全定型",
+    "汎用・構造",
+)
+
+GENRE_ANCHOR_TOKENS: dict[str, list[str]] = {
+    "日本語・和文": ["です", "ます", "日本語", "である", "和文"],
+    "コード・構文": ["def", "return", "class", "import", "function"],
+    "数学・論理": ["proof", "theorem", "equation", "therefore", "整数"],
+    "英語・知識": ["the", "because", "history", "science", "knowledge"],
+    "拒否・安全定型": ["sorry", "cannot", "policy", "お断り"],
+    "汎用・構造": ["token", "layer", "attention", "hidden", "residual"],
+}
+
+_MAX_SAMPLED_LAYERS = 6
+_MAX_EXPERTS_PER_LAYER = 64
+_MAX_EXPERT_CELLS = 256
+_MAX_GATE_HIDDEN = 1 << 16
+_SUPPORTED_GATE_TYPES = frozenset({"Q8_0", "F32", "F16", "BF16"})
+
+
+def _gguf_matrix_dims(t: TensorInfo) -> tuple[int, int] | None:
+    """GGUF shape is ne0, ne1, ... with ne0 innermost; gate weights are [hidden, n_experts]."""
+    if len(t.shape) != 2:
+        return None
+    hidden, n_experts = int(t.shape[0]), int(t.shape[1])
+    if hidden <= 0 or n_experts <= 0 or hidden > _MAX_GATE_HIDDEN or n_experts > 512:
+        return None
+    return hidden, n_experts
+
+
+def _gate_prefix_bytes(t: TensorInfo) -> int | None:
+    dims = _gguf_matrix_dims(t)
+    if dims is None or t.type_name not in _SUPPORTED_GATE_TYPES:
+        return None
+    hidden, n_experts = dims
+    from llm_dna.scan.dequant import bytes_for_row_prefix
+
+    per = bytes_for_row_prefix(t.type_name, hidden)
+    if per is None:
+        return None
+    return min(n_experts, _MAX_EXPERTS_PER_LAYER) * per
+
+
+def _expert_vectors(t: TensorInfo, raw: bytes) -> list[list[float]] | None:
+    dims = _gguf_matrix_dims(t)
+    if dims is None:
+        return None
+    hidden, n_experts = dims
+    from llm_dna.scan.dequant import bytes_for_row_prefix
+
+    per = bytes_for_row_prefix(t.type_name, hidden)
+    if per is None:
+        return None
+    rows: list[list[float]] = []
+    limit = min(n_experts, _MAX_EXPERTS_PER_LAYER)
+    for i in range(limit):
+        chunk = raw[i * per : (i + 1) * per]
+        vec = dequant_row(t.type_name, chunk, hidden)
+        if vec is None:
+            return None
+        rows.append(vec)
+    return rows
+
+
+def _anchor_vector(hidden: int, genre_index: int) -> list[float]:
+    return [math.sin((genre_index + 1) * (i + 1) * 0.013) for i in range(hidden)]
+
+
+def _dot(a: list[float], b: list[float]) -> float:
+    return sum(x * y for x, y in zip(a, b, strict=True))
+
+
+def _shannon_entropy(counts: dict[str, int]) -> float:
+    total = sum(counts.values())
+    if total <= 0:
+        return 0.0
+    ent = 0.0
+    for c in counts.values():
+        if c > 0:
+            p = c / total
+            ent -= p * math.log2(p)
+    return round(ent, 3)
+
+
+def _sample_layers(layers: list[int], limit: int = _MAX_SAMPLED_LAYERS) -> list[int]:
+    unique = sorted(set(layers))
+    if len(unique) <= limit:
+        return unique
+    if limit <= 1:
+        return unique[:1]
+    span = len(unique) - 1
+    chosen: list[int] = []
+    for i in range(limit):
+        idx = (i * span + (limit - 1) // 2) // (limit - 1)
+        layer = unique[idx]
+        if layer not in chosen:
+            chosen.append(layer)
+    if len(chosen) < limit:
+        for layer in unique:
+            if layer not in chosen:
+                chosen.append(layer)
+            if len(chosen) >= limit:
+                break
+    return sorted(chosen)
+
+
+def _impact_label(genre: str, row_norm: float) -> str:
+    if genre == "拒否・安全定型" or row_norm > 2.5:
+        return "high"
+    if row_norm > 1.0:
+        return "medium"
+    return "low"
+
+
+def map_experts(gf: GGUFFile | None, mm: mmap.mmap) -> tuple[list[ExpertCell], ExpertAnalysisSummary]:
+    if gf is None:
+        return [], ExpertAnalysisSummary()
+    gate_pattern = re.compile(r"ffn_gate_inp(?:_shexp)?\.weight$")
+    gates: list[tuple[int, TensorInfo]] = []
+    for tensor in gf.tensors:
+        if not gate_pattern.search(tensor.name):
+            continue
+        layer_m = re.search(r"blk\.(\d+)", tensor.name)
+        layer = int(layer_m.group(1)) if layer_m else 0
+        gates.append((layer, tensor))
+    selected = set(_sample_layers([layer for layer, _tensor in gates]))
+    gates.sort(key=lambda item: (item[0], item[1].name))
+
+    cells: list[ExpertCell] = []
+    per_layer: dict[int, int] = {}
+    dist: dict[str, int] = {g: 0 for g in GENRES}
+    for layer, tensor in gates:
+        if layer not in selected or len(cells) >= _MAX_EXPERT_CELLS:
+            continue
+        room = _MAX_EXPERTS_PER_LAYER - per_layer.get(layer, 0)
+        if room <= 0:
+            continue
+        need = _gate_prefix_bytes(tensor)
+        if need is None:
+            continue
+        raw = gf.read_tensor_prefix(mm, tensor, need)
+        if raw is None:
+            continue
+        rows = _expert_vectors(tensor, raw)
+        if not rows:
+            continue
+        hidden = int(tensor.shape[0])
+        anchors = [_anchor_vector(hidden, gi) for gi in range(len(GENRES))]
+        mean_row = [sum(row[j] for row in rows) / len(rows) for j in range(hidden)]
+        mean_norm = row_l2_norm(mean_row) + 1e-9
+        base = per_layer.get(layer, 0)
+        for offset, row in enumerate(rows[:room]):
+            idx = base + offset
+            if len(cells) >= _MAX_EXPERT_CELLS:
+                break
+            row_norm = row_l2_norm(row)
+            raw_scores = [_dot(row, anchor) / (row_norm * row_l2_norm(anchor) + 1e-9) for anchor in anchors]
+            norm_scores = {GENRES[i]: round((raw_scores[i] + 1.0) / 2.0, 3) for i in range(len(GENRES))}
+            best_i = max(range(len(raw_scores)), key=lambda i: raw_scores[i])
+            best_genre = GENRES[best_i]
+            dist[best_genre] = dist.get(best_genre, 0) + 1
+            overlap = round(abs(_dot(row, mean_row)) / (row_norm * mean_norm + 1e-9), 3)
+            impact = _impact_label(best_genre, row_norm)
+            cells.append(
+                ExpertCell(
+                    layer=layer,
+                    expert_index=idx,
+                    genre=best_genre,
+                    confidence=round(norm_scores[best_genre], 3),
+                    modified=False,
+                    quant_type=tensor.type_name,
+                    router_norm=round(row_norm, 3),
+                    genre_scores=norm_scores,
+                    shared_overlap=overlap,
+                    blake2b_status="unverified",
+                    output_impact=impact,
+                    block_id="blocks",
+                    anchor_tokens=list(GENRE_ANCHOR_TOKENS.get(best_genre, ())),
+                )
+            )
+            per_layer[layer] = per_layer.get(layer, 0) + 1
+
+    summary = ExpertAnalysisSummary(
+        total_experts=len(cells),
+        modified_count=sum(1 for cell in cells if cell.modified),
+        sampled_layers=sorted(per_layer),
+        router_entropy=_shannon_entropy(dist),
+        genre_distribution=dist,
+        high_impact_count=sum(1 for cell in cells if cell.output_impact == "high"),
+    )
+    return cells, summary

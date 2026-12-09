@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="ja" data-mockup-src="mockup.html" data-mockup-mode="iframe">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設計ボード — LLM-DNA v0.5.0</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1419;
+    --surface: #1a2332;
+    --surface2: #243044;
+    --border: rgba(148, 163, 184, 0.25);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --pk: #fbbf24;
+    --fk: #34d399;
+    --radius: 12px;
+    --mono: "JetBrains Mono", Consolas, monospace;
+    color-scheme: dark;
+  }
+  :root.light {
+    --bg: #f1f5f9;
+    --surface: #ffffff;
+    --surface2: #e2e8f0;
+    --border: rgba(71, 85, 105, 0.2);
+    --text: #0f172a;
+    --muted: #64748b;
+    --accent: #0284c7;
+    --accent2: #7c3aed;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: Inter, "Yu Gothic UI", Meiryo, sans-serif; font-size: 14px; line-height: 1.5; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+  header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+  header .sub { color: var(--muted); font-size: 0.85rem; }
+  header .spacer { flex: 1; }
+  .hdr-btn { background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 8px; min-width: 34px; height: 32px; cursor: pointer; }
+  .hdr-btn:hover { border-color: var(--accent); }
+  nav.views { display: flex; gap: 4px; padding: 8px 16px; background: var(--surface);
+    border-bottom: 1px solid var(--border); }
+  nav.views button { background: transparent; border: 1px solid transparent; color: var(--muted);
+    padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  nav.views button.active { background: var(--surface2); color: var(--text); border-color: var(--border); }
+  nav.views button.active { box-shadow: inset 0 -2px 0 var(--accent); }
+  .panel { display: none; min-height: calc(100vh - 110px); }
+  .panel.active { display: block; }
+  #panel-screen iframe { width: 100%; height: calc(100vh - 110px); border: 0; background: #000; }
+  #panel-screen .m3e-link { padding: 24px; }
+  #panel-screen .m3e-link a { color: var(--accent); font-weight: 600; }
+  .diagram-wrap { padding: 16px; overflow: auto; }
+  .diagram-meta { max-width: 960px; margin: 0 auto 12px; color: var(--muted); font-size: 0.85rem; }
+  svg.diagram { display: block; margin: 0 auto; background: var(--surface); border-radius: var(--radius);
+    border: 1px solid var(--border); box-shadow: 0 8px 32px rgba(0,0,0,0.25); }
+  .entity-box { fill: var(--surface2); stroke: var(--border); stroke-width: 1.5; }
+  .entity-title { fill: var(--text); font-weight: 700; font-size: 13px; font-family: Inter, sans-serif; }
+  .entity-sub { fill: var(--muted); font-size: 11px; font-family: Inter, sans-serif; }
+  .attr-row { font-size: 11px; font-family: var(--mono); fill: var(--text); }
+  .attr-pk { fill: var(--pk); font-weight: 700; }
+  .attr-fk { fill: var(--fk); }
+  .rel-line { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .rel-label { fill: var(--muted); font-size: 10px; }
+  .crow { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+  .concept-node { fill: var(--surface2); stroke: var(--accent2); stroke-width: 2; }
+  .concept-text { fill: var(--text); font-size: 14px; font-weight: 600; }
+  .concept-desc { fill: var(--muted); font-size: 11px; }
+  .mapping-table { width: 100%; max-width: 960px; margin: 16px auto; border-collapse: collapse; }
+  .mapping-table th, .mapping-table td { border: 1px solid var(--border); padding: 8px 12px; text-align: left; }
+  .mapping-table th { background: var(--surface2); }
+  .err { color: #f87171; padding: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="board-title">設計ボード</h1>
+    <div class="sub" id="board-sub">画面 / 概念図 / ER図 — 同一 domain-model から描画</div>
+  </div>
+  <span class="spacer"></span>
+  <button type="button" class="hdr-btn" id="theme-toggle" title="ライト/ダーク">🌙</button>
+</header>
+<nav class="views" role="tablist">
+  <button type="button" class="active" data-view="screen" role="tab">画面</button>
+  <button type="button" data-view="concept" role="tab">概念図</button>
+  <button type="button" data-view="er" role="tab">ER図</button>
+</nav>
+
+<section id="panel-screen" class="panel active" role="tabpanel">
+  <div id="screen-iframe-host"></div>
+</section>
+<section id="panel-concept" class="panel" role="tabpanel">
+  <div class="diagram-wrap">
+    <p class="diagram-meta">業務オブジェクトと関係（論理テーブル名ではなく概念ラベル）</p>
+    <div id="concept-host"></div>
+    <table class="mapping-table" id="ui-mapping-table" hidden>
+      <thead><tr><th>関係</th><th>カーディナリティ</th><th>UI パターン</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+<section id="panel-er" class="panel" role="tabpanel">
+  <div class="diagram-wrap">
+    <p class="diagram-meta">論理 ER — PK / FK / 必須。物理型は永続化方式確定後。</p>
+    <div id="er-host"></div>
+  </div>
+</section>
+
+<script type="application/json" id="domain-model">
+{
+  "meta": {
+    "title": "LLM-DNA v0.5.0（単独EXE dist/LLM-DNA.exe ＋ /models 外部配置）",
+    "tool": "LLM-DNA",
+    "version": "0.5.0",
+    "updated": "2026-12-09",
+    "fixture": "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S (synthetic fixture)",
+    "notes": "概念図・論理 ER・画面モックの単一正本。5軸独立＋DNA鑑定＋高度エキスパート分析＋サイドパネル セキュリティ検査＋層別差分・2モデル静的比較。"
+  },
+  "entities": [
+    {
+      "id": "model_file",
+      "label": "ModelFile",
+      "conceptLabel": "モデルファイル",
+      "description": "読み取り専用ハンドルとシャード束ね（例: Qwen3.8FN 2-of-2）",
+      "layout": { "x": 40, "y": 50 },
+      "attributes": [
+        { "name": "file_id", "label": "ファイルID", "pk": true, "required": true },
+        { "name": "format", "label": "形式 (GGUF/safetensors)", "required": true, "ui": ["mockup.html#meta-format"] },
+        { "name": "shard_group", "label": "シャード構成", "required": false, "ui": ["mockup.html#meta-size"] },
+        { "name": "sha256_prefix", "label": "SHA-256 / blake2b", "required": true, "ui": ["mockup.html#meta-hash"] }
+      ]
+    },
+    {
+      "id": "inspection_job",
+      "label": "InspectionJob",
+      "conceptLabel": "検査ジョブ",
+      "description": "完全非実行・原本不変検証付きの DNA 分析 1 回分",
+      "layout": { "x": 340, "y": 50 },
+      "attributes": [
+        { "name": "job_id", "label": "ジョブID", "pk": true, "required": true },
+        { "name": "file_id", "label": "ファイルID", "fk": "model_file.file_id", "required": true },
+        { "name": "status", "label": "状態 (completed/partial/failed)", "required": true, "ui": ["mockup.html#job-status"] },
+        { "name": "unchanged", "label": "原本不変フラグ", "required": true }
+      ]
+    },
+    {
+      "id": "five_axis",
+      "label": "FiveAxisReport",
+      "conceptLabel": "5軸レポート",
+      "description": "単一危険度％へ畳まない直交 5 軸判定",
+      "layout": { "x": 660, "y": 50 },
+      "attributes": [
+        { "name": "report_id", "label": "レポートID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "coverage", "label": "検査範囲", "required": true, "ui": ["mockup.html#axis-grid"] },
+        { "name": "security_assessment", "label": "安全性兆候", "required": true },
+        { "name": "lineage_identification", "label": "系統・派生", "required": true },
+        { "name": "patch_findings", "label": "改造・パッチ", "required": true }
+      ]
+    },
+    {
+      "id": "security_finding",
+      "label": "SecurityFinding",
+      "conceptLabel": "セキュリティ検査項目",
+      "description": "無検閲・追加層・追加パッチ・出力改変層・非実行ガードの構造化判定",
+      "layout": { "x": 40, "y": 270 },
+      "attributes": [
+        { "name": "finding_id", "label": "検出ID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "category", "label": "種別 (無検閲/追加層/パッチ/出力改変)", "required": true, "ui": ["mockup.html#sidebar-sec-card"] },
+        { "name": "status", "label": "判定 (detected/warning/clean)", "required": true, "ui": ["mockup.html#sidebar-sec-card"] },
+        { "name": "affected_layers", "label": "影響層範囲", "required": false },
+        { "name": "affected_tensors", "label": "影響テンソル", "required": false }
+      ]
+    },
+    {
+      "id": "dna_candidate",
+      "label": "DnaCandidate",
+      "conceptLabel": "DNA鑑定候補",
+      "description": "どのモデルに何％近いかの Top-N 鑑定ランキングと組成内訳",
+      "layout": { "x": 660, "y": 270 },
+      "attributes": [
+        { "name": "candidate_id", "label": "候補ID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "model_id", "label": "基準モデル名", "required": true, "ui": ["mockup.html#dna-summary-card"] },
+        { "name": "similarity_pct", "label": "一致 / 類似度 (%)", "required": true, "ui": ["mockup.html#dna-summary-card"] },
+        { "name": "method", "label": "算出根拠 (blake2b/構造/Theta)", "required": true }
+      ]
+    },
+    {
+      "id": "block_flow",
+      "label": "BlockFlowNode",
+      "conceptLabel": "アーキテクチャブロック",
+      "description": "中央データフロー図の層・機能ブロック（GDN / QSA / MoE / PLE / MTP）",
+      "layout": { "x": 340, "y": 270 },
+      "attributes": [
+        { "name": "node_id", "label": "ブロックID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "block_type", "label": "種別 (embd/ple/gdn/qsa/moe/head/mtp)", "required": true },
+        { "name": "layer_span", "label": "対象層範囲", "required": true, "ui": ["mockup.html#center-pane"] },
+        { "name": "badges", "label": "検出バッジ", "required": false }
+      ]
+    },
+    {
+      "id": "expert_cell",
+      "label": "ExpertCell",
+      "conceptLabel": "MoE エキスパート詳細",
+      "description": "層×512エキスパート別の6ジャンル親和性・ルータノルム・改変有無・出力影響度",
+      "layout": { "x": 40, "y": 500 },
+      "attributes": [
+        { "name": "cell_id", "label": "セルID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "layer", "label": "層番号 (0-47)", "required": true },
+        { "name": "expert_index", "label": "エキスパート番号 (0-511)", "required": true, "ui": ["mockup.html#expert-minimap"] },
+        { "name": "genre_scores", "label": "6ジャンル親和スコア", "required": true },
+        { "name": "router_norm", "label": "ルータ行ノルム", "required": true },
+        { "name": "output_impact", "label": "出力影響度 (high/medium/low)", "required": true }
+      ]
+    },
+    {
+      "id": "theta_panel",
+      "label": "ThetaPanel",
+      "conceptLabel": "Theta 系統地図",
+      "description": "Gate C2（theta-1B / 5万モデル近傍）fail-closed 状態",
+      "layout": { "x": 660, "y": 500 },
+      "attributes": [
+        { "name": "panel_id", "label": "パネルID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "status", "label": "状態 (ready/skipped/unavailable)", "required": true },
+        { "name": "reason", "label": "閉じ理由", "required": false }
+      ]
+    },
+    {
+      "id": "layer_delta",
+      "label": "LayerDelta",
+      "conceptLabel": "層別差分・射影",
+      "description": "blk.<N> 単位の改変テンソル数・拒否方向射影（未計測は null）・差分スコア",
+      "layout": { "x": 340, "y": 500 },
+      "attributes": [
+        { "name": "delta_id", "label": "差分ID", "pk": true, "required": true },
+        { "name": "job_id", "label": "ジョブID", "fk": "inspection_job.job_id", "required": true },
+        { "name": "layer", "label": "層番号", "required": true },
+        { "name": "refusal_projection", "label": "拒否方向射影 (float|null)", "required": false },
+        { "name": "delta_score", "label": "差分スコア", "required": true }
+      ]
+    },
+    {
+      "id": "model_compare",
+      "label": "ModelCompare",
+      "conceptLabel": "2モデル静的比較",
+      "description": "2ファイル間の blake2b テンソル一致率・追加/削除層・出力改変差分",
+      "layout": { "x": 960, "y": 50 },
+      "attributes": [
+        { "name": "compare_id", "label": "比較ID", "pk": true, "required": true },
+        { "name": "file_a_id", "label": "比較元モデル", "fk": "model_file.file_id", "required": true },
+        { "name": "file_b_id", "label": "比較先モデル", "fk": "model_file.file_id", "required": true },
+        { "name": "similarity_pct", "label": "共通テンソル一致率 (%)", "required": true },
+        { "name": "added_in_b", "label": "B側追加テンソル", "required": false }
+      ]
+    }
+  ],
+  "relationships": [
+    { "id": "file_job", "from": "model_file", "to": "inspection_job", "cardinality": "1:N", "label": "静的解析", "conceptVerb": "検査対象になる" },
+    { "id": "file_compare", "from": "model_file", "to": "model_compare", "cardinality": "2:N", "label": "2モデル比較", "conceptVerb": "差分比較の対象になる" },
+    { "id": "job_report", "from": "inspection_job", "to": "five_axis", "cardinality": "1:1", "label": "5軸判定", "conceptVerb": "出力する" },
+    { "id": "job_sec", "from": "inspection_job", "to": "security_finding", "cardinality": "1:N", "label": "セキュリティ検査", "conceptVerb": "改変・安全兆候を検査する" },
+    { "id": "job_dna", "from": "inspection_job", "to": "dna_candidate", "cardinality": "1:N", "label": "DNA鑑定Top-N", "conceptVerb": "近縁モデルを鑑定する" },
+    { "id": "job_blocks", "from": "inspection_job", "to": "block_flow", "cardinality": "1:N", "label": "フロー描画", "conceptVerb": "構成する" },
+    { "id": "job_deltas", "from": "inspection_job", "to": "layer_delta", "cardinality": "1:N", "label": "層別差分", "conceptVerb": "層単位の差分を算出する" },
+    { "id": "job_experts", "from": "inspection_job", "to": "expert_cell", "cardinality": "1:N", "label": "詳細エキスパート分析", "conceptVerb": "静的配置・個別解析する" },
+    { "id": "job_theta", "from": "inspection_job", "to": "theta_panel", "cardinality": "0:1", "label": "潜在照合", "conceptVerb": "任意照合する" }
+  ],
+  "screens": [
+    {
+      "id": "inspector",
+      "label": "3ペイン DNA インスペクタ（v0.4.0 7ビュー本番実装済）",
+      "mockup": "mockup.html",
+      "description": "左サイドパネルにセキュリティ検査（無検閲/追加層/追加パッチ/出力改変）サマリ＆専用ビュー、中央に7ビュー（概要/アーキテクチャ/DNA鑑定/セキュリティ/高度MoE/レイヤー差分・2モデル比較/無検閲・言語パッチ）、右に5軸＆3タブ詳細ドロワー"
+    }
+  ],
+  "uiMapping": [
+    { "relationshipId": "job_sec", "pattern": "サイドパネル常設サマリ＋詳細検査ビュー", "ui": "左サイドパネル「🛡 セキュリティ検査」カード＆専用ビューで無検閲・追加層・追加パッチ・出力改変層を個別判定し該当ブロックへ遷移" },
+    { "relationshipId": "job_experts", "pattern": "層選択×4モード×個別エキスパート詳細", "ui": "512エキスパートを層切替・ジャンルフィルタし、各ブロッククリックで6ジャンル親和バー・ルータノルム・共有相関・出力影響度を表示" },
+    { "relationshipId": "job_dna", "pattern": "DNA組成バー＋Top-5鑑定表", "ui": "中央ペイン最上部常設カード＆左ナビ「DNA 鑑定（系統・近縁）」＋右ドロワー局所一致率" },
+    { "relationshipId": "job_report", "pattern": "5軸独立カード", "ui": "右ドロワー上段 — 単一危険度％に畳まず直交5軸＋job.statusを表示" },
+    { "relationshipId": "job_blocks", "pattern": "縦データフロー＋スパークライン", "ui": "中央ペイン — ブロック選択で右ドロワーのヒートマップ・局所DNA根拠が連動" }
+  ]
+}
+</script>
+
+<script>
+(function () {
+  const root = document.documentElement;
+  const mockupSrc = root.getAttribute("data-mockup-src") || "mockup.html";
+  const mockupMode = root.getAttribute("data-mockup-mode") || "iframe";
+  const m3eUrl = root.getAttribute("data-m3e-url") || "";
+
+  function loadModel() {
+    const el = document.getElementById("domain-model");
+    if (!el || !el.textContent.trim()) throw new Error("domain-model JSON が空です");
+    return JSON.parse(el.textContent);
+  }
+
+  function entityBoxHeight(ent) {
+    return 36 + (ent.attributes || []).length * 18 + 12;
+  }
+  function entityBoxWidth() { return 220; }
+
+  function parseCardinality(card) {
+    const c = (card || "1:N").toUpperCase();
+    if (c === "1:1") return { from: "1", to: "1" };
+    if (c === "0:1" || c === "0..1:1") return { from: "0..1", to: "1" };
+    if (c === "1:0..1") return { from: "1", to: "0..1" };
+    if (c === "N:M" || c === "M:N") return { from: "N", to: "M" };
+    return { from: "1", to: "N" };
+  }
+
+  function renderER(model) {
+    const host = document.getElementById("er-host");
+    const entities = model.entities || [];
+    let maxX = 800, maxY = 500;
+    entities.forEach((e, i) => {
+      const ly = e.layout || { x: 60 + (i % 3) * 280, y: 80 + Math.floor(i / 3) * 220 };
+      e._layout = ly;
+      maxX = Math.max(maxX, ly.x + entityBoxWidth() + 40);
+      maxY = Math.max(maxY, ly.y + entityBoxHeight(e) + 40);
+    });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "diagram");
+    svg.setAttribute("width", String(maxX));
+    svg.setAttribute("height", String(maxY));
+    svg.setAttribute("viewBox", "0 0 " + maxX + " " + maxY);
+
+    (model.relationships || []).forEach(rel => {
+      const fromE = entities.find(x => x.id === rel.from);
+      const toE = entities.find(x => x.id === rel.to);
+      if (!fromE || !toE) return;
+      const fw = entityBoxWidth(), fh = entityBoxHeight(fromE), tw = entityBoxWidth(), th = entityBoxHeight(toE);
+      const x1 = fromE._layout.x + fw;
+      const y1 = fromE._layout.y + fh / 2;
+      const x2 = toE._layout.x;
+      const y2 = toE._layout.y + th / 2;
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const mid = (x1 + x2) / 2;
+      path.setAttribute("d", "M" + x1 + "," + y1 + " C" + mid + "," + y1 + " " + mid + "," + y2 + " " + x2 + "," + y2);
+      path.setAttribute("class", "rel-line");
+      svg.appendChild(path);
+      const card = parseCardinality(rel.cardinality);
+      const lbl = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      lbl.setAttribute("x", String(mid));
+      lbl.setAttribute("y", String((y1 + y2) / 2 - 8));
+      lbl.setAttribute("text-anchor", "middle");
+      lbl.setAttribute("class", "rel-label");
+      lbl.textContent = (rel.label || "") + " (" + rel.cardinality + ")";
+      svg.appendChild(lbl);
+    });
+
+    entities.forEach(ent => {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const x = ent._layout.x, y = ent._layout.y, w = entityBoxWidth(), h = entityBoxHeight(ent);
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", x); rect.setAttribute("y", y); rect.setAttribute("width", w); rect.setAttribute("height", h);
+      rect.setAttribute("rx", "8"); rect.setAttribute("class", "entity-box");
+      g.appendChild(rect);
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      title.setAttribute("x", x + 12); title.setAttribute("y", y + 22);
+      title.setAttribute("class", "entity-title");
+      title.textContent = ent.label;
+      g.appendChild(title);
+      (ent.attributes || []).forEach((a, idx) => {
+        const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        t.setAttribute("x", x + 12); t.setAttribute("y", y + 42 + idx * 18);
+        let cls = "attr-row";
+        if (a.pk) cls += " attr-pk";
+        else if (a.fk) cls += " attr-fk";
+        t.setAttribute("class", cls);
+        const prefix = a.pk ? "PK " : a.fk ? "FK " : a.required ? "* " : "  ";
+        t.textContent = prefix + a.name + (a.label ? " — " + a.label : "");
+        g.appendChild(t);
+      });
+      svg.appendChild(g);
+    });
+    host.innerHTML = "";
+    host.appendChild(svg);
+  }
+
+  function renderConcept(model) {
+    const host = document.getElementById("concept-host");
+    const entities = model.entities || [];
+    let maxX = 720, maxY = 420;
+    entities.forEach((e, i) => {
+      const ly = e.layout || { x: 80 + (i % 2) * 320, y: 100 + Math.floor(i / 2) * 160 };
+      e._clayout = ly;
+      maxX = Math.max(maxX, ly.x + 200);
+      maxY = Math.max(maxY, ly.y + 100);
+    });
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", "diagram");
+    svg.setAttribute("width", String(maxX));
+    svg.setAttribute("height", String(maxY));
+
+    (model.relationships || []).forEach(rel => {
+      const fromE = entities.find(x => x.id === rel.from);
+      const toE = entities.find(x => x.id === rel.to);
+      if (!fromE || !toE) return;
+      const x1 = fromE._clayout.x + 180, y1 = fromE._clayout.y + 40;
+      const x2 = toE._clayout.x, y2 = toE._clayout.y + 40;
+      const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      line.setAttribute("x1", x1); line.setAttribute("y1", y1);
+      line.setAttribute("x2", x2); line.setAttribute("y2", y2);
+      line.setAttribute("class", "rel-line");
+      svg.appendChild(line);
+      const verb = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      verb.setAttribute("x", (x1 + x2) / 2); verb.setAttribute("y", (y1 + y2) / 2 - 6);
+      verb.setAttribute("text-anchor", "middle");
+      verb.setAttribute("class", "rel-label");
+      verb.textContent = rel.conceptVerb || rel.label || rel.cardinality;
+      svg.appendChild(verb);
+    });
+
+    entities.forEach(ent => {
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      const x = ent._clayout.x, y = ent._clayout.y;
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      rect.setAttribute("x", x); rect.setAttribute("y", y); rect.setAttribute("width", "180"); rect.setAttribute("height", "72");
+      rect.setAttribute("rx", "12"); rect.setAttribute("class", "concept-node");
+      g.appendChild(rect);
+      const t1 = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t1.setAttribute("x", x + 16); t1.setAttribute("y", y + 28);
+      t1.setAttribute("class", "concept-text");
+      t1.textContent = ent.conceptLabel || ent.label;
+      g.appendChild(t1);
+      const t2 = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      t2.setAttribute("x", x + 16); t2.setAttribute("y", y + 48);
+      t2.setAttribute("class", "concept-desc");
+      t2.textContent = (ent.description || "").slice(0, 40);
+      g.appendChild(t2);
+      svg.appendChild(g);
+    });
+    host.innerHTML = "";
+    host.appendChild(svg);
+
+    const map = model.uiMapping || [];
+    const table = document.getElementById("ui-mapping-table");
+    const tbody = table.querySelector("tbody");
+    tbody.innerHTML = "";
+    if (map.length) {
+      table.hidden = false;
+      map.forEach(row => {
+        const rel = (model.relationships || []).find(r => r.id === row.relationshipId);
+        const tr = document.createElement("tr");
+        tr.innerHTML = "<td>" + (rel ? rel.label : row.relationshipId) + "</td><td>" +
+          (rel ? rel.cardinality : "—") + "</td><td>" + (row.ui || row.pattern || "") + "</td>";
+        tbody.appendChild(tr);
+      });
+    } else {
+      table.hidden = true;
+    }
+  }
+
+  function setupScreen() {
+    const host = document.getElementById("screen-iframe-host");
+    host.innerHTML = "";
+    if (mockupMode === "m3e" && m3eUrl) {
+      const div = document.createElement("div");
+      div.className = "m3e-link";
+      div.innerHTML = "<p>アプリモック（M3E Canvas）:</p><p><a href=\"" + m3eUrl + "\" target=\"blank\" rel=\"noopener\">" + m3eUrl + "</a></p>";
+      host.appendChild(div);
+      return;
+    }
+    const iframe = document.createElement("iframe");
+    iframe.title = "画面モック";
+    iframe.src = mockupSrc;
+    host.appendChild(iframe);
+  }
+
+  function setupTabs() {
+    const buttons = document.querySelectorAll("nav.views button");
+    const panels = document.querySelectorAll(".panel");
+    buttons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        const view = btn.getAttribute("data-view");
+        buttons.forEach(b => b.classList.toggle("active", b === btn));
+        panels.forEach(p => p.classList.toggle("active", p.id === "panel-" + view));
+      });
+    });
+  }
+
+  function setupTheme() {
+    const btn = document.getElementById("theme-toggle");
+    btn.addEventListener("click", () => {
+      const light = root.classList.toggle("light");
+      btn.textContent = light ? "☀" : "🌙";
+    });
+  }
+
+  try {
+    const model = loadModel();
+    if (model.meta && model.meta.title) {
+      document.getElementById("board-title").textContent = model.meta.title;
+      document.title = "設計ボード — " + model.meta.title;
+    }
+    setupScreen();
+    renderConcept(model);
+    renderER(model);
+    setupTabs();
+    setupTheme();
+  } catch (e) {
+    document.body.innerHTML = "<p class=\"err\">設計ボードの読み込みに失敗: " + e.message + "</p>";
+  }
+})();
+</script>
+</body>
+</html>

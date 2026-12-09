@@ -1,0 +1,298 @@
+from __future__ import annotations
+
+import argparse
+import ctypes
+import os
+import socket
+import sys
+import threading
+import time
+import traceback
+import urllib.request
+import webbrowser
+
+# 入力ファイル起因の失敗。トレースバックではなく 1 行で返す。
+_EXIT_INPUT_ERROR = 2
+# preferred に加え preferred+1 .. preferred+34。
+_PORT_SCAN_SPAN = 35
+_PORT_MAX = 65535
+
+
+def _port_arg(text: str) -> int:
+    """argparse type: a TCP port in 1..65535 (0 would print an unusable URL)."""
+    port = int(text)
+    if not 1 <= port <= _PORT_MAX:
+        raise argparse.ArgumentTypeError(f"port must be 1-{_PORT_MAX}: {text}")
+    return port
+
+
+def _pick_free_port(preferred: int) -> int:
+    """Return ``preferred`` or the next free loopback port in a 35-wide window.
+
+    Args:
+        preferred: First port to try.
+
+    Returns:
+        A port that accepted a bind on ``127.0.0.1``.
+
+    Raises:
+        OSError: If every port in the window is busy or invalid.
+    """
+    last_error: OSError | None = None
+    # 65535 を超えると bind が OverflowError になるので窓を切り詰める。
+    last_port = min(preferred + _PORT_SCAN_SPAN - 1, _PORT_MAX)
+    for port in range(preferred, last_port + 1):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+                sock.bind(("127.0.0.1", port))
+        except OSError as exc:
+            last_error = exc
+            continue
+        return port
+    raise OSError(f"no free port in {preferred}..{last_port}") from last_error
+
+
+def _frozen_without_mode(args: argparse.Namespace) -> bool:
+    """True when a frozen EXE was started with no mode flag (double-click)."""
+    from llm_dna.paths import is_frozen
+
+    if not is_frozen():
+        return False
+    return not (args.version or args.analyze or args.compare or args.serve)
+
+
+def _notify_startup_error(args: argparse.Namespace, message: str) -> None:
+    """Surface a fatal startup error when launched via double-click."""
+    if not _frozen_without_mode(args):
+        return
+    # --noconsole EXE では stdin/stderr が存在しないため MessageBox で知らせる。
+    if sys.platform == "win32" and sys.stdin is None:
+        try:
+            ctypes.windll.user32.MessageBoxW(0, message, "LLM-DNA 起動エラー", 0x10)
+            return
+        except Exception:
+            return
+    try:
+        input("Enter で閉じます…")
+    except (EOFError, RuntimeError):
+        return
+
+
+_LOADING_HTML = """<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8" /><title>LLM-DNA</title>
+<style>
+body{margin:0;height:100vh;display:flex;align-items:center;justify-content:center;
+background:#080c14;color:#f1f5f9;font-family:"Segoe UI",system-ui,sans-serif;}
+.box{text-align:center;padding:28px 36px;border:1px solid rgba(0,212,255,.3);
+border-radius:12px;background:#0f172a;}
+h1{margin:0 0 8px;font-size:1.3rem;color:#00d4ff;letter-spacing:.04em;}
+p{margin:0;color:#94a3b8;font-size:.9rem;}
+</style></head>
+<body><div class="box"><h1>LLM-DNA</h1><p>静的解析エンジンを起動しています…</p></div></body>
+</html>"""
+
+
+def _wait_server_ready(url: str, timeout: float = 20.0) -> bool:
+    deadline = time.monotonic() + timeout
+    probe = f"{url.rstrip('/')}/api/version"
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(probe, timeout=0.5) as resp:
+                if resp.status == 200:
+                    return True
+        except Exception:
+            time.sleep(0.15)
+    return False
+
+
+def _serve_in_window(app, port: int, version: str) -> None:
+    """Host FastAPI in a background thread and show the UI in a native WebView2 window.
+
+    Closing the window automatically stops uvicorn and exits the process cleanly.
+    """
+    import uvicorn
+    import webview  # type: ignore
+
+    from llm_dna.broker.app import register_shutdown_hook
+
+    url = f"http://127.0.0.1:{port}/"
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, reload=False, log_config=None)
+    server = uvicorn.Server(config)
+    serving = threading.Thread(target=server.run, daemon=True)
+    serving.start()
+
+    window = webview.create_window(
+        f"LLM-DNA v{version}",
+        html=_LOADING_HTML,
+        width=1380,
+        height=860,
+        min_size=(960, 640),
+        background_color="#080c14",
+    )
+
+    def _request_close() -> None:
+        server.should_exit = True
+        try:
+            window.destroy()
+        except Exception:
+            pass
+
+    register_shutdown_hook(_request_close)
+
+    def _boot() -> None:
+        if _wait_server_ready(url):
+            window.load_url(url)
+        else:
+            window.load_html(
+                _LOADING_HTML.replace(
+                    "静的解析エンジンを起動しています…",
+                    "バックエンドの起動がタイムアウトしました。ウィンドウを閉じて再起動してください。",
+                )
+            )
+
+    started_ok = False
+    try:
+        # private_mode=True keeps dist/ clean without creating WebView2 cache folders beside the EXE.
+        webview.start(_boot, gui="edgechromium", private_mode=True)
+        started_ok = True
+    finally:
+        register_shutdown_hook(None)
+        server.should_exit = True
+        serving.join(timeout=2.0)
+    if started_ok:
+        # ウィンドウを閉じた時点で裏プロセスが絶対に残らないよう確実に終了する。
+        os._exit(0)
+
+
+def _serve(args: argparse.Namespace) -> None:
+    """Listen on loopback and open either the dedicated app window or browser."""
+    import uvicorn
+
+    from llm_dna.broker.app import app, register_shutdown_hook
+    from llm_dna.paths import ensure_models_dir
+    from llm_dna.version import __version__
+
+    try:
+        models = ensure_models_dir()
+        port = _pick_free_port(args.port)
+    except OSError as exc:
+        msg = f"llm-dna: serve failed: {exc}"
+        print(msg, file=sys.stderr)
+        _notify_startup_error(args, msg)
+        raise SystemExit(1) from exc
+
+    url = f"http://127.0.0.1:{port}/"
+    print(f"LLM-DNA v{__version__}")
+    print(f"URL: {url}")
+    print(f"Models dir: {models}")
+
+    use_window = (not args.no_browser) and (not args.browser)
+    if use_window:
+        try:
+            _serve_in_window(app, port, __version__)
+            return
+        except Exception as exc:
+            # WebView2 ランタイム欠損などの環境のみ外部ブラウザへフォールバック。
+            print(f"llm-dna: window mode unavailable ({exc}); falling back to browser", file=sys.stderr)
+
+    if not args.no_browser:
+        timer = threading.Timer(0.8, webbrowser.open, args=(url,))
+        timer.daemon = True
+        timer.start()
+    config = uvicorn.Config(app, host="127.0.0.1", port=port, reload=False, log_config=None)
+    server = uvicorn.Server(config)
+    register_shutdown_hook(lambda: setattr(server, "should_exit", True))
+    try:
+        server.run()
+    finally:
+        register_shutdown_hook(None)
+
+
+def _configure_utf8_stdio() -> None:
+    # --noconsole EXE では sys.stdout / sys.stderr が None。print や logger が落ちないよう devnull を張る。
+    if sys.stdout is None:
+        sys.stdout = open(os.devnull, "w", encoding="utf-8")
+    if sys.stderr is None:
+        sys.stderr = open(os.devnull, "w", encoding="utf-8")
+    for stream in (sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            try:
+                reconf(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
+def main() -> None:
+    _configure_utf8_stdio()
+    parser = argparse.ArgumentParser(prog="llm-dna")
+    parser.add_argument("--version", action="store_true")
+    parser.add_argument("--serve", action="store_true", help="Start FastAPI broker")
+    parser.add_argument("--port", type=_port_arg, default=8765)
+    parser.add_argument(
+        "--no-browser",
+        action="store_true",
+        help="Run headless without opening the app window or browser",
+    )
+    parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="Open in the external default web browser instead of the app window",
+    )
+    parser.add_argument("--analyze", metavar="PATH", help="Run one-shot static analysis")
+    parser.add_argument(
+        "--compare",
+        nargs=2,
+        metavar=("PATH_A", "PATH_B"),
+        help="Compare two model files and print ModelCompareResult JSON",
+    )
+    args = parser.parse_args()
+    if args.version:
+        from llm_dna.version import __version__
+
+        print(__version__)
+        return
+    if args.analyze:
+        from llm_dna.paths import resolve_model_path
+        from llm_dna.scan.pipeline import analyze_path
+        import json
+
+        try:
+            target = resolve_model_path(args.analyze)
+            report = analyze_path(str(target))
+        except (ValueError, OSError) as exc:
+            print(f"llm-dna: analyze failed: {exc}", file=sys.stderr)
+            raise SystemExit(_EXIT_INPUT_ERROR) from exc
+        print(json.dumps(report.model_dump(), indent=2, ensure_ascii=False))
+        return
+    if args.compare:
+        from llm_dna.paths import resolve_model_path
+        from llm_dna.scan.compare import compare_models
+        import json
+
+        path_a, path_b = args.compare
+        try:
+            res_a = resolve_model_path(path_a)
+            res_b = resolve_model_path(path_b)
+            result = compare_models(str(res_a), str(res_b))
+        except (ValueError, OSError) as exc:
+            print(f"llm-dna: compare failed: {exc}", file=sys.stderr)
+            raise SystemExit(_EXIT_INPUT_ERROR) from exc
+        print(json.dumps(result.model_dump(), indent=2, ensure_ascii=False))
+        return
+    if args.serve or _frozen_without_mode(args):
+        try:
+            _serve(args)
+        except SystemExit:
+            raise
+        except Exception as exc:
+            traceback.print_exc()
+            _notify_startup_error(args, f"起動に失敗しました:\n{exc}")
+            raise SystemExit(1) from exc
+        return
+    parser.print_help()
+
+
+if __name__ == "__main__":
+    main()
