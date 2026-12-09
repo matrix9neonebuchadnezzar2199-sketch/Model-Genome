@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>2026-12-10 開発日記 - Model-Genome (LLM-DNA)</title>
+<style>
+:root {
+  --gh-canvas: #0d1117;
+  --gh-canvas-subtle: #161b22;
+  --gh-canvas-inset: #010409;
+  --gh-border: #30363d;
+  --gh-border-muted: #21262d;
+  --gh-fg: #e6edf3;
+  --gh-fg-muted: #8b949e;
+  --gh-fg-subtle: #6e7681;
+  --gh-accent: #58a6ff;
+  --gh-accent-emphasis: #1f6feb;
+  --gh-success: #3fb950;
+  --gh-attention: #d29922;
+  --gh-danger: #f85149;
+  --gh-done-bg: rgba(35, 134, 54, 0.15);
+  --gh-code-bg: #161b22;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body.diary.diary-v2 {
+  margin: 0;
+  padding: 32px 16px 64px;
+  max-width: 1012px;
+  margin-inline: auto;
+  background: var(--gh-canvas);
+  color: var(--gh-fg);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.gh-repo-header { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--gh-border); }
+.gh-repo-header .eyebrow { font-size: 12px; color: var(--gh-fg-muted); margin: 0 0 8px; }
+.gh-repo-header h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--gh-accent); }
+.gh-repo-header .subtitle { margin: 0 0 16px; color: var(--gh-fg-muted); font-size: 14px; }
+.gh-repo-header .header-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-label { display: inline-block; padding: 0 10px; font-size: 12px; font-weight: 500; line-height: 22px; border-radius: 2em; border: 1px solid transparent; white-space: nowrap; }
+.gh-label-scope { background: rgba(136, 87, 255, 0.15); color: #a371f7; border-color: rgba(163, 113, 247, 0.4); }
+.gh-label-type { background: rgba(110, 118, 129, 0.2); color: var(--gh-fg-muted); border-color: var(--gh-border); }
+.gh-label-ok { background: rgba(63, 185, 80, 0.15); color: var(--gh-success); border-color: rgba(63, 185, 80, 0.4); }
+.gh-toc { margin-bottom: 24px; border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; background: var(--gh-canvas-subtle); }
+.gh-toc-title { margin: 0; padding: 12px 16px; font-size: 14px; font-weight: 600; background: var(--gh-border-muted); border-bottom: 1px solid var(--gh-border); color: var(--gh-fg); }
+.gh-toc table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gh-toc th { text-align: left; padding: 8px 16px; color: var(--gh-fg-muted); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--gh-border); background: var(--gh-canvas-subtle); }
+.gh-toc td { padding: 10px 16px; border-bottom: 1px solid var(--gh-border-muted); vertical-align: middle; }
+.gh-toc tr:last-child td { border-bottom: none; }
+.gh-toc td:first-child { font-family: ui-monospace, Consolas, monospace; color: var(--gh-fg-muted); white-space: nowrap; }
+.gh-entry { margin: 24px 0; padding: 20px; border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-canvas-subtle); }
+.gh-entry h2 { margin: 0 0 12px; padding-bottom: 8px; font-size: 20px; font-weight: 600; border-bottom: 1px solid var(--gh-border); color: var(--gh-fg); }
+.gh-entry-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; font-size: 12px; color: var(--gh-fg-muted); }
+.gh-entry h3 { margin: 20px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gh-fg-muted); }
+.gh-entry h3:first-of-type { margin-top: 0; }
+.gh-entry p { margin: 8px 0; }
+.gh-table-wrap { border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; margin: 12px 0; }
+.gh-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gh-table th { text-align: left; padding: 8px 12px; background: var(--gh-border-muted); color: var(--gh-fg-muted); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--gh-border); }
+.gh-table td { padding: 8px 12px; border-bottom: 1px solid var(--gh-border-muted); vertical-align: top; }
+.gh-table tr:last-child td { border-bottom: none; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 16px; background: var(--gh-canvas-inset); border: 1px solid var(--gh-border); border-radius: 6px; }
+.flow-box { padding: 8px 14px; background: var(--gh-canvas-subtle); border: 1px solid var(--gh-border); border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--gh-fg); }
+.flow-box.accent { border-color: var(--gh-accent-emphasis); color: var(--gh-accent); }
+.flow-box.done { border-color: var(--gh-success); background: var(--gh-done-bg); color: var(--gh-success); }
+.flow-arrow { color: var(--gh-fg-subtle); font-size: 16px; user-select: none; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; background: var(--gh-code-bg); border: 1px solid var(--gh-border); border-radius: 4px; color: var(--gh-fg); }
+a { color: var(--gh-accent); text-decoration: none; }
+footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--gh-border); font-size: 12px; color: var(--gh-fg-subtle); text-align: center; }
+</style>
+</head>
+<body class="diary diary-v2">
+
+<header class="gh-repo-header">
+  <p class="eyebrow">Development Log / 2026-12-10</p>
+  <h1>Model-Genome (LLM-DNA)</h1>
+  <p class="subtitle">v1.1.5 — 実機ランタイム証跡（Debug Mode）に基づく潜在バグ・セキュリティ欠陥一括修正</p>
+  <div class="header-labels">
+    <span class="gh-label gh-label-type">dev</span>
+    <span class="gh-label gh-label-scope">Model-Genome v1.1.5</span>
+    <span class="gh-label gh-label-ok">verified</span>
+  </div>
+</header>
+
+<section class="gh-toc">
+  <h2 class="gh-toc-title">Timeline</h2>
+  <table>
+    <thead>
+      <tr><th>時刻</th><th>概要</th><th>種別</th><th>Status</th><th>詳細</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>08:48</td>
+        <td>Model-Genome v1.1.5 — Pickle/ZIP バイパス封鎖・マルチシャード統合・IQ4_NL＆BPE 語彙・無検閲プローブ校正・UI 終了修正</td>
+        <td><span class="gh-label gh-label-type">fix / security</span></td>
+        <td><span class="gh-label gh-label-ok">ok</span></td>
+        <td><a href="#entry-0848">#entry-0848</a></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<main>
+  <article class="gh-entry" id="entry-0848">
+    <h2>08:48 — Model-Genome v1.1.5（実機デバッグ証跡による潜在バグ一括修正）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.1.5</span>
+      <span class="gh-label gh-label-ok">pytest 177 / PROBE 28 / All_Status 26</span>
+    </div>
+
+    <h3>概要</h3>
+    <p>コード全量監査と Debug Mode の実機 NDJSON ログ比較（<code>run1</code> vs <code>post-fix</code>）を通じて、静的読解だけでは見えなかった深層バグを含む全項目を修正し、計装完全撤去のうえ <code>dist/Model-Genome.exe</code> v1.1.5 を再ビルドした。</p>
+
+    <div class="flow">
+      <div class="flow-box accent">全量静的監査 + 5仮設計装</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-box accent">Qwen4 実機 run1 ログ取得</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-box accent">IQ4_NL・BPE・ZIP 8B・軸/閾値修正</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-box done">実機 post-fix 証跡確認 &amp; 計装撤去</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-box done">EXE v1.1.5 ビルド &amp; Push</div>
+    </div>
+
+    <h3>変更ファイル</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>ファイル</th><th>変更要点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>llm_dna/guard/pickle_scan.py</code>, <code>llm_dna/scan/security.py</code></td>
+            <td>全危険 opcode 検査、<code>STOP</code> 後の連結 pickle 継続走査、protocol 0/1 判定、<code>head[:4] == b"PK\x03\x04"</code> 修正と PyTorch ZIP 内 <code>*.pkl</code> 走査、名前付き <code>tokenizer.chat_template.*</code> 検査。</td>
+          </tr>
+          <tr>
+            <td><code>llm_dna/parsers/shard_set.py</code>（新規）, <code>gguf_shard.py</code>, <code>pipeline.py</code>, <code>dna_diff.py</code>, <code>compare.py</code>, <code>references/store.py</code></td>
+            <td>分割 GGUF を全工程で論理統合（全シャード境界検査・Stage 1/2 ハッシュ・比較・基準登録・欠損シャード検知時の <code>Coverage.partial</code>）。</td>
+          </tr>
+          <tr>
+            <td><code>llm_dna/scan/dequant.py</code>, <code>vocab_probe.py</code>, <code>patch_probes.py</code>, <code>expert_genre.py</code>, <code>security_audit.py</code>, <code>data/references/refusal_direction.json</code></td>
+            <td><code>IQ4_NL</code> 公式復号（<code>gguf-py</code> 誤差 0）、対応型テンソル優先選択、byte-level BPE 日本語復号、層間アンカーキャッシュ、GGUF <code>ne1</code> 出力空間ストライド読取、次元連動閾値 <code>min(0.02, 0.25*sqrt(2/(pi*d)))</code>、未計測時 <code>not_applicable</code>、標準テンソル正規表現の終端厳密化。</td>
+          </tr>
+          <tr>
+            <td><code>llm_dna/jsonstore.py</code>（新規）, <code>history.py</code>, <code>broker/app.py</code>, <code>paths.py</code>, <code>theta_adapter.py</code>, <code>cli.py</code>, <code>applog.py</code></td>
+            <td><code>NaN</code>/<code>Inf</code> JSON 安全化、Lock＋UUID <code>.tmp</code> 原子書込・破損退避、UNC パス拒否、Loopback <code>Host</code>/<code>Origin</code> 検証、CWD 除外 <code>.exe</code> 限定 Python 探索、Theta <code>stderr</code> 全量ドレイン＋タイムアウト、終了時 <code>faulthandler.disable()</code>。</td>
+          </tr>
+          <tr>
+            <td><code>web/app.js</code></td>
+            <td><code>setStatus</code> 実装による「⏻ 終了 → はい」復旧、空レポート時 Stage 2 ボタン非表示、削除/選択 API の <code>res.ok</code> 検証、<code>pollThetaDownload</code> 多重タイマー防止。</td>
+          </tr>
+          <tr>
+            <td><code>tests/test_v115_bugfixes.py</code>（新規 41件）, <code>TEST.py</code>（PROBE-28 &amp; PROBE-03 復元修正）, <code>scripts/user_story_catalog.py</code>（DNA-026）, <code>pyproject.toml</code>, <code>CHANGELOG.md</code>, <code>README*.md</code></td>
+            <td>v1.1.5 版上げ・新規 41 単体テスト・PROBE-28・DNA-026・日英 README 同期。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>設計判断</h3>
+    <p>高次元モデル（例: <code>d=2048</code>）ではランダム単位ベクトル間の期待 <code>|cos|</code> が <code>sqrt(2/(pi*d)) ≈ 0.0176</code> となるため、従来の固定閾値 <code>0.02</code> ではクリーンな実機 Qwen4 の 48 本中 44 本を無検閲と誤検知することが実機計測で判明した。期待値の 25%（<code>d=2048</code> で <code>0.0044</code>）を上限 <code>0.02</code> と併用することで、クリーンモデルの誤検知ゼロと拒否方向消去モデルの確実な検出を両立させた。</p>
+
+    <h3>検証</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>検証項目</th><th>結果</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>実機 before/after ログ比較（Qwen4-35B-A3B 36.24 GB 2シャード）</td>
+            <td><code>H-A</code>: <code>typeofSetStatus="function"</code> → <code>/api/shutdown</code> 到達 → <code>by_api=True</code> 自動終了、crash log 空。<br><code>H-B</code>: <code>probed: 0 → 48</code>（<code>embedding_delta</code>, 2048次元, 正常モデル clean）。<br><code>H-C</code>: <code>structural_fallback → vocab_embedding</code>（6ジャンル個別日本語/コード語彙一致）。<br><code>H-D</code>: <code>all_shard_tensors: 912</code>（全2シャード統合）。</td>
+          </tr>
+          <tr>
+            <td>静的検査・単体テスト・QA</td>
+            <td><code>uvx ruff check llm_dna</code> 0 errors / <code>node --check</code> 全 JS OK / <code>poll_job_harness.js</code> 7/7 / <code>pytest</code> <strong>177 passed</strong> / <code>TEST.py</code> <strong>PROBE-01〜28 OK</strong> / <code>run-user-story-tests.py</code> <strong>26/26 pass (fail 0)</strong>。</td>
+          </tr>
+          <tr>
+            <td><code>dist/Model-Genome.exe</code> v1.1.5 スモーク</td>
+            <td><code>34,281,837 bytes</code>、<code>--version</code> = <code>1.1.5</code>、<code>GET /api/version</code> = <code>1.1.5</code>、<code>POST /api/shutdown</code> <code>rc=0</code>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</main>
+
+<footer class="gh-footer">
+  <p>Cursor Dev Diary · style v2 (GitHub) · 2026-12-10</p>
+</footer>
+</body>
+</html>

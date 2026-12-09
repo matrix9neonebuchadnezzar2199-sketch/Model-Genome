@@ -2,6 +2,49 @@
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-10
+
+### Fixed
+
+- 終了ボタンが `setStatus` 未定義の `ReferenceError` で止まり、`/api/shutdown` が送られていなかった問題を修正。停止要求が拒否されたときは「終了しました」と表示せず再操作できるよう戻す
+- 拒否方向射影が GGUF の軸を取り違えていた問題を修正。残差書き戻し層（`attn_output` / `ssm_out` / `ffn_down[_exps|_shexp]`）は `shape = [n_in, n_embd]` で出力（残差）軸が `ne1` のため、行ストライドで列ブロックを読む `read_strided_columns` を追加し、`read_matrix_rows` も同じ意味に揃えた。`*_exps` の 3 次元テンソルは先頭エキスパートを計測
+- 固定閾値 `0.02` が高次元の正常モデルを全層「無検閲」と誤判定していた問題を修正。ランダム方向との `|cos|` 期待値 `√(2/πd)`（d=2048 で 0.0176）に対し `min(0.02, 0.25×√(2/πd))` を床とする。実機 Qwen4-35B-A3B は 48 本計測・平均 0.0175・誤検知 0（旧閾値なら 44/48 本が誤検知）
+- 計測できた残差テンソルが 0 本のとき、無検閲項目を `clean` ではなく `not_applicable` にする
+- `token_embd.weight` が未対応量子化（`IQ4_NL`）だと語彙プローブ全体が諦め、対応型の `output.weight`（`Q6_K`）を見ていなかった問題を修正。埋め込み → 出力ヘッドの順に「2 次元かつ復号可能」な最初のテンソルを選ぶ
+- byte-level BPE（`tokenizer.ggml.model = gpt2`、Qwen / Llama 3 系）の語彙を復号してから照合。日本語トークンがバイト置換文字列のままで一致しなかった。画面のアンカートークンも復号表示
+- 語彙照合は完全一致を優先し、正規化後に空になるトークンを除外、部分一致は 3 文字以上同士に限定（`so` / `ca` 等の断片が `sorry` / `cannot` に誤一致しない）
+- 分割 GGUF の第 2 シャード（`per_layer_token_embd.weight` 等、実機で約 11.5 GB）が全工程で未検査だった問題を修正（下記「マルチシャード統合」）
+- 系統鑑定の構成バーが先頭候補とは別モデルの内訳から描かれていた問題、および Stage 1 の予算で比較対象テンソルを読み残したまま `exact_base_match` と判定していた問題を修正（M3）
+- 0 要素テンソルが Stage 1 比較で常に `modified` になっていた問題を修正（M6）
+- ZIP 判定が 4 バイトのマジック `PK\x03\x04` を `head[:8]` と比較して常に不一致になり、PyTorch の `.pt`（ZIP 形式）を一度も検査していなかった問題を修正
+- `output_backdoor.weight` / `blk.0.attn_evil.weight` のような注入名が前方一致で標準テンソル扱いになっていた問題を修正。既知名を列挙し末尾を `.weight` 等で閉じた（M11）
+- 画面: 解析レポートが無いとき（初期表示・比較表示中・言語切替）に Stage 2 ボタンを出さない。Theta の選択/削除・履歴削除・基準削除で失敗応答のとき成功トーストを出さずエラーを表示。Theta ダウンロードの多重ポーリングと 404 後の無限ポーリングを停止
+
+### Security
+
+- Pickle 静的監査を全面改修（C1）。`GLOBAL` / `INST` / `STACK_GLOBAL`（直前の文字列とメモを追跡して解決）/ `EXT*` を PyTorch・NumPy 標準型の許可リストで照合し、許可外の呼び出し構築をすべて検出。危険モジュールはモジュール境界で判定（`os` が `container` / `cosine` に誤爆しない）。`STOP` 後の連結 pickle を末尾まで走査し、生ストレージ部はヒット扱いしない。protocol 0/1（PROTO 無し）と ZIP 内 `*.pkl`（上限 64 MiB・ディスク展開なし）も走査
+- 外部 Python の探索から CWD を排除（H6）。Windows の `shutil.which` は `path=` 指定でもカレントを先頭に足すため、空要素・`.`・相対・CWD を除いた絶対 PATH だけを `.exe` 限定で探す。`LLM_DNA_THETA_PYTHON` も絶対パスの実在ファイル（Windows は `.exe`）に限定
+- UNC / デバイスパス（`\\server\share`、`//server/share`、`\\?\UNC\`、`\\.\`）を拒否（M2）。`\\?\C:\` のローカル長パスは許可
+- 非ループバック `Host`（DNS リバインディング）を全リクエストで、別オリジン `Origin`（`null` 含む）を状態変更リクエストで 403 拒否（M2）
+- NaN / ±Inf を含む解析結果で API が HTTP 500 になっていた問題を修正（H2）。API 応答・Stage 2 ジョブ結果・履歴保存で非有限値を `null` にし、復号時に非有限値を含むブロックは捨てる
+
+### Changed
+
+- マルチシャード統合（H1）: 存在する全シャードを 1 モデルとして扱う。テンソル数・量子化構成・Stage 1 の 64 MiB ハッシュ予算・Stage 2 の 4 MiB ストリーム `blake2b`（分母は全シャード合計）・境界/重なり/未知型/`tokenizer.chat_template` と `tokenizer.chat_template.*` 検査・拒否射影・MoE ゲート・構成図・2 モデル比較・基準登録が全シャードを横断する。欠損シャードは notes と `metadata.missing_shards` に明記し、Stage 2 は `partial`（揃ったときだけ `full_tensors`）。欠損のある分割セットの基準登録は拒否。異常に大きい分割数（`-of-99999` 等）は分割扱いしない
+- 第 2 シャード単体指定時も、語彙・埋め込み・ゲート・残差を第 1 シャードから借りて計測する
+- `refusal_direction.json` に英日の拒否語彙（26 語）と承諾語彙（21 語）を追加し、実モデルで `embedding_delta` の拒否方向を構築（32 次元の `direction` は互換のため残す）
+- 履歴・基準 DB の保存をロック付き・UUID 一時ファイル・Windows `replace` 再試行に変更（M1）。壊れた JSON は `.corrupt-<日時>` に退避してから新規作成し、空で上書き消去しない。一時的な読込失敗は破損扱いしない
+- Theta ワーカーの stderr を EOF まで読み捨て末尾 64 KiB だけ保持（パイプ詰まりで固まらない）、ワーカー全体に 30 分のタイムアウト（H7）
+- WebView2 閉鎖・`/api/shutdown` 時に faulthandler を止め、無害な COM `0x80010108` が `model-genome-crash.log` に「致命的例外」として残らないようにした。`/api/shutdown` 連打時の `window.destroy()` は 1 回だけ
+- 層ジャンル推定のアンカーは hidden ごとに 1 回だけ計算（24 万語彙を層ごとに再走査しない）。正規化語彙も GGUF ごとにキャッシュ
+- PROBE-03 が同梱の `refusal_direction.json` を上書きしたまま残していたため、実行後に元へ戻すよう修正
+
+### Added
+
+- `IQ4_NL` の復号（`block_iq4_nl` 32 要素 / 18 B、`kvalues_iq4nl` テーブル）。gguf-py の参照実装と差 0 を確認
+- `llm_dna/parsers/shard_set.py`（分割 GGUF の論理ビュー）、`llm_dna/jsonstore.py`（ロック付き JSON 保存・NaN 除去）
+- 回帰テスト `tests/test_v115_bugfixes.py`（41 件）、能力プローブ PROBE-28、ユーザーストーリー DNA-026
+
 ## [1.1.4] - 2026-12-09
 
 ### Fixed

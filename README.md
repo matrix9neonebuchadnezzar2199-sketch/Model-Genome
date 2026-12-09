@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.4-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.4" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.5" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%20136%20%7C%20PROBE%2027%2F27-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20177%20%7C%20PROBE%2028%2F28-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
 </p>
 
 <p>
@@ -58,7 +58,7 @@
 | 4 | [ツールの仕組み（アーキテクチャ）](#architecture) | Mermaid 構成図・Stage 0/1/2・非実行ガード・Theta 実用化設計・3 ペイン 7 ビュー UI |
 | 5 | [使い方（Quickstart & Usage）](#usage) | Python 起動・単独 WebView2 EXE・CLI・Theta 導入手順・安全な終了方法 |
 | 6 | [環境変数・REST API リファレンス](#api-and-config) | 環境変数と全 25 エンドポイント仕様 |
-| 7 | [検証・品質保証（QA）](#verification) | `pytest` (136) / `PROBE-01〜27` / All_Status (25) / JS ハーネス |
+| 7 | [検証・品質保証（QA）](#verification) | `pytest` (177) / `PROBE-01〜28` / All_Status (26) / JS ハーネス |
 | 8 | [プロジェクト構成 & ドキュメント索引](#repo-layout) | ディレクトリツリー・設計書・開発日記への導線 |
 | 9 | [本家 Theta リンク・参考文献・謝辞](#theta-references) | Weight Space Labs 公式リンク・モデル・データセット・関連論文・BibTeX |
 | 10 | [制約・セキュリティポリシー・バージョン管理](#policy) | 静的推定の限界・運用制約・バージョン正本 |
@@ -111,9 +111,9 @@
 
 | フォーマット | Tier 1 静的検査 | 2 モデル比較 | Tier 2（Theta 128D） | 備考 |
 |---|:---:|:---:|:---:|---|
-| **`.gguf`**（単体・分割シャード） | ✅ フル対応 | ✅ Stage 1 / 2 | ⏭️ `skipped`（Tier 1 使用） | 第 2 シャード単体指定時も第 1 シャードから arch/量子化を自動補完。型表に無い最新・将来の量子化型もオフセット構造からブロック長を自律推論して解析を継続（切り詰め・改ざんは構造異常で停止） |
+| **`.gguf`**（単体・分割シャード） | ✅ フル対応 | ✅ Stage 1 / 2 | ⏭️ `skipped`（Tier 1 使用） | 全シャードを 1 モデルとして統合（テンソル数・量子化構成・`blake2b`・セキュリティ検査・プローブ）。第 2 シャード単体指定時も第 1 シャードから語彙・arch を補完し、欠損シャードがあれば Stage 2 は `partial`。型表に無い最新・将来の量子化型もオフセット構造からブロック長を自律推論して解析を継続（切り詰め・改ざんは構造異常で停止） |
 | **`.safetensors`**（本体・LoRA・Draft） | ✅ フル対応 | ✅ Stage 1 / 2 | ✅ **Stage 2 対応** | ヘッダ境界・重複オフセット・EOF 超過検証、<code>dflash2</code> 草案識別 |
-| **`.pt` / `.bin` / `.pth` / `.ckpt`** | 🛡 Pickle 静的監査 | — | — | `pickletools` による危険 `GLOBAL` / `REDUCE` 検知のみ（デシリアライズ厳禁） |
+| **`.pt` / `.bin` / `.pth` / `.ckpt`** | 🛡 Pickle 静的監査 | — | — | `pickletools` による静的監査のみ（デシリアライズ厳禁）。`GLOBAL` / `INST` / `STACK_GLOBAL` / `EXT*` を PyTorch・NumPy 標準型の許可リストで照合し、`STOP` 後の連結 pickle・protocol 0/1・ZIP 内 `*.pkl` まで走査 |
 | **破損 `.gguf.part`** | 🚨 異常検知 | — | — | `structure_anomaly` 判定時に DNA 誤フォールバックを自動中止 |
 
 ---
@@ -225,7 +225,7 @@ flowchart TB
 | Stage | 名称 | メモリ / 読込目安 | 所要時間目安 | 実行方式 | 処理内容 |
 |---:|---|---|---|---|---|
 | **Stage 0** | **Header Triage** | 数 MB | `< 0.2 s` | 同期 | フォーマット判定、GGUF/safetensors ヘッダ境界検査、分割シャード検出、破損 `.gguf.part` 検知、Jinja テンプレート監査、`controlvector` / `dflash2` 識別 |
-| **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | 同期（`/api/analyze`, `/api/compare`） | MoE ゲート部分デコード（`F32`/`BF16`/`F16`/`Q8_0`/`Q4_0`/`Q4_K`/`Q6_K`）・真語彙プローブ、残差層サンプル拒否射影、シャード合算 DNA 鑑定、2 モデル比較の 3 点シーク指紋（23 GB × 2 を約 2 秒・RSS 235 MB）。Theta はロードせず `ready` 待機 |
+| **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | 同期（`/api/analyze`, `/api/compare`） | MoE ゲート部分デコード（`F32`/`BF16`/`F16`/`Q8_0`/`Q4_0`/`IQ4_NL`/`Q4_K`/`Q6_K`）・真語彙プローブ、残差層サンプル拒否射影、シャード合算 DNA 鑑定、2 モデル比較の 3 点シーク指紋（23 GB × 2 を約 2 秒・RSS 235 MB）。Theta はロードせず `ready` 待機 |
 | **Stage 2** | **Deep Verify** | 4 MiB ストリーム / 64 MiB キャップ | 非同期（進捗＋キャンセル可） | 非同期ジョブ（`/api/jobs/deep-*`） | 単体解析・厳密比較とも **mmap を使わない 4 MiB ストリーミング全量 `blake2b`**（51 GB 走査時もワーキングセット増分 ~62 MiB・チャンク進捗＆即キャンセル）、および safetensors 対象時の **Theta 128D 近傍照合**。同時 1 本制限（実行中・`cancelling` 中は HTTP 409） |
 
 ### Theta 実用化エンジニアリング（`llm_dna/theta/worker.py` & `theta_adapter.py`）
@@ -428,13 +428,13 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 すべての変更は **ユニットテスト・能力プローブ・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス検証** の 4 層で検証されます。
 
 ```powershell
-# 1. ユニット & API 統合テスト（136 tests）
+# 1. ユニット & API 統合テスト（177 tests）
 python -m pytest -q
 
-# 2. 能力プローブ（PROBE-01〜27: 非実行・原本不変・MoE・比較・EXE 橋渡し・Stage 2 ストリーム＆ログ・Q2_0 検証・未知量子化型の自律推論・Q8_0/Q4_0 の ggml ブロック配置等）
+# 2. 能力プローブ（PROBE-01〜28: 非実行・原本不変・MoE・比較・EXE 橋渡し・Stage 2 ストリーム＆ログ・Q2_0 検証・未知量子化型の自律推論・Q8_0/Q4_0 の ggml ブロック配置・Pickle/ZIP バイパス阻止・分割 GGUF 統合・IQ4_NL・NaN 安全 JSON 等）
 python TEST.py
 
-# 3. All_Status ユーザーストーリー QA（DNA-001〜025）
+# 3. All_Status ユーザーストーリー QA（DNA-001〜026）
 python scripts/run-user-story-tests.py
 
 # 4. フロントエンド JS 構文 & ポーリングハーネス検証
@@ -469,10 +469,10 @@ LLM-DNA/
 ├── web/                # 3 ペイン 7 ビュー SF Cyber UI (index.html / styles.css / app.js / schematic.js / i18n.js)
 ├── data/references/    # 基準構造指紋 (fingerprints.json) & 拒否方向辞書 (refusal_direction.json)
 ├── scripts/            # build_exe.py / launcher.py / user_story_catalog.py / run-user-story-tests.py
-├── tests/              # pytest スイート (136 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
+├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
-├── TEST.py             # 能力プローブ (PROBE-01〜27)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.1.4`)
+├── TEST.py             # 能力プローブ (PROBE-01〜28)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.1.5`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -547,7 +547,7 @@ LLM-DNA/
 
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.1.4`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.1.5`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 
