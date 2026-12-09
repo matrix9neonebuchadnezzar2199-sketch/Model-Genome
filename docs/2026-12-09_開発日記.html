@@ -9,6 +9,21 @@ code { background: #eee; padding: 2px 4px; }
 </style>
 </head>
 <body class="diary">
+<h1>LLM-DNA v0.8.2（GitHub Private 保管 &amp; JP/EN README 刷新）</h1>
+<h3>概要</h3>
+<p><code>H:\CURSOR\LLM-DNA</code> に重み・PyInstaller 成果物除外の <code>.gitignore</code> を追加し、GitHub Private リポジトリ（<code>matrix9neonebuchadnezzar2199-sketch/LLM-DNA</code>）へ初期 push（<code>d2c0c22</code>）＋<code>.cursor/カタログ.html</code> の <code>repo</code> URL を同期。続いて <code>docs/assets/banner.svg</code>・日本語正本 <code>README.md</code>・完全対訳 <code>README.en.md</code> を新設し、HTML タグ／GitHub Alerts／明示アンカー目次／Mermaid 構成図・Weight Space Labs Theta 概要・Theta 単体では配布 LLM 解析に使えない 5 つの障壁とハイブリッド設計の経緯・Stage 0/1/2 と <code>worker.py</code> の仕組み・起動/EXE/CLI/Theta 導入手順・全 17 API・公式リンク＆BibTeX を整備（<code>1d2c712</code>）。</p>
+<h3>変更ファイル</h3>
+<ul>
+<li><code>.gitignore</code> / <code>models/.gitkeep</code></li>
+<li><code>docs/assets/banner.svg</code> / <code>README.md</code> / <code>README.en.md</code></li>
+<li><code>.cursor/カタログ.html</code>（<code>cursor-config</code> 側 <code>14daf9b</code>）</li>
+</ul>
+<h3>検証</h3>
+<ul>
+<li><code>xml.etree.ElementTree</code> で <code>banner.svg</code> XML 構文 OK</li>
+<li><code>README.md</code> / <code>README.en.md</code> とも明示アンカー 11 件・相対ファイルリンク 12 件すべて実在一致を確認</li>
+</ul>
+<hr />
 <h1>LLM-DNA v0.8.2</h1>
 <h3>概要（疑似系削除・サイドパネル折りたたみ時のはみ出し修正）</h3>
 <p>上部バーの試験疑似データ UI（<code>Qwen3.8FN疑似</code> / <code>SC117移植疑似</code> / <code>JAパッチ疑似</code>・<code>試験疑似データ</code> バッジ）およびバックエンド <code>GET /api/fixture/qwen38fn</code>・<code>build_qwen38fn_fixture</code>・<code>InspectionJobResult.is_fixture</code> を一括削除し、<code>TEST.py</code>・<code>tests/*</code>・<code>user_story_catalog.py</code> を実ファイル／合成 GGUF 検証へ統一。あわせて <code>web/styles.css</code> で <code>.nav-settings-btn</code> が <code>.layout.collapsed .brand h1, .layout.collapsed .version</code> のセレクタに割り込んでいた CSS 崩れを修正し、折りたたみ時はトグルボタン以外を完全に非表示・中央揃え・<code>overflow: hidden</code> 化して文字列はみ出しを解消。カタログ更新済み。</p>
