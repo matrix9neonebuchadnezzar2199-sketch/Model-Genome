@@ -60,6 +60,9 @@ _shutdown_hook: Callable[[], None] | None = None
 # testserver は starlette TestClient の既定 Host（公開 DNS では解決されない）。
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1", "testserver"})
 _STATE_CHANGING_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+# HTML フォームは独自ヘッダを付けられない。Origin が無い POST もここで落とす。
+_CLIENT_HEADER = "x-model-genome-request"
+_CLIENT_HEADER_VALUE = "1"
 
 
 class SafeJSONResponse(JSONResponse):
@@ -111,6 +114,9 @@ async def _loopback_guard(request: Request, call_next):
         if origin is not None and not _origin_allowed(origin, port):
             logger.warning("rejected cross-origin %s %s from Origin %r", request.method, request.url.path, origin)
             return JSONResponse({"detail": "cross-origin request rejected"}, status_code=403)
+        if request.headers.get(_CLIENT_HEADER) != _CLIENT_HEADER_VALUE:
+            logger.warning("rejected %s %s without %s", request.method, request.url.path, _CLIENT_HEADER)
+            return JSONResponse({"detail": "missing client header"}, status_code=403)
     return await call_next(request)
 
 

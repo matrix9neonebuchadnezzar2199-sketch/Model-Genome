@@ -53,7 +53,7 @@ def test_index_has_version_seven_views_and_drawer_tabs() -> None:
 
 def test_app_js_binds_version_views_and_drawer() -> None:
     script = _read("app.js")
-    assert 'fetch("/api/version")' in script
+    assert 'apiFetch("/api/version")' in script
     assert '$("app-version").textContent' in script
     assert 'raw.startsWith("v") ? raw : `v${raw}`' in script
     for view_id in _SEVEN_VIEWS:
@@ -62,7 +62,7 @@ def test_app_js_binds_version_views_and_drawer() -> None:
     for tab in _DRAWER_TABS:
         assert f'name !== "{tab}"' in script
     assert "function enrollCurrentModel" in script
-    assert 'fetch("/api/references/enroll"' in script
+    assert 'apiFetch("/api/references/enroll"' in script
     assert 'fetch("/api/settings/theta"' in script or "settings/theta" in script
     assert "ModelGenomeSchematic" in script or "schematicHooks" in script
 
@@ -76,7 +76,7 @@ def test_served_index_and_version_api() -> None:
         assert f'id="{view_id}"' in page.text
     script = client.get("/app.js")
     assert script.status_code == 200
-    assert 'fetch("/api/version")' in script.text
+    assert 'apiFetch("/api/version")' in script.text
     version = client.get("/api/version")
     assert version.status_code == 200
     raw = version.json()["version"]

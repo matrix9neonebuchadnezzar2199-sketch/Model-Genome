@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.4-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.4" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.5" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -277,6 +277,7 @@ cd Model-Genome
 
 # 必須依存をインストール
 pip install -e ".[dev]"
+# Wheel 単体でも web/ と data/references/ は同梱される（pyproject の force-include）
 
 # ネイティブ WebView2 ウィンドウで起動（既定ポート 8765、使用中なら 8799 まで自動探索）
 model-genome --serve --port 8765
@@ -384,6 +385,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 | `LLM_DNA_MODELS_DIR` | `<repo>/models`（EXE 時は `dist/models`） | モデル一覧・Theta 配置の既定ルートを上書き |
 | `LLM_DNA_THETA_CACHE` | （未設定） | Theta 探索先の最優先ディレクトリ（探索順: `LLM_DNA_THETA_CACHE` → `models_dir()` → `~/.cache/wsl-theta`） |
 | `LLM_DNA_THETA_PYTHON` | （未設定） | 凍結 EXE から `worker.py` を呼び出す外部 Python インタプリタ実行パスを明示指定 |
+| `MODEL_GENOME_DIALOG_DIR` | （未設定） | ファイル選択の初期フォルダ。`models/` に重みが無いときだけ使う |
 
 ### REST API 全 25 エンドポイント
 
@@ -425,7 +427,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 <a id="verification"></a>
 ## 7. 検証・品質保証（QA）
 
-すべての変更は **ユニットテスト・能力プローブ・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス検証** の 4 層で検証されます。
+すべての変更は **ユニットテスト・能力プローブ・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス検証** の 4 層で検証されます。Push / PR では `.github/workflows/ci.yml` が同じ検査と `ruff check` を実行します。
 
 ```powershell
 # 1. ユニット & API 統合テスト（177 tests）
@@ -472,7 +474,7 @@ Model-Genome/
 ├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
 ├── TEST.py             # 能力プローブ (PROBE-01〜28)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.4`)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.5`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -545,9 +547,12 @@ Model-Genome/
 > - **無検閲（Abliteration）・パッチ兆候** は構造的・幾何的根拠の提示を目的としており、実推論における完全な安全性や有害性の保証ではありません。
 > - **`.pt` / `.bin` 形式** はセキュリティ確保のため `pickletools` による静的オペコード監査のみを行い、テンソル内容のデシリアライズは一切実行しません。
 
+- **GGUF**: v2 と v3 を読む（テンソル数・KV 数はどちらも 64bit）。v1 は拒否する。
+- **状態変更 API**: `POST` / `PUT` / `PATCH` / `DELETE` はヘッダ `X-Model-Genome-Request: 1` が必要。HTML フォームからは送れない。`Origin` がある場合はループバックかつ同一ポートだけを通す。
+- **ライセンス**: リポジトリ直下の [`LICENSE`](LICENSE)。権利は保持したままで、再配布の許諾は書いていない。
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.4`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.5`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 

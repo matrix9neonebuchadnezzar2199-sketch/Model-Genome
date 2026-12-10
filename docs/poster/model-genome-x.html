@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<title>Model-Genome — 起動せずに、重みを読む</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1080px;
+    height: 1350px;
+    overflow: hidden;
+    background: #070b12;
+    color: #f1f5f9;
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+  }
+  .poster {
+    width: 1080px;
+    height: 1350px;
+    box-sizing: border-box;
+    padding: 48px 52px 40px;
+    background:
+      radial-gradient(900px 420px at 100% -10%, rgba(139, 92, 246, 0.22), transparent 60%),
+      radial-gradient(700px 380px at -10% 0%, rgba(0, 212, 255, 0.16), transparent 55%),
+      #070b12;
+    display: flex;
+    flex-direction: column;
+  }
+  .kicker {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 22px;
+    letter-spacing: 0.16em;
+    color: #00d4ff;
+    font-weight: 700;
+  }
+  .kicker span { color: #94a3b8; letter-spacing: 0.08em; font-weight: 650; }
+  h1, .lead, h2, p, .never b, .kicker {
+    word-break: keep-all;
+    line-break: strict;
+  }
+  h1 {
+    margin: 18px 0 0;
+    font-size: 68px;
+    line-height: 1.08;
+    font-weight: 750;
+    letter-spacing: -0.03em;
+  }
+  h1 em { font-style: normal; color: #00d4ff; }
+  .lead {
+    margin: 16px 0 0;
+    font-size: 28px;
+    line-height: 1.4;
+    color: #e2e8f0;
+  }
+  ol {
+    list-style: none;
+    margin: 26px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  li {
+    display: grid;
+    grid-template-columns: 78px 1fr;
+    column-gap: 8px;
+    align-items: start;
+    background: linear-gradient(180deg, rgba(20, 34, 58, 0.95), rgba(11, 19, 36, 0.95));
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    border-radius: 18px;
+    padding: 16px 22px 16px 16px;
+  }
+  .n {
+    font-size: 32px;
+    line-height: 1.15;
+    font-weight: 750;
+    color: #00d4ff;
+    padding-top: 2px;
+  }
+  li:nth-child(2) .n { color: #c4b5fd; }
+  li:nth-child(3) .n { color: #7dd3fc; }
+  li:nth-child(4) .n { color: #fb7185; }
+  li:nth-child(5) .n { color: #fbbf24; }
+  h2 {
+    margin: 0;
+    font-size: 34px;
+    line-height: 1.2;
+    font-weight: 750;
+  }
+  p {
+    margin: 6px 0 0;
+    grid-column: 2;
+    font-size: 26px;
+    line-height: 1.35;
+    color: #e2e8f0;
+  }
+  footer {
+    margin-top: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+    padding-top: 22px;
+  }
+  .never { display: flex; gap: 10px; flex-wrap: wrap; max-width: 760px; }
+  .never b {
+    display: inline-block;
+    font-size: 22px;
+    font-weight: 700;
+    color: #f8fafc;
+    background: rgba(0, 212, 255, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.4);
+    border-radius: 999px;
+    padding: 8px 14px;
+  }
+  .brand { text-align: right; font-size: 26px; font-weight: 750; line-height: 1.15; }
+  .brand small {
+    display: block;
+    margin-top: 6px;
+    font-size: 16px;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+    color: #94a3b8;
+  }
+</style>
+</head>
+<body>
+  <article class="poster">
+    <div class="kicker">MODEL-GENOME <span>起動しない静的検査</span></div>
+    <h1>起動せずに、<br /><em>重みを読む。</em></h1>
+    <p class="lead">配布された LLM は実行しない。<br />ヘッダ、テンソル、量子化、バイトだけを、項目ごとに出す。</p>
+    <ol>
+      <li>
+        <div class="n">01</div>
+        <h2>形式と構成</h2>
+        <p>GGUF の分割、safetensors、LoRA。層の地図、量子化、壊れた途中ファイル。</p>
+      </li>
+      <li>
+        <div class="n">02</div>
+        <h2>DNA（系統）</h2>
+        <p>名前、形、量子化、ハッシュを基準指紋と比べ、どの構造に近いかを出す。</p>
+      </li>
+      <li>
+        <div class="n">03</div>
+        <h2>2ファイルの差分</h2>
+        <p>同名テンソルのバイトが同じか。量子化が違うと、ほぼ全部が不一致になる。</p>
+      </li>
+      <li>
+        <div class="n">04</div>
+        <h2>セキュリティ</h2>
+        <p>追加された層、LoRA、出力ヘッド、危険な pickle、拒否方向の射影。<br />5つの項目は、別々に出す。</p>
+      </li>
+      <li>
+        <div class="n">05</div>
+        <h2>語彙・テンプレート・不変</h2>
+        <p>MoE は語彙への近さだけ。テンプレートは文字列として比べる。<br />解析の前後で、SHA-256 が変わっていないかも見る。</p>
+      </li>
+    </ol>
+    <footer>
+      <div class="never">
+        <b>推論しない</b>
+        <b>pickle を実行しない</b>
+        <b>危険度は1つにまとめない</b>
+      </div>
+      <div class="brand">Model-Genome<small>LOCAL · OFFLINE</small></div>
+    </footer>
+  </article>
+</body>
+</html>

@@ -81,7 +81,7 @@
                 ▼
 ┌──────────────────────────────────────────────────────────┐
 │ model_genome/parsers/ & model_genome/scan/ (Tier 1 & Gate C2)      │
-│  - gguf_reader.py     : GGUF v2/v3 ヘッダ・テンソル索引   │
+│  - gguf_reader.py     : GGUF v2/v3 ヘッダ（v1 は拒否） │
 │  - dna_diff.py        : blake2b 一致＋構造幾何 Top-5 ％   │
 │  - patch_probes.py    : 拒否方向射影・LM Head 語彙抑制    │
 │  - expert_genre.py    : マルチ層 MoE 静的親和＋詳細指標   │

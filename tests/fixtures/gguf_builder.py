@@ -46,8 +46,9 @@ def write_gguf(
     tensors: list[tuple[str, list[int], int, bytes]],
     alignment: int = 32,
     pad_tensors: bool = False,
+    version: int = 3,
 ) -> None:
-    """Write a GGUF v3 file with caller-supplied metadata and tensor payloads.
+    """Write a GGUF v2 or v3 file with caller-supplied metadata and tensor payloads.
 
     Args:
         path: Destination path.
@@ -65,7 +66,7 @@ def write_gguf(
     kv = dict(metadata or {"general.architecture": "test"})
     header = bytearray()
     header += struct.pack("<I", 0x46554747)
-    header += struct.pack("<IQQ", 3, len(tensors), len(kv))
+    header += struct.pack("<IQQ", version, len(tensors), len(kv))
     for key, value in kv.items():
         header += _pack_str(key)
         header += _pack_metadata_value(value)

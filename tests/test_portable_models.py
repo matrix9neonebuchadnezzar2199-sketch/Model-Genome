@@ -191,7 +191,7 @@ def test_resolve_initial_dir_prefers_models_with_weights(tmp_path: Path, monkeyp
     (weights / "README.txt").write_text("notes\n", encoding="utf-8")
     (weights / "a.gguf").write_bytes(b"x")
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(weights))
-    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", tmp_path / "strata")
+    monkeypatch.delenv("MODEL_GENOME_DIALOG_DIR", raising=False)
     assert _resolve_initial_dir(None) == str(weights)
     assert _resolve_initial_dir(str(tmp_path / "missing.gguf")) == str(weights)
 
@@ -205,10 +205,10 @@ def test_resolve_initial_dir_falls_through_to_strata_then_empty_models(
     strata = tmp_path / "strata"
     strata.mkdir()
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(weights))
-    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", strata)
+    monkeypatch.setenv("MODEL_GENOME_DIALOG_DIR", str(strata))
     assert _resolve_initial_dir(None) == str(strata)
 
-    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", tmp_path / "absent-strata")
+    monkeypatch.setenv("MODEL_GENOME_DIALOG_DIR", str(tmp_path / "absent-strata"))
     assert _resolve_initial_dir(None) == str(weights)
 
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(tmp_path / "missing"))

@@ -1,3 +1,9 @@
+function apiFetch(url, options) {
+  const opts = options ? { ...options } : {};
+  opts.headers = { ...(options && options.headers), "X-Model-Genome-Request": "1" };
+  return fetch(url, opts);
+}
+
 function t(key, vars) {
   return window.ModelGenomeI18n ? window.ModelGenomeI18n.t(key, vars) : key;
 }
@@ -294,7 +300,7 @@ async function loadThetaSettings() {
   const hint = $("theta-settings-hint");
   if (hint) hint.textContent = t("settings.loadingList");
   try {
-    const res = await fetch("/api/settings/theta");
+    const res = await apiFetch("/api/settings/theta");
     if (!res.ok) throw new Error("settings failed");
     thetaSettingsCache = await readBody(res);
     renderThetaSettings();
@@ -366,7 +372,7 @@ async function pollThetaDownload() {
   if (thetaDownloadPollBusy) return;
   thetaDownloadPollBusy = true;
   try {
-    const res = await fetch(`/api/settings/theta/download/${encodeURIComponent(jobId)}`);
+    const res = await apiFetch(`/api/settings/theta/download/${encodeURIComponent(jobId)}`);
     if (res.status === 404) {
       // サーバ再起動などでジョブが消えた。永久にポーリングし続けない。
       stopThetaDownloadPoll();
@@ -409,7 +415,7 @@ async function startThetaDownload(variantId) {
     toast(t("settings.dlBusy"));
     return;
   }
-  const res = await fetch("/api/settings/theta/download", {
+  const res = await apiFetch("/api/settings/theta/download", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ variant_id: variantId }),
@@ -611,7 +617,7 @@ async function loadUserReferences() {
   const bodyEl = $("references-user-body");
   if (!bodyEl) return;
   try {
-    const res = await fetch("/api/references");
+    const res = await apiFetch("/api/references");
     const body = await readBody(res);
     const rows = body.user || [];
     if (!rows.length) {
@@ -646,7 +652,7 @@ async function enrollCurrentModel() {
   }
   if (statusEl) statusEl.textContent = t("dna.enrolling");
   try {
-    const res = await fetch("/api/references/enroll", {
+    const res = await apiFetch("/api/references/enroll", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path, model_id: modelId, repo, deep }),
@@ -1291,7 +1297,7 @@ async function pollJob(jobId, onDone) {
     let res = null;
     let body = {};
     try {
-      res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
+      res = await apiFetch(`/api/jobs/${encodeURIComponent(jobId)}`);
       body = await readBody(res);
     } catch (err) {
       res = null;
@@ -1378,7 +1384,7 @@ function finishDeepCompare(result, startedGeneration, pathA, pathB) {
 // 画面の再読込でジョブ ID を失っても、実行中の Stage 2 へ戻れるようにする。
 async function resumeActiveJob() {
   try {
-    const res = await fetch("/api/jobs");
+    const res = await apiFetch("/api/jobs");
     if (!res.ok || activeJobId) return;
     const body = await readBody(res);
     const job = (body.jobs || []).find((item) => JOB_ACTIVE_STATUSES.includes(item.status));
@@ -1403,7 +1409,7 @@ async function resumeActiveJob() {
 }
 
 async function launchDeepAnalyze(path) {
-  const res = await fetch("/api/jobs/deep-analyze", {
+  const res = await apiFetch("/api/jobs/deep-analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path }),
@@ -1436,7 +1442,7 @@ async function startDeepAnalyze() {
 }
 
 async function launchDeepCompare(pathA, pathB) {
-  const res = await fetch("/api/jobs/deep-compare", {
+  const res = await apiFetch("/api/jobs/deep-compare", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ path_a: pathA, path_b: pathB }),
@@ -1701,7 +1707,7 @@ async function exportReportHtml() {
   const kind = lastReport ? "analyze" : lastCompareResult ? "compare" : "";
   const payload = lastReport || lastCompareResult;
   if (!kind || !payload) return;
-  const res = await fetch("/api/export/html", {
+  const res = await apiFetch("/api/export/html", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind, payload }),
@@ -1718,7 +1724,7 @@ async function loadHistoryList() {
   const list = $("history-list");
   if (!list) return;
   try {
-    const res = await fetch("/api/history");
+    const res = await apiFetch("/api/history");
     const body = await readBody(res);
     const entries = body.entries || [];
     if (!entries.length) {
@@ -1741,7 +1747,7 @@ async function loadHistoryList() {
 }
 
 async function restoreHistoryEntry(entryId) {
-  const res = await fetch(`/api/history/${encodeURIComponent(entryId)}`);
+  const res = await apiFetch(`/api/history/${encodeURIComponent(entryId)}`);
   const entry = await readBody(res);
   if (!res.ok) {
     toast(errorDetail(entry, t("overview.historyLoadError")));
@@ -1824,7 +1830,7 @@ async function analyze() {
   showWorkLine(1, null, t("job.stage1Work"));
   const stage2 = launchDeepAnalyze(path);
   try {
-    const res = await fetch("/api/analyze", {
+    const res = await apiFetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path }),
@@ -1869,7 +1875,7 @@ async function runCompare() {
   showWorkLine(1, null, t("job.stage1Work"));
   const stage2 = launchDeepCompare(pathA, pathB);
   try {
-    const res = await fetch("/api/compare", {
+    const res = await apiFetch("/api/compare", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ path_a: pathA, path_b: pathB }),
@@ -1917,7 +1923,7 @@ async function copyText(text, okMessage) {
 
 async function loadVersion() {
   try {
-    const res = await fetch("/api/version");
+    const res = await apiFetch("/api/version");
     if (!res.ok) return;
     const body = await readBody(res);
     const raw = String(body.version ?? "");
@@ -1942,7 +1948,7 @@ function lockFilePick(on) {
 }
 
 async function postPickFile(initialDir, title) {
-  const res = await fetch("/api/pick-file", {
+  const res = await apiFetch("/api/pick-file", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -2022,7 +2028,7 @@ async function pickComparePath(inputId, title) {
 
 async function loadDiagnose() {
   try {
-    const res = await fetch("/api/diagnose");
+    const res = await apiFetch("/api/diagnose");
     if (!res.ok) throw new Error("diagnose failed");
     diagnoseReport = await readBody(res);
     diagnoseState = "ready";
@@ -2063,7 +2069,7 @@ function initChrome() {
       if (!del) return;
       const entryId = del.dataset.delHistory || "";
       try {
-        const res = await fetch(`/api/history/${encodeURIComponent(entryId)}`, { method: "DELETE" });
+        const res = await apiFetch(`/api/history/${encodeURIComponent(entryId)}`, { method: "DELETE" });
         if (!res.ok) {
           await reportFailedResponse(res);
         } else {
@@ -2084,7 +2090,7 @@ function initChrome() {
       const modelId = decodeURIComponent(btn.dataset.delRef || "");
       if (!modelId || !window.confirm(t("dna.deleteConfirm", { id: modelId }))) return;
       try {
-        const res = await fetch(`/api/references/${encodeURIComponent(modelId)}`, { method: "DELETE" });
+        const res = await apiFetch(`/api/references/${encodeURIComponent(modelId)}`, { method: "DELETE" });
         if (!res.ok) {
           await reportFailedResponse(res);
         } else {
@@ -2105,7 +2111,7 @@ function initChrome() {
       if (!activeJobId) return;
       // 追跡は続ける。スレッドが抜けて status=cancelled になるまで次の Stage 2 は 409 になるため。
       try {
-        await fetch(`/api/jobs/${encodeURIComponent(activeJobId)}/cancel`, { method: "POST" });
+        await apiFetch(`/api/jobs/${encodeURIComponent(activeJobId)}/cancel`, { method: "POST" });
         $("status").textContent = t("job.cancelSent");
       } catch (err) {
         showJobError(t("job.pollError"));
@@ -2137,7 +2143,7 @@ function initChrome() {
       if (dl) await startThetaDownload(dl.dataset.variant);
       if (use) {
         try {
-          const res = await fetch("/api/settings/theta/select", {
+          const res = await apiFetch("/api/settings/theta/select", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ variant_id: use.dataset.variant }),
@@ -2156,7 +2162,7 @@ function initChrome() {
       if (del) {
         if (!window.confirm(t("settings.deleteConfirm", { id: del.dataset.variant }))) return;
         try {
-          const res = await fetch(`/api/settings/theta/${encodeURIComponent(del.dataset.variant)}`, {
+          const res = await apiFetch(`/api/settings/theta/${encodeURIComponent(del.dataset.variant)}`, {
             method: "DELETE",
           });
           if (!res.ok) {
@@ -2176,7 +2182,7 @@ function initChrome() {
   if (thetaDlCancel) {
     thetaDlCancel.addEventListener("click", async () => {
       if (!thetaDownloadJobId) return;
-      await fetch(`/api/settings/theta/download/${encodeURIComponent(thetaDownloadJobId)}/cancel`, {
+      await apiFetch(`/api/settings/theta/download/${encodeURIComponent(thetaDownloadJobId)}/cancel`, {
         method: "POST",
       });
       toast(t("job.cancelSent"));
@@ -2289,7 +2295,7 @@ function initChrome() {
     $("shutdown-btn").disabled = true;
     setStatus(t("shutdown.progress"), false);
     try {
-      const res = await fetch("/api/shutdown", { method: "POST" });
+      const res = await apiFetch("/api/shutdown", { method: "POST" });
       if (!res.ok) {
         // 停止要求が拒否されたらサーバは動いたまま。終了済みと表示せず、再操作できるよう戻す。
         $("shutdown-yes").disabled = false;

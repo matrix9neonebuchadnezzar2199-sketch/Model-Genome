@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.4-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.4" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.5" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -277,6 +277,7 @@ cd Model-Genome
 
 # Install core & dev dependencies
 pip install -e ".[dev]"
+# A wheel install also ships web/ and data/references/ (force-include in pyproject.toml)
 
 # Launch native Edge WebView2 app window (auto-scans ports 8765..8799)
 model-genome --serve --port 8765
@@ -383,6 +384,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 | `LLM_DNA_MODELS_DIR` | `<repo>/models` (`dist/models` when frozen) | Overrides the default models &amp; Theta directory |
 | `LLM_DNA_THETA_CACHE` | *(unset)* | Highest-priority Theta checkpoint lookup root (order: `LLM_DNA_THETA_CACHE` → `models_dir()` → `~/.cache/wsl-theta`) |
 | `LLM_DNA_THETA_PYTHON` | *(unset)* | Explicit path to external Python interpreter used by the frozen EXE for `worker.py` |
+| `MODEL_GENOME_DIALOG_DIR` | *(unset)* | Initial folder for the file dialog, used only when `models/` has no weights |
 
 ### REST API Endpoints (25 Total)
 
@@ -424,7 +426,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 <a id="verification"></a>
 ## 7. Verification &amp; Quality Assurance
 
-All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax &amp; polling harness checks.
+All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax &amp; polling harness checks. Push and pull requests run the same checks plus `ruff check` via `.github/workflows/ci.yml`.
 
 ```powershell
 # 1. Unit & API integration suite (177 tests)
@@ -471,7 +473,7 @@ Model-Genome/
 ├── tests/              # pytest test suite (177 tests), JS polling harness, synthetic GGUF fixture builder
 ├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
 ├── TEST.py             # Capability probes (PROBE-01–28)
-├── pyproject.toml      # Single source of truth for version (`v1.2.4`) & dependencies
+├── pyproject.toml      # Single source of truth for version (`v1.2.5`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -544,9 +546,12 @@ Model-Genome/
 > - **Abliteration &amp; Patch Signals** surface structural and geometric evidence; they do not constitute a runtime proof of safety or harmfulness.
 > - **`.pt` / `.bin` Files** undergo `pickletools` static opcode auditing only and are never deserialized.
 
+- **GGUF**: v2 and v3 are read (both use 64-bit tensor and KV counts). v1 is rejected.
+- **State-changing API**: `POST` / `PUT` / `PATCH` / `DELETE` require `X-Model-Genome-Request: 1`. An HTML form cannot send it. When `Origin` is present, only loopback on the same port is accepted.
+- **License**: [`LICENSE`](LICENSE) at the repository root. All rights reserved; redistribution is not granted.
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.2.4`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.2.5`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

@@ -14,7 +14,9 @@ function loadPollSource() {
   const start = source.indexOf(START_MARK);
   const end = source.indexOf(END_MARK);
   assert.ok(start >= 0 && end > start, "poll section markers not found in app.js");
-  return source.slice(start, end);
+  const helperEnd = source.indexOf("function t(");
+  const helper = helperEnd > 0 ? source.slice(0, helperEnd) : "";
+  return helper + source.slice(start, end);
 }
 
 function makeElement() {

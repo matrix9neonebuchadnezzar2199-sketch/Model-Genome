@@ -1,4 +1,7 @@
-"""GGUF v3 header reader (mmap-friendly). No ggml execution."""
+"""GGUF v2/v3 header reader (mmap-friendly). No ggml execution.
+
+v2 and v3 both store tensor and KV counts as uint64. v1 uses uint32 and is rejected.
+"""
 from __future__ import annotations
 
 import dataclasses
@@ -203,8 +206,8 @@ class GGUFFile:
         if magic != GGUF_MAGIC:
             raise ValueError(f"not GGUF (magic {magic:#x})")
         self.version, n_tensors, n_kv = struct.unpack("<IQQ", fh.read(20))
-        if self.version != 3:
-            raise ValueError(f"GGUF v{self.version} unsupported (need v3)")
+        if self.version not in (2, 3):
+            raise ValueError(f"GGUF v{self.version} unsupported (need v2 or v3)")
         for _ in range(n_kv):
             key = self._str(fh)
             self.metadata[key] = self._value(fh)

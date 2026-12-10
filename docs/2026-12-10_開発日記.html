@@ -407,6 +407,42 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
     <h3>検証</h3>
     <p><code>node --check web/i18n.js</code> 成功。<code>test_api_version_and_no_fixture_endpoint</code> は 1.2.4 で成功。EXE を再ビルドした。</p>
   </article>
+
+  <article class="gh-entry" id="entry-2126">
+    <h2>21:26 — X 用ポスター（静的検査の項目）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">poster</span>
+      <span class="gh-label gh-label-ok">docs</span>
+    </div>
+    <h3>概要</h3>
+    <p>起動しない静的検査で分かることだけを、4:5（2160×2700）のポスターにした。日本語は HTML で組み、Edge で画像化した。投稿はしていない。</p>
+    <h3>変更ファイル</h3>
+    <table>
+      <thead><tr><th>ファイル</th><th>変更要点</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>docs/poster/model-genome-x.html</code></td>
+          <td>項目 5 つと、推論しない・pickle を実行しない・危険度は1つにまとめない、の帯。</td>
+        </tr>
+        <tr>
+          <td><code>docs/poster/model-genome-x.png</code></td>
+          <td>X に添付する画像。2160×2700。</td>
+        </tr>
+      </tbody>
+    </table>
+  </article>
+
+  <article class="gh-entry" id="entry-2158">
+    <h2>21:58 — 品質評価の7点（v1.2.5）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.2.5</span>
+      <span class="gh-label gh-label-ok">quality</span>
+    </div>
+    <h3>概要</h3>
+    <p>Wheel に UI と基準データを同梱した。GGUF v2 を受理し、CLI の JSON も非有限数を null にする。ファイル選択の固定パスは環境変数へ移した。状態変更 API は独自ヘッダが必要。LICENSE は権利保持の明記。CI は pytest、PROBE、JS、ruff。</p>
+    <h3>検証</h3>
+    <p>pytest 178 passed。<code>TEST.py</code> は PROBE-01 から 28 まで成功。ruff は選択した規則で成功。EXE を v1.2.5 で再ビルドした。</p>
+  </article>
 </main>
 
 <footer class="gh-footer">

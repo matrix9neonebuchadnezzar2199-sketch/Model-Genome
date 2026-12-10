@@ -946,7 +946,24 @@ def probe_28_v115_bypass_shards_iq4nl_nan() -> None:
     print("PROBE-28 OK")
 
 
+def _install_probe_client_header() -> None:
+    """Match the UI: state-changing calls carry ``X-Model-Genome-Request``."""
+    from fastapi.testclient import TestClient
+
+    original = TestClient.request
+
+    def request(self, method, url, **kwargs):
+        if str(method).upper() in {"POST", "PUT", "PATCH", "DELETE"}:
+            headers = dict(kwargs.pop("headers", None) or {})
+            headers.setdefault("X-Model-Genome-Request", "1")
+            kwargs["headers"] = headers
+        return original(self, method, url, **kwargs)
+
+    TestClient.request = request
+
+
 def main() -> int:
+    _install_probe_client_header()
     probe_01_non_execution()
     probe_02_dangerous_files()
     probe_03_patch_signatures()

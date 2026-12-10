@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -38,8 +39,8 @@ _MODEL_FILTER = (
     "\0"
 )
 
-# 開発機の重み置き場。models/ が空のときの初期フォルダ。
-_STRATA_MODELS = Path(r"H:\Strata-data\models")
+# models/ が空のときの初期フォルダ。開発機の固定パスはソースに置かない。
+_DIALOG_DIR_ENV = "MODEL_GENOME_DIALOG_DIR"
 
 
 class OPENFILENAMEW(ctypes.Structure):
@@ -89,6 +90,14 @@ def _stat_kind(path: Path) -> str | None:
     return None
 
 
+def _fallback_dialog_dir() -> Path | None:
+    """Return ``MODEL_GENOME_DIALOG_DIR`` when set, else None."""
+    raw = os.environ.get(_DIALOG_DIR_ENV, "").strip()
+    if not raw:
+        return None
+    return Path(raw)
+
+
 def _models_have_weights() -> bool:
     """Return True when the configured models directory already holds a weight file.
 
@@ -124,8 +133,9 @@ def _resolve_initial_dir(initial_dir: str | None) -> str | None:
     weights_exists = _stat_kind(weights) == "dir"
     if weights_exists and _models_have_weights():
         return str(weights)
-    if _stat_kind(_STRATA_MODELS) == "dir":
-        return str(_STRATA_MODELS)
+    fallback = _fallback_dialog_dir()
+    if fallback is not None and _stat_kind(fallback) == "dir":
+        return str(fallback)
     if weights_exists:
         return str(weights)
     return None

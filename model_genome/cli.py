@@ -388,7 +388,9 @@ def main() -> None:
         except (ValueError, OSError) as exc:
             print(f"model-genome: analyze failed: {exc}", file=sys.stderr)
             raise SystemExit(_EXIT_INPUT_ERROR) from exc
-        payload = json.dumps(report.model_dump(), indent=2, ensure_ascii=False)
+        from model_genome.jsonstore import finite_json
+
+        payload = json.dumps(finite_json(report.model_dump()), indent=2, ensure_ascii=False, allow_nan=False)
         if args.out_json:
             Path(args.out_json).write_text(payload + "\n", encoding="utf-8")
         if args.out_html:
@@ -413,7 +415,9 @@ def main() -> None:
         except (ValueError, OSError) as exc:
             print(f"model-genome: compare failed: {exc}", file=sys.stderr)
             raise SystemExit(_EXIT_INPUT_ERROR) from exc
-        payload = json.dumps(result.model_dump(), indent=2, ensure_ascii=False)
+        from model_genome.jsonstore import finite_json
+
+        payload = json.dumps(finite_json(result.model_dump()), indent=2, ensure_ascii=False, allow_nan=False)
         if args.out_json:
             Path(args.out_json).write_text(payload + "\n", encoding="utf-8")
         if args.out_html:

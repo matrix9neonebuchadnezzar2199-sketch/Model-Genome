@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.2.5] - 2026-12-10
+
+### Fixed
+
+- Wheel に `web/` と `data/references/` を同梱し、`pip install` した環境でも UI と基準データを読む
+- GGUF v2 を v3 と同じ 64bit ヘッダとして読む。v1 は拒否する
+- CLI の `--analyze` / `--compare` も `finite_json` と `allow_nan=False` を通す
+- ファイル選択の初期フォルダから開発機パスを外し、`MODEL_GENOME_DIALOG_DIR` に移した
+- 状態を変える API は `X-Model-Genome-Request: 1` が無いと拒否する
+
+### Added
+
+- `LICENSE`（All rights reserved）
+- GitHub Actions（pytest、TEST.py、node --check、poll harness、ruff）
+
 ## [1.2.4] - 2026-12-10
 
 ### Fixed

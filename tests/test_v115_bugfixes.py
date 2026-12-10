@@ -574,6 +574,11 @@ def test_cross_origin_state_change_is_forbidden(models_tmp: Path) -> None:
     assert other_port.status_code == 403
     same = client.post("/api/shutdown", headers={"Origin": "http://127.0.0.1:8765"})
     assert same.status_code == 200
+    missing_header = client.post(
+        "/api/shutdown",
+        headers={"Origin": "http://127.0.0.1:8765", "X-Model-Genome-Request": "0"},
+    )
+    assert missing_header.status_code == 403
     alias = client.post("/api/shutdown", headers={"Origin": "http://localhost:8765"})
     assert alias.status_code == 200
     plain = TestClient(app).delete("/api/history/does-not-exist")

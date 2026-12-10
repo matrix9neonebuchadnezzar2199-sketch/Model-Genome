@@ -15,7 +15,7 @@ from model_genome.broker.app import app
 from model_genome.parsers.gguf_reader import GGUFFile
 from model_genome.scan.compare import compare_models
 from model_genome.scan.pipeline import analyze_path
-from tests.fixtures.gguf_builder import write_minimal_gguf
+from tests.fixtures.gguf_builder import write_gguf, write_minimal_gguf
 
 _DEEP_NESTING = 200_000
 
@@ -47,6 +47,17 @@ def test_malformed_gguf_is_structure_anomaly(tmp_path: Path, blob: bytes | None)
         GGUFFile(model)
     report = analyze_path(str(model))
     assert report.axes.security_assessment.value == "structure_anomaly"
+
+
+def test_gguf_v2_is_accepted_and_other_versions_are_not(tmp_path: Path) -> None:
+    v2 = tmp_path / "v2.gguf"
+    write_gguf(v2, version=2, tensors=[])
+    assert GGUFFile(v2).version == 2
+    for version in (1, 4):
+        path = tmp_path / f"v{version}.gguf"
+        write_gguf(path, version=version, tensors=[])
+        with pytest.raises(ValueError, match="unsupported"):
+            GGUFFile(path)
 
 
 def test_gguf_tensor_past_eof_is_not_hashed(tmp_path: Path) -> None:
