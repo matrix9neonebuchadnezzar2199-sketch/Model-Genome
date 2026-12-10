@@ -2,7 +2,7 @@ story_id,epic,feature,route,persona,user_story,precondition,steps,expected_behav
 DNA-001,解析,DNA分析 API,/,解析者,モデルパスを指定して静的 DNA 分析を実行したい,ブローカー起動済み,1. パス入力 2. DNA分析クリック 3. 5軸とフロー表示,HTTP 200、job.status=completed、axes 5項目が返る,POST /api/analyze,implemented,api,pass
 DNA-002,診断,diagnose,/,解析者,Theta ゲートの利用可否を起動時に知りたい,ブローカー起動済み,GET /api/diagnose,gates.C1.available=true,GET /api/diagnose,implemented,api,pass
 DNA-003,安全,非実行,TEST.py,QA,解析で元ファイルが変わらないことを保証したい,合成 GGUF,PROBE-01 実行,file_guard.unchanged=true,,implemented,unit,pass
-DNA-004,UI,版表示,/,解析者,ツール名直下に版を常時見たい,UI 読込,GET /api/version を UI が fetch,サイドバーに v1.2.2,GET /api/version,implemented,unit,pass
+DNA-004,UI,版表示,/,解析者,ツール名直下に版を常時見たい,UI 読込,GET /api/version を UI が fetch,サイドバーに v1.2.3,GET /api/version,implemented,unit,pass
 DNA-005,鑑定,近縁モデル Top-5 ％鑑定,/,解析者,どのモデルに何％近いかと DNA 組成バーを一目で確認したい,モデル解析実行,POST /api/analyze,dna_lineage.top_candidates と composition が返り UI に描画される,POST /api/analyze,implemented,api,pass
 DNA-006,安全検査,サイドパネル セキュリティ検査,/,解析者,無検閲・追加された層・追加されたパッチ・出力改変層をサイドパネルから確認したい,解析完了,サイドパネルのセキュリティ検査サマリまたはナビをクリック,security_inspection の 5 カテゴリ判定と影響層・テンソルが表示される,POST /api/analyze,implemented,api,pass
 DNA-007,MoE分析,エキスパート個別ブロック詳細,/,解析者,各エキスパートの6ジャンル親和性・ルータノルム・出力影響度を個別に調べたい,MoEモデル解析完了,エキスパート配置で任意セルをクリック,選択セルの genre_scores / router_norm / output_impact が詳細パネルに表示される,POST /api/analyze,implemented,api,pass
