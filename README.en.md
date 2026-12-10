@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="LLM-DNA Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="Model-Genome Banner" width="100%" />
 
 <br />
 
@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.5" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.6-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.6" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -40,7 +40,7 @@
 
 > [!IMPORTANT]
 > **Hard Invariant — Zero-Execution &amp; SHA-256 Immutability**
-> `LLM-DNA` **never runs `pickle.load`, `torch.load(weights_only=False)`, model `forward` inference, `eval`, or Jinja template execution** on any inspected model weights. Every target file is opened via read-only `mmap` and wrapped in `GuardedHandle`, verifying identical SHA-256 hash, byte size, and mtime before and after inspection. Theta analysis models are never downloaded automatically (explicit user action only; strict fail-closed design).
+> `Model-Genome` **never runs `pickle.load`, `torch.load(weights_only=False)`, model `forward` inference, `eval`, or Jinja template execution** on any inspected model weights. Every target file is opened via read-only `mmap` and wrapped in `GuardedHandle`, verifying identical SHA-256 hash, byte size, and mtime before and after inspection. Theta analysis models are never downloaded automatically (explicit user action only; strict fail-closed design).
 
 ---
 
@@ -70,7 +70,7 @@
 <a id="overview"></a>
 ## 1. Overview
 
-**Model-Genome** (repo `LLM-DNA`) is a local desktop &amp; CLI forensic static inspector for distributed LLM weight files (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`). **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), security &amp; tampering (abliteration / added layers / output-altering layers / malicious payloads), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
+**Model-Genome** is a local desktop &amp; CLI forensic static inspector for distributed LLM weight files (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`). **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), security &amp; tampering (abliteration / added layers / output-altering layers / malicious payloads), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
 
 <table>
   <tr>
@@ -129,9 +129,9 @@ Whereas conventional foundation models learn from text, images, or code, Theta l
 - **LAPE &amp; Description Conditioning**: Uses Layer-level positional/context embeddings (**LAPE**) keyed by tensor name and shape, plus optional text descriptions, to interpret heterogeneous architectures.
 - **50k Population Embeddings (`theta-embeddings`)**: Provides `population.parquet`, a reference map of 50,000 encoded models enabling cosine nearest-neighbor lookup in weight space.
 
-### Official Theta Checkpoints (Installable via LLM-DNA Settings UI)
+### Official Theta Checkpoints (Installable via Model-Genome Settings UI)
 
-| Variant | Parameters | Disk Footprint | Role in LLM-DNA | Hugging Face Repo |
+| Variant | Parameters | Disk Footprint | Role in Model-Genome | Hugging Face Repo |
 |---|---:|---:|---|---|
 | **`theta-200M`** | 200M | ~2.6 GB | Lightweight Tier 2 setup for minimal RAM/VRAM environments | [`weightspacelabs/theta-200M`](https://huggingface.co/weightspacelabs/theta-200M) |
 | **`theta-1B`** ⭐ | 1B | ~5.5 GB | **Recommended default**. Balanced speed and accuracy for Gate C2 128D matching | [`weightspacelabs/theta-1B`](https://huggingface.co/weightspacelabs/theta-1B) |
@@ -147,7 +147,7 @@ Whereas conventional foundation models learn from text, images, or code, Theta l
 
 In the local LLM ecosystem, quantized GGUFs, abliterated (uncensored) builds, language-patched forks, and modified MoE models circulate rapidly with little provenance. Running an untrusted weight file just to inspect its behavior carries real security risks (malicious pickle payloads, tampered chat templates, opaque modifications).
 
-This sparked the original idea behind **LLM-DNA**:
+This sparked the original idea behind **Model-Genome**:
 
 > **"Could we harness Weight Space Labs' Theta to encode distributed LLM weights without executing them—revealing a model's true lineage, edits, and safety profile like an X-ray?"**
 
@@ -155,7 +155,7 @@ This sparked the original idea behind **LLM-DNA**:
 
 Attempting to apply Theta directly to real-world local LLM weight forensics immediately surfaced **five fundamental gaps** between a research weight-space foundation model and a practical local security inspector:
 
-| # | Barrier (Theta Alone) | Real-World Failure Mode | How `LLM-DNA` Solves It |
+| # | Barrier (Theta Alone) | Real-World Failure Mode | How `Model-Genome` Solves It |
 |---:|---|---|---|
 | **1** | **Format Barrier**<br /><sub>No native GGUF / quantized shard support</sub> | Local LLM distribution is dominated by **GGUF (`Q4_K_M`, `IQ3_S`, `Q2_0`, split shards)**, whereas Theta expects floating-point PyTorch `state_dict` / `safetensors`. | Built a dedicated **Tier 1 GGUF v2/v3 parser + multi-shard merger** with partial dequantization, structural geometry, and `blake2b` reference fingerprinting. |
 | **2** | **Scale &amp; Memory Barrier**<br /><sub>50 GB target × 5.5 GB encoder</sub> | Real distributed LLMs reach 20–52 GB+, while Theta-1B itself is 5.5 GB. Loading both synchronously on every inspection triggers OOM or multi-minute freezes. | Designed a **3-Stage Progressive Engine (Stage 0 / 1 / 2)**. Stage 0+1 stays under ~200 MB RAM in 1–3s without loading Theta (`status=ready`); **Stage 2 async jobs** invoke Theta on demand with a strict 64-tensor / 64 MiB sampling cap. |
@@ -165,7 +165,7 @@ Attempting to apply Theta directly to real-world local LLM weight forensics imme
 
 ### 🎯 The Breakthrough: Two-Tier Hybrid Architecture
 
-Rather than forcing Theta to act as a silver bullet, **LLM-DNA** anchors every inspection on a **fast, deterministic, zero-execution Tier 1 static forensic engine** and layers **Tier 2 Theta 128D weight-space matching** cleanly on top during Stage 2 for Gate C2–eligible `safetensors` / LoRA targets.
+Rather than forcing Theta to act as a silver bullet, **Model-Genome** anchors every inspection on a **fast, deterministic, zero-execution Tier 1 static forensic engine** and layers **Tier 2 Theta 128D weight-space matching** cleanly on top during Stage 2 for Gate C2–eligible `safetensors` / LoRA targets.
 
 ---
 
@@ -272,8 +272,8 @@ flowchart TB
 ### A. Run from Source (Python)
 
 ```powershell
-git clone https://github.com/matrix9neonebuchadnezzar2199-sketch/LLM-DNA.git
-cd LLM-DNA
+git clone https://github.com/matrix9neonebuchadnezzar2199-sketch/Model-Genome.git
+cd Model-Genome
 
 # Install core & dev dependencies
 pip install -e ".[dev]"
@@ -294,7 +294,7 @@ llm-dna --serve --port 8765 --no-browser
 
 ### B. Build &amp; Run the Portable Standalone EXE
 
-Run `LLM-DNA` on Windows machines without installing Python. Web UI, reference fingerprints, refusal dictionaries, version metadata, and `worker.py` are bundled inside the single executable.
+Run `Model-Genome` on Windows machines without installing Python. Web UI, reference fingerprints, refusal dictionaries, version metadata, and `worker.py` are bundled inside the single executable.
 
 ```powershell
 pip install pyinstaller
@@ -450,7 +450,7 @@ node tests/js/poll_job_harness.js
 <summary><strong>View directory tree</strong></summary>
 
 ```text
-LLM-DNA/
+Model-Genome/
 ├── llm_dna/
 │   ├── guard/          # Zero-execution guards (file_guard, pickle_scan, safetensors_scan, jinja_scan)
 │   ├── parsers/        # GGUF v2/v3 reader (latest ggml types TQ1_0–F8_E4M3, unknown-quant structure inference), multi-shard resolver, 4 MiB streaming tensor I/O
@@ -471,7 +471,7 @@ LLM-DNA/
 ├── tests/              # pytest test suite (177 tests), JS polling harness, synthetic GGUF fixture builder
 ├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
 ├── TEST.py             # Capability probes (PROBE-01–28)
-├── pyproject.toml      # Single source of truth for version (`v1.1.5`) & dependencies
+├── pyproject.toml      # Single source of truth for version (`v1.1.6`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -496,7 +496,7 @@ LLM-DNA/
 <a id="theta-references"></a>
 ## 9. Official Theta Links, Papers &amp; Credits
 
-`LLM-DNA`'s Tier 2 (128D weight-space latent matching) builds on **Theta** and the 50k population embeddings released by **Weight Space Labs**. Please visit their official resources below:
+`Model-Genome`'s Tier 2 (128D weight-space latent matching) builds on **Theta** and the 50k population embeddings released by **Weight Space Labs**. Please visit their official resources below:
 
 ### 🌐 Weight Space Labs — Official Theta Resources
 
@@ -546,7 +546,7 @@ LLM-DNA/
 
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.5`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.6`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

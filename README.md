@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/banner.svg" alt="LLM-DNA Banner" width="100%" />
+<img src="docs/assets/banner.svg" alt="Model-Genome Banner" width="100%" />
 
 <br />
 
@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.5" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.6-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.6" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -40,7 +40,7 @@
 
 > [!IMPORTANT]
 > **絶対原則 — 完全非実行（Zero-Execution）＆原本不変（SHA-256 Immutable）**
-> `LLM-DNA` は検査対象の配布 LLM 重みに対して **`pickle.load` / `torch.load(weights_only=False)` / モデル推論（`forward`） / `eval` / Jinja テンプレート評価実行を一切行いません**。読み取り専用 `mmap` と `GuardedHandle` により、解析前後でファイル SHA-256・サイズ・タイムスタンプが不変であることを毎回検証します。また、分析用 Theta モデルの自動ダウンロードは行いません（すべてユーザー明示操作・fail-closed 設計）。
+> `Model-Genome` は検査対象の配布 LLM 重みに対して **`pickle.load` / `torch.load(weights_only=False)` / モデル推論（`forward`） / `eval` / Jinja テンプレート評価実行を一切行いません**。読み取り専用 `mmap` と `GuardedHandle` により、解析前後でファイル SHA-256・サイズ・タイムスタンプが不変であることを毎回検証します。また、分析用 Theta モデルの自動ダウンロードは行いません（すべてユーザー明示操作・fail-closed 設計）。
 
 ---
 
@@ -70,7 +70,7 @@
 <a id="overview"></a>
 ## 1. 概要
 
-**Model-Genome**（リポジトリ名 `LLM-DNA`）は、ローカルに配布された LLM 重みファイル（`GGUF` / `safetensors` / `LoRA`、および `.pt`・`.bin` の pickle 静的監査）を **一度も推論実行せず** にフォレンジック検査し、**「出自・系統（DNA）」「安全性（無検閲・追加層・出力改変・危険ペイロード）」「MoE エキスパート構成」「2 モデル間差分」** を根拠付きで可視化するデスクトップ／CLI 解析ツールです。
+**Model-Genome** は、ローカルに配布された LLM 重みファイル（`GGUF` / `safetensors` / `LoRA`、および `.pt`・`.bin` の pickle 静的監査）を **一度も推論実行せず** にフォレンジック検査し、**「出自・系統（DNA）」「安全性（無検閲・追加層・出力改変・危険ペイロード）」「MoE エキスパート構成」「2 モデル間差分」** を根拠付きで可視化するデスクトップ／CLI 解析ツールです。
 
 <table>
   <tr>
@@ -129,9 +129,9 @@
 - **LAPE（Layer-level context）と Description 条件付け**: 各層の名前と形状から生成する層埋め込み（LAPE）とテキスト記述によって、多様なアーキテクチャのテンソルを文脈付きで処理します。
 - **5 万モデルの潜在母集団（`theta-embeddings`）**: 50,000 モデルの 128D 潜在座標を収めた `population.parquet` により、未知モデルが重み空間上のどのドメイン・系統に近接するかを照合できます。
 
-### Theta 公式チェックポイント（`LLM-DNA` 設定画面から選択導入可能）
+### Theta 公式チェックポイント（`Model-Genome` 設定画面から選択導入可能）
 
-| バリアント | パラメータ規模 | ディスク目安 | 特徴・LLM-DNA での位置づけ | 公式 Hugging Face |
+| バリアント | パラメータ規模 | ディスク目安 | 特徴・Model-Genome での位置づけ | 公式 Hugging Face |
 |---|---:|---:|---|---|
 | **`theta-200M`** | 200M | ~2.6 GB | 最小 RAM/GPU で Tier 2 近傍照合を試す軽量版 | [`weightspacelabs/theta-200M`](https://huggingface.co/weightspacelabs/theta-200M) |
 | **`theta-1B`** ⭐ | 1B | ~5.5 GB | **推奨既定**。精度と計算コストのバランスに優れた Gate C2 標準バックボーン | [`weightspacelabs/theta-1B`](https://huggingface.co/weightspacelabs/theta-1B) |
@@ -155,7 +155,7 @@
 
 しかし、Theta をそのままローカル配布 LLM の実戦的な静的解析に組み込もうとすると、研究用基盤モデルと現場の解析ニーズの間に **5 つの決定的なギャップ** が存在することが判明しました。
 
-| # | 直面した壁（Theta 単体の限界） | 現場で起きる問題 | `LLM-DNA` の突破設計 |
+| # | 直面した壁（Theta 単体の限界） | 現場で起きる問題 | `Model-Genome` の突破設計 |
 |---:|---|---|---|
 | **1** | **フォーマットの壁**<br /><sub>GGUF・量子化・分割シャード非対応</sub> | ローカル配布 LLM の主戦場は **GGUF（`Q4_K_M` / `IQ3_S` / `Q2_0` 等）** であり、PyTorch 浮動小数点 `state_dict` / `safetensors` 前提の Theta には直接入力できない。 | **Tier 1 独自 GGUF v2/v3 パーサ＋分割シャード統合エンジン** を構築。部分デコード・量子化構造幾何・`blake2b` 基準指紋により GGUF を高精度に系統鑑定。 |
 | **2** | **規模とメモリ予算の壁**<br /><sub>50 GB 級モデル × 5.5 GB エンコーダ</sub> | 実機 LLM は 20〜52 GB 超に達し、Theta-1B 本体も 5.5 GB。同期解析のたびに全重みと Theta をロードすると即座に OOM・長時間フリーズする。 | **3 段階プログレッシブ解析（Stage 0 / 1 / 2）** を採用。Stage 1 は ≤ 200 MB・1〜3 秒で即時応答し、Theta 重みは載せず `ready` 待機。**Stage 2 非同期ジョブのみ** 64 テンソル / 64 MiB キャップ付きで Theta 128D 照合を実行。 |
@@ -165,7 +165,7 @@
 
 ### 🎯 結論：ハイブリッド DNA 解析への昇華
 
-こうして `LLM-DNA` は、**「Theta を単体で無理やり万能ツールにする」のではなく、「Tier 1 の厳密な非実行静的フォレンジックを土台に据え、Gate C2 を満たす safetensors/LoRA に対してのみ Stage 2 で Theta 128D 重み空間照合を安全に重ねる」** 2 層ハイブリッド・アーキテクチャとして完成しました。
+こうして `Model-Genome` は、**「Theta を単体で無理やり万能ツールにする」のではなく、「Tier 1 の厳密な非実行静的フォレンジックを土台に据え、Gate C2 を満たす safetensors/LoRA に対してのみ Stage 2 で Theta 128D 重み空間照合を安全に重ねる」** 2 層ハイブリッド・アーキテクチャとして完成しました。
 
 ---
 
@@ -272,8 +272,8 @@ flowchart TB
 ### A. ソースコードから起動（Python）
 
 ```powershell
-git clone https://github.com/matrix9neonebuchadnezzar2199-sketch/LLM-DNA.git
-cd LLM-DNA
+git clone https://github.com/matrix9neonebuchadnezzar2199-sketch/Model-Genome.git
+cd Model-Genome
 
 # 必須依存をインストール
 pip install -e ".[dev]"
@@ -451,7 +451,7 @@ node tests/js/poll_job_harness.js
 <summary><strong>ディレクトリ構造を表示</strong></summary>
 
 ```text
-LLM-DNA/
+Model-Genome/
 ├── llm_dna/
 │   ├── guard/          # 非実行ガード (file_guard / pickle_scan / safetensors_scan / jinja_scan)
 │   ├── parsers/        # GGUF v2/v3 パーサ (公式最新型 TQ1_0〜F8_E4M3 対応・未知量子化型の自律構造推論)・シャード統合・4 MiB ストリーム I/O
@@ -472,7 +472,7 @@ LLM-DNA/
 ├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
 ├── TEST.py             # 能力プローブ (PROBE-01〜28)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.1.5`)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.1.6`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -497,7 +497,7 @@ LLM-DNA/
 <a id="theta-references"></a>
 ## 9. 本家 Theta リンク・参考文献・謝辞
 
-`LLM-DNA` の Tier 2（重み空間 128D 潜在近傍照合）は、**Weight Space Labs** による基盤モデル **Theta** および公開重み埋め込みデータセットを活用しています。研究・開発元の公式リソースは以下をご参照ください。
+`Model-Genome` の Tier 2（重み空間 128D 潜在近傍照合）は、**Weight Space Labs** による基盤モデル **Theta** および公開重み埋め込みデータセットを活用しています。研究・開発元の公式リソースは以下をご参照ください。
 
 ### 🌐 Weight Space Labs — Theta 公式リンク
 
@@ -547,7 +547,7 @@ LLM-DNA/
 
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.1.5`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.1.6`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 
