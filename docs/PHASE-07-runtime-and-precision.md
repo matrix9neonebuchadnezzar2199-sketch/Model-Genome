@@ -7,7 +7,7 @@
 ## ブリーフ 6 項目
 
 1. **目的**: 推論・pickle 実行をせず、Theta（`wsl-theta` + `population.parquet` の 128D 近傍）を Stage 2 だけで接続し、DNA・シャード・草案モジュールの誤判定を止める。
-2. **repo 構成**: `H:\CURSOR\LLM-DNA`（`model_genome/scan`, `model_genome/theta`, `data/references/fingerprints.json`, `web/`, `tests/`, `TEST.py`, `scripts/build_exe.py`）。
+2. **repo 構成**: `H:\CURSOR\Model-Genome`（`model_genome/scan`, `model_genome/theta`, `data/references/fingerprints.json`, `web/`, `tests/`, `TEST.py`, `scripts/build_exe.py`）。
 3. **変更範囲**:
    - **触ってよい**: `model_genome/scan/{pipeline,compare,jobs,dna_diff,security_audit,theta_adapter}.py`、`data/references/fingerprints.json`、`web/` の Stage 2 進捗、`tests/`、`TEST.py`、`scripts/`、`docs/PHASE-07-runtime-and-precision.md`、`pyproject.toml`、`CHANGELOG.md`。
    - **触らない**: 実検体、重みの実行、Theta の自動ダウンロード、FiveM / QNEAT3。

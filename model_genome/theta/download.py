@@ -31,7 +31,7 @@ def download_file(
     """Download ``url`` to ``dest`` atomically (``.part`` then rename)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "LLM-DNA/theta-installer"})
+    req = urllib.request.Request(url, headers={"User-Agent": "Model-Genome/theta-installer"})
     ctx = ssl.create_default_context()
     try:
         with urllib.request.urlopen(req, context=ctx, timeout=120) as resp:

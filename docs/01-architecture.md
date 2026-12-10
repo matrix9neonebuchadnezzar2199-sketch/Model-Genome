@@ -1,11 +1,11 @@
-# LLM-DNA 全体設計書（01-architecture）
+# Model-Genome 全体設計書（01-architecture）
 
 ## ブリーフ 6 項目
 
 1. **目的**: 配布 LLM 重みファイル（GGUF / safetensors / LoRA / pickle 系）を**一切推論実行・デシリアライズ実行せず**、1 画面で「系統・近縁モデル（何％近いか）」「セキュリティ検査（無検閲・追加された層・追加されたパッチ・出力改変層・非実行ガード）」「アーキテクチャブロック詳細」「MoE エキスパート配置＆個別詳細」「層別差分・2 モデル比較」を根拠付きで可視化するローカル解析ツールを完成させる。
-2. **repo 構成**: `H:\CURSOR\LLM-DNA` 単一 Python + Static Web パッケージ（`model_genome/{guard,parsers,scan,schema,broker,cli.py}`, `web/`, `data/references/`, `docs/`, `tests/`, `scripts/`, `TEST.py`）。
+2. **repo 構成**: `H:\CURSOR\Model-Genome` 単一 Python + Static Web パッケージ（`model_genome/{guard,parsers,scan,schema,broker,cli.py}`, `web/`, `data/references/`, `docs/`, `tests/`, `scripts/`, `TEST.py`）。
 3. **変更範囲**:
-   - **触ってよい**: `H:\CURSOR\LLM-DNA\**`（`model_genome/`, `web/`, `tests/`, `docs/`, `scripts/`, `TEST.py`, `pyproject.toml`, `CHANGELOG.md`, `README.md`）、および完了時の `.cursor/カタログ.html` と `ObsidianVault/90_DevLog/`。
+   - **触ってよい**: `H:\CURSOR\Model-Genome\**`（`model_genome/`, `web/`, `tests/`, `docs/`, `scripts/`, `TEST.py`, `pyproject.toml`, `CHANGELOG.md`, `README.md`）、および完了時の `.cursor/カタログ.html` と `ObsidianVault/90_DevLog/`。
    - **触らない**: `H:\CURSOR\Strata\**`（基準指紋の参照元だが完全読み取り専用）、実マルウェア検体・外部ネットワークへの自動 DL（fail-closed 維持）。
 4. **完了条件**:
    - Phase 01〜04 の全機能（深層 GGUF/Safetensors 静的検査・2 モデル比較 `/api/compare`・本番 UI 7 ビュー完全パリティ・テスト拡充）が実装され、
@@ -43,9 +43,9 @@
   3. **Wave 3**: Phase 04（テスト・PROBE・user-stories・版番号・CHANGELOG）を `grok-4.7-high` で実行。
 
 ### 04 テスト（Builder / 親統合）
-- `cd H:\CURSOR\LLM-DNA; python TEST.py` — `PROBE-01`〜`PROBE-09` 全件 PASS
-- `cd H:\CURSOR\LLM-DNA; python -m pytest -q` — 全テスト PASS（0 failed）
-- `cd H:\CURSOR\LLM-DNA; python scripts/run-user-story-tests.py` — exit 0（`DNA-001`〜`DNA-010`）
+- `cd H:\CURSOR\Model-Genome; python TEST.py` — `PROBE-01`〜`PROBE-09` 全件 PASS
+- `cd H:\CURSOR\Model-Genome; python -m pytest -q` — 全テスト PASS（0 failed）
+- `cd H:\CURSOR\Model-Genome; python scripts/run-user-story-tests.py` — exit 0（`DNA-001`〜`DNA-010`）
 - `node --check` — `web/app.js` および `docs/mockup.html` インライン JS の構文エラーゼロ
 - 失敗時は `claude-opus-5-5-high` が調査・修正方針を確定する。
 

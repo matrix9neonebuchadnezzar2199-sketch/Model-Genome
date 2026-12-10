@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LLM-DNA capability probes (PROBE-01 .. PROBE-28)."""
+"""Model-Genome capability probes (PROBE-01 .. PROBE-28)."""
 from __future__ import annotations
 
 import contextlib

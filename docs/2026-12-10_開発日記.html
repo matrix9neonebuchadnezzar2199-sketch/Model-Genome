@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<title>2026-12-10 開発日記 - Model-Genome (LLM-DNA)</title>
+<title>2026-12-10 開発日記 - Model-Genome</title>
 <style>
 :root {
   --gh-canvas: #0d1117;
@@ -75,7 +75,7 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
 
 <header class="gh-repo-header">
   <p class="eyebrow">Development Log / 2026-12-10</p>
-  <h1>Model-Genome (LLM-DNA)</h1>
+  <h1>Model-Genome</h1>
   <p class="subtitle">v1.1.5 — 実機ランタイム証跡（Debug Mode）に基づく潜在バグ・セキュリティ欠陥一括修正</p>
   <div class="header-labels">
     <span class="gh-label gh-label-type">dev</span>
@@ -118,6 +118,13 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
         <td><span class="gh-label gh-label-type">refactor</span></td>
         <td><span class="gh-label gh-label-ok">ok</span></td>
         <td><a href="#entry-1651">#entry-1651</a></td>
+      </tr>
+      <tr>
+        <td>17:04</td>
+        <td>手元フォルダを H:\CURSOR\Model-Genome に改名。カタログの id・パス・起動入口を合わせた</td>
+        <td><span class="gh-label gh-label-type">chore</span></td>
+        <td><span class="gh-label gh-label-ok">ok</span></td>
+        <td><a href="#entry-1704">#entry-1704</a></td>
       </tr>
     </tbody>
   </table>
@@ -330,6 +337,32 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
     </div>
     <h3>検証</h3>
     <p><code>pytest</code> 177 passed（ハーネス修正後、該当 1 件を再実行して pass）。</p>
+  </article>
+
+  <article class="gh-entry" id="entry-1704">
+    <h2>17:04 — 手元フォルダを Model-Genome に改名</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">path</span>
+      <span class="gh-label gh-label-ok">ok</span>
+    </div>
+    <h3>概要</h3>
+    <p>マスターが <code>H:\CURSOR\LLM-DNA</code> を <code>H:\CURSOR\Model-Genome</code> に改名した。カタログの <code>id</code>・<code>path</code>・起動入口と、現行の設計書・user-stories のパスを合わせた。開発用の editable install も新しい場所へ付け直した。</p>
+    <h3>変更ファイル</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>ファイル</th><th>変更要点</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>.cursor/カタログ.html</code></td>
+            <td><code>id</code> / <code>path</code> / <code>entry</code> を <code>H:\CURSOR\Model-Genome</code> に更新。</td>
+          </tr>
+          <tr>
+            <td><code>docs/00-index.md</code>, <code>docs/01-architecture.md</code>, <code>docs/PHASE-07-runtime-and-precision.md</code>, <code>docs/PHASE-12-model-genome-ui.md</code>, <code>docs/user-stories/README.md</code></td>
+            <td>現行手順に残っていた旧フォルダパスを更新。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </article>
 </main>
 

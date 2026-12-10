@@ -1,4 +1,4 @@
-# LLM-DNA user stories
+# Model-Genome user stories
 
 | ファイル | 用途 |
 |----------|------|
@@ -9,6 +9,6 @@
 正本: `scripts/user-story-catalog.py`
 
 ```powershell
-cd H:\CURSOR\LLM-DNA
+cd H:\CURSOR\Model-Genome
 python scripts/run-user-story-tests.py
 ```
