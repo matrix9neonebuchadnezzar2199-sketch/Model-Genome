@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+### Changed
+
+- Python パッケージを `llm_dna` から `model_genome` に改名した
+- 起動コマンドを `llm-dna` から `model-genome` に変更した。`pip install` 後の入口は `model-genome` だけ
+- 配布名（`pyproject.toml` の `name`）を `model-genome` にした
+- 解析履歴・指紋 DB・Theta 選択のファイル名（`.llm-dna-history.json` など）は、既存データが消えないよう維持した
+- GitHub リポジトリ名は `Model-Genome`。旧 URL は GitHub がリダイレクトする
+
+## [1.1.6] - 2026-12-10
+
+### Changed
+
+- DNA 分析と比較は Stage 1 と Stage 2 を同時に開始する。作業中は中央ペインに％と作業名の進捗を出す
+- サイドバーの DNA 鑑定（Theta が 128 次元で判定する項目）に「（Theta分析）」を付ける
+
 ## [1.1.5] - 2026-12-10
 
 ### Fixed
@@ -42,7 +59,7 @@
 ### Added
 
 - `IQ4_NL` の復号（`block_iq4_nl` 32 要素 / 18 B、`kvalues_iq4nl` テーブル）。gguf-py の参照実装と差 0 を確認
-- `llm_dna/parsers/shard_set.py`（分割 GGUF の論理ビュー）、`llm_dna/jsonstore.py`（ロック付き JSON 保存・NaN 除去）
+- `model_genome/parsers/shard_set.py`（分割 GGUF の論理ビュー）、`model_genome/jsonstore.py`（ロック付き JSON 保存・NaN 除去）
 - 回帰テスト `tests/test_v115_bugfixes.py`（41 件）、能力プローブ PROBE-28、ユーザーストーリー DNA-026
 
 ## [1.1.4] - 2026-12-09
@@ -81,7 +98,7 @@
 
 ### Changed
 
-- `uvx ruff check llm_dna` の指摘 54 件を解消（0 件）。意図的な箇所（`--noconsole` の devnull 標準出力、Theta 子プロセス最上位と torch 呼び出しの安全弁、safetensors ヘッダ不正を HTTP 400 に写す `ValueError`）だけ理由付きの `# noqa`
+- `uvx ruff check model_genome` の指摘 54 件を解消（0 件）。意図的な箇所（`--noconsole` の devnull 標準出力、Theta 子プロセス最上位と torch 呼び出しの安全弁、safetensors ヘッダ不正を HTTP 400 に写す `ValueError`）だけ理由付きの `# noqa`
 
 ## [1.1.2] - 2026-12-09
 
@@ -195,7 +212,7 @@
 ### Added
 
 - 上部バーおよび左サイドバー直下に常時表示の **Theta 稼働ステータスバッジ**（`Theta (<モデル版>) 起動中` / `配置済・ランタイム未接続` / `ファイル不足` / `未配置 (Tier 1 静的のみ)`）を追加。クリックで右ドロワーの Theta Gate C2 詳細へフォーカス
-- `llm_dna/scan/theta_adapter.py` が EXE 隣の `models/`（`dist/models/theta-1B` / `theta-200M` / `theta-3B`）を優先探索し、モデルバージョンとランタイム状態を構造化返却するよう更新
+- `model_genome/scan/theta_adapter.py` が EXE 隣の `models/`（`dist/models/theta-1B` / `theta-200M` / `theta-3B`）を優先探索し、モデルバージョンとランタイム状態を構造化返却するよう更新
 - `dist/models/README.txt` を分析用 Theta モデル配置構成の案内へ修正
 
 ## [0.6.0] - 2026-12-09
@@ -203,7 +220,7 @@
 ### Added
 
 - 外部ブラウザに依存しないネイティブ独自ウィンドウ（Edge WebView2 / `pywebview`）を単独 EXE（`dist/LLM-DNA.exe`）へ統合。ウィンドウを閉じるとバックエンドサーバとプロセスが自動で完全停止する
-- 独自ウィンドウ稼働中のファイル選択ダイアログを WebView2 ウィンドウ親付きモーダルで開くよう `llm_dna/file_dialog.py` を強化
+- 独自ウィンドウ稼働中のファイル選択ダイアログを WebView2 ウィンドウ親付きモーダルで開くよう `model_genome/file_dialog.py` を強化
 - 外部ブラウザ起動を選べる `--browser` フラグを追加（`--no-browser` のヘッドレス API モードも維持）
 
 ### Fixed
@@ -215,7 +232,7 @@
 ### Changed
 
 - `scripts/build_exe.py` を `--noconsole`（GUI サブシステム）に変更し、`LLM-DNA.exe` 起動時にバックエンドの黒いターミナル画面を表示しないよう修正
-- `llm_dna/cli.py` にコンソール無し環境向けの `stdout`/`stderr` 安全化（`devnull` フォールバック＋`uvicorn` `log_config=None`）と起動失敗時 Win32 `MessageBoxW` 通知を追加
+- `model_genome/cli.py` にコンソール無し環境向けの `stdout`/`stderr` 安全化（`devnull` フォールバック＋`uvicorn` `log_config=None`）と起動失敗時 Win32 `MessageBoxW` 通知を追加
 
 ### Added
 
@@ -259,7 +276,7 @@
 - アーキテクチャ 5 ブロック（embed / ple / blocks / norm / head）の詳細と層別差分 `layer_deltas`
 - 複数層 MoE の `sampled_layers`・代表アンカー語彙 `anchor_tokens`・`high_impact_count`
 - Safetensors の未登録テンソル（`custom_inject.weight` など）を追加層警告として検出
-- `POST /api/compare` と `llm-dna --compare` による 2 モデル静的比較（読み取り専用・SHA-256 不変）
+- `POST /api/compare` と `model-genome --compare` による 2 モデル静的比較（読み取り専用・SHA-256 不変）
 - 本番 UI の 7 ビューと右ドロワー（詳細 / 重み・パッチ根拠 / 系譜・安全性）連動
 - 能力プローブ PROBE-08・PROBE-09 とユーザーストーリー DNA-008〜DNA-010
 - 能力プローブ PROBE-10 とユーザーストーリー DNA-011（壊れた・偽装ヘッダの耐性）
@@ -286,7 +303,7 @@
 
 - 高度な「エキスパート配置」分析画面（層切替・4モード・6ジャンル絞り込み・クリック連動の個別エキスパート詳細：6ジャンル親和バー、ルータノルム、共有相関、量子化ティア、出力影響度、blake2b 指紋）
 - サイドパネルに「🛡 セキュリティ検査」常設サマリ＆詳細ビュー（無検閲・追加された層・追加されたパッチ・出力に影響する層（出力改変）・非実行ガードの 5 カテゴリ判定と該当ブロック遷移）
-- `llm_dna/scan/security_audit.py` と `SecurityInspectionReport` / `ExpertAnalysisSummary` スキーマ追加、`ja_patch` 疑似シナリオ対応
+- `model_genome/scan/security_audit.py` と `SecurityInspectionReport` / `ExpertAnalysisSummary` スキーマ追加、`ja_patch` 疑似シナリオ対応
 
 ## [0.2.0] - 2026-12-09
 

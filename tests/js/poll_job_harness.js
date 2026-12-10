@@ -27,6 +27,12 @@ function makeElement() {
     classList: {
       add: (name) => classes.add(name),
       remove: (name) => classes.delete(name),
+      toggle: (name, on) => {
+        const enabled = on === undefined ? !classes.has(name) : on;
+        if (enabled) classes.add(name);
+        else classes.delete(name);
+        return enabled;
+      },
       contains: (name) => classes.has(name),
     },
   };

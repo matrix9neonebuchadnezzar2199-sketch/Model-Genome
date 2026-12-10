@@ -8,14 +8,14 @@
 2 つのモデルファイル（例: 原版 GGUF と改変疑い GGUF）を**非実行**で突き合わせる静的差分比較 API・CLI を実装し、セキュリティ検査 5 カテゴリをアーキテクチャブロック詳細および Safetensors 未登録層検知へ完全に連携させる。
 
 ## 変更対象ファイル（Phase 03 の `web/*` と完全非重複）
-1. `llm_dna/scan/compare.py`（新規）
-2. `llm_dna/scan/security_audit.py`
-3. `llm_dna/broker/app.py`
-4. `llm_dna/cli.py`
+1. `model_genome/scan/compare.py`（新規）
+2. `model_genome/scan/security_audit.py`
+3. `model_genome/broker/app.py`
+4. `model_genome/cli.py`
 
 ## 詳細仕様
 
-### 1. `llm_dna/scan/compare.py`（新規）
+### 1. `model_genome/scan/compare.py`（新規）
 `compare_models(path_a: str, path_b: str) -> ModelCompareResult`:
 - 両ファイルを必ず `GuardedHandle.open()`（読み取り専用 mmap + 前後 SHA-256 検証）で開き、`finally` で確実に `mmap.close()` / `handle.close()` する。
 - 形式判定（`detect_format`）を行い、GGUF 同士なら全テンソル（最大 2000 テンソル）の `blake2b` ハッシュを比較する。
@@ -29,7 +29,7 @@
 - 非対応形式（pickle 等）は実行せず `ValueError` を送出し、API で 400 を返す。
 - 両ファイルの `verify_unchanged()` が True であることを `notes` に記録する。
 
-### 2. `llm_dna/scan/security_audit.py`
+### 2. `model_genome/scan/security_audit.py`
 - 全 5 カテゴリの `SecurityFindingItem` に適切な `target_block_id` を設定する:
   - `uncensored` → `"blocks"`
   - `added_layer` → `"ple"`（`ple`/`custom` 含む場合）または `"blocks"`
@@ -38,16 +38,16 @@
   - `file_guard` → `"embed"`
 - `safetensors_meta: dict | None = None` の省略可能キーワード引数を追加し、`gf is None` でも Safetensors の `custom_tensors` がある場合は `added_layers_status = "warning"` として検出できるようにする（既存呼び出しシグネチャ互換を維持）。
 
-### 3. `llm_dna/broker/app.py`
+### 3. `model_genome/broker/app.py`
 - `CompareRequest(BaseModel)`: `path_a: str`, `path_b: str`
 - `POST /api/compare` を追加:
   - 両ファイル存在チェック（無ければ 400 `file not found: ...`）。
   - `compare_models(str(pa), str(pb)).model_dump()` を返却。`ValueError` は 400 に変換。
 
-### 4. `llm_dna/cli.py`
+### 4. `model_genome/cli.py`
 - `--compare PATH_A PATH_B` オプションを追加し、2 モデル比較結果 JSON を標準出力へ出力する。
 
 ## 完了定義（Definition of Done）
 - 既存 `TEST.py` / `pytest` が全て PASS する。
 - 2 つの合成 GGUF（1 テンソルだけ改変＋1 カスタム層追加）を `compare_models()` および `POST /api/compare` に渡すと、`identical_tensors` / `modified_tensors` / `added_in_b` / `output_altering_changes` / `layer_diffs` が正確に返り、元ファイル SHA-256 が不変である。
-- `llm-dna --compare A B` が終了コード 0 で有効 JSON を出力する。
+- `model-genome --compare A B` が終了コード 0 で有効 JSON を出力する。

@@ -18,26 +18,26 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.guard.pickle_scan import classify_global, scan_pickle_bytes
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.parsers.gguf_shard import discover_shard_siblings, missing_shard_siblings
-from llm_dna.parsers.shard_set import MergedTensors
-from llm_dna.paths import is_network_path, resolve_model_path
-from llm_dna.scan.compare import compare_models
-from llm_dna.scan.dequant import (
+from model_genome.broker.app import app
+from model_genome.guard.pickle_scan import classify_global, scan_pickle_bytes
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.parsers.gguf_shard import discover_shard_siblings, missing_shard_siblings
+from model_genome.parsers.shard_set import MergedTensors
+from model_genome.paths import is_network_path, resolve_model_path
+from model_genome.scan.compare import compare_models
+from model_genome.scan.dequant import (
     KVALUES_IQ4NL,
     bytes_for_row_prefix,
     dequant_iq4_nl,
     dequant_row,
 )
-from llm_dna.scan.dna_diff import MAX_HASH_BYTES, scan_lineage
-from llm_dna.scan.patch_probes import projection_floor, scan_patches_by_layer
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.scan.security import detect_format, run_security_guard
-from llm_dna.scan.security_audit import STANDARD_TENSOR_RE, build_security_inspection
-from llm_dna.scan.vocab_probe import _BYTE_DECODER, build_token_centroid, match_token_ids
-from llm_dna.schema.report import (
+from model_genome.scan.dna_diff import MAX_HASH_BYTES, scan_lineage
+from model_genome.scan.patch_probes import projection_floor, scan_patches_by_layer
+from model_genome.scan.pipeline import analyze_path
+from model_genome.scan.security import detect_format, run_security_guard
+from model_genome.scan.security_audit import STANDARD_TENSOR_RE, build_security_inspection
+from model_genome.scan.vocab_probe import _BYTE_DECODER, build_token_centroid, match_token_ids
+from model_genome.schema.report import (
     Capability,
     Coverage,
     DnaLineageResult,
@@ -243,7 +243,7 @@ def test_compare_merges_split_sets(tmp_path: Path) -> None:
 
 
 def test_enroll_registers_whole_split_set(models_tmp: Path) -> None:
-    from llm_dna.references.store import enroll_model, load_user_db
+    from model_genome.references.store import enroll_model, load_user_db
 
     paths = _write_shard_pair(models_tmp)
     out = enroll_model(str(paths[0]), "lab/split")
@@ -345,7 +345,7 @@ def _nan_report() -> InspectionJobResult:
 def test_api_serializes_nan_and_inf_as_null(models_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     model = models_tmp / "nan.gguf"
     write_gguf(model, tensors=[("blk.0.attn_q.weight", [8], _F32, _f32([0.0] * 8))])
-    monkeypatch.setattr("llm_dna.broker.app.analyze_path", lambda _path: _nan_report())
+    monkeypatch.setattr("model_genome.broker.app.analyze_path", lambda _path: _nan_report())
     client = TestClient(app)
     response = client.post("/api/analyze", json={"path": str(model)})
     assert response.status_code == 200, response.text
@@ -499,7 +499,7 @@ def test_clean_high_dimensional_model_is_not_flagged(
 ) -> None:
     path = tmp_path / f"clean{hidden}.gguf"
     _write_residual_model(path, hidden, ablate=False)
-    monkeypatch.setattr("llm_dna.scan.patch_probes._load_refusal_config", lambda: _REFUSAL_CFG)
+    monkeypatch.setattr("model_genome.scan.patch_probes._load_refusal_config", lambda: _REFUSAL_CFG)
     gf = GGUFFile(path)
     with mapped(path) as view:
         finding, _spark, layers, notes = scan_patches_by_layer(path, view, gf)
@@ -514,7 +514,7 @@ def test_clean_high_dimensional_model_is_not_flagged(
 def test_ablated_residual_writers_are_flagged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, hidden: int) -> None:
     path = tmp_path / f"ablated{hidden}.gguf"
     _write_residual_model(path, hidden, ablate=True)
-    monkeypatch.setattr("llm_dna.scan.patch_probes._load_refusal_config", lambda: _REFUSAL_CFG)
+    monkeypatch.setattr("model_genome.scan.patch_probes._load_refusal_config", lambda: _REFUSAL_CFG)
     gf = GGUFFile(path)
     with mapped(path) as view:
         finding, _spark, layers, _notes = scan_patches_by_layer(path, view, gf)
@@ -524,7 +524,7 @@ def test_ablated_residual_writers_are_flagged(tmp_path: Path, monkeypatch: pytes
 
 def test_single_column_q8_0_residuals_are_measured(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # ne0=1 の Q8_0 は行が 1 要素なので、出力方向ベクトルはテンソル全体の連続 1 ブロックになる。
-    monkeypatch.setattr("llm_dna.scan.patch_probes._load_refusal_config", lambda: {"direction": [1.0] + [0.0] * 31})
+    monkeypatch.setattr("model_genome.scan.patch_probes._load_refusal_config", lambda: {"direction": [1.0] + [0.0] * 31})
     model = tmp_path / "zeroed.gguf"
     write_gguf(
         model,
@@ -590,7 +590,7 @@ def test_non_loopback_host_is_forbidden() -> None:
 
 
 def test_corrupt_history_is_quarantined_not_erased(models_tmp: Path, tmp_path: Path) -> None:
-    from llm_dna.history import list_entries, record_analysis
+    from model_genome.history import list_entries, record_analysis
 
     history_file = models_tmp / ".llm-dna-history.json"
     history_file.write_text('{"entries": [ {"entry_id": "keep-me"', encoding="utf-8")
@@ -638,7 +638,7 @@ def test_injected_tensor_names_are_not_standard() -> None:
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows CWD search semantics")
 def test_external_python_search_skips_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from llm_dna.scan import theta_adapter
+    from model_genome.scan import theta_adapter
 
     planted = tmp_path / "model-folder"
     planted.mkdir()
@@ -657,7 +657,7 @@ def test_external_python_search_skips_cwd(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_stderr_reader_drains_to_eof_and_keeps_tail() -> None:
-    from llm_dna.scan import theta_adapter
+    from model_genome.scan import theta_adapter
 
     class _Proc:
         stderr = io.StringIO("x" * 200_000 + "Traceback: boom")
@@ -673,7 +673,7 @@ def test_stderr_reader_drains_to_eof_and_keeps_tail() -> None:
 def test_disable_crash_dump_turns_off_faulthandler() -> None:
     import faulthandler
 
-    from llm_dna.applog import disable_crash_dump
+    from model_genome.applog import disable_crash_dump
 
     was_enabled = faulthandler.is_enabled()
     faulthandler.enable()

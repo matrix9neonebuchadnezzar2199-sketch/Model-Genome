@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.cli import main
-from llm_dna.history import list_entries, record_analysis
-from llm_dna.references.store import delete_user_reference, enroll_model, list_user_references
-from llm_dna.report_export import render_analysis_html, render_compare_html
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.schema.report import ModelCompareResult
+from model_genome.broker.app import app
+from model_genome.cli import main
+from model_genome.history import list_entries, record_analysis
+from model_genome.references.store import delete_user_reference, enroll_model, list_user_references
+from model_genome.report_export import render_analysis_html, render_compare_html
+from model_genome.scan.pipeline import analyze_path
+from model_genome.schema.report import ModelCompareResult
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 _SCRIPT = "<script>alert(1)</script>"
@@ -44,7 +44,7 @@ def test_cli_enroll_then_exact_dna_then_delete(tmp_path: Path, monkeypatch: pyte
     monkeypatch.setattr(
         sys,
         "argv",
-        ["llm-dna", "--enroll", str(model), "--name", "lab/cli-model", "--repo", "lab/repo"],
+        ["model-genome", "--enroll", str(model), "--name", "lab/cli-model", "--repo", "lab/repo"],
     )
     main()
     assert model.read_bytes() == before
@@ -64,7 +64,7 @@ def test_cli_enroll_requires_name(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(tmp_path))
     model = tmp_path / "cli.gguf"
     write_minimal_gguf(model)
-    monkeypatch.setattr(sys, "argv", ["llm-dna", "--enroll", str(model)])
+    monkeypatch.setattr(sys, "argv", ["model-genome", "--enroll", str(model)])
     with pytest.raises(SystemExit) as caught:
         main()
     assert caught.value.code == 2
@@ -170,7 +170,7 @@ def test_cli_analyze_writes_json_and_html(tmp_path: Path, monkeypatch: pytest.Mo
         sys,
         "argv",
         [
-            "llm-dna",
+            "model-genome",
             "--analyze",
             str(model),
             "--out-json",

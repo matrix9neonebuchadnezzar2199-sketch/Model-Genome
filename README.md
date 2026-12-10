@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.6-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.6" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.0-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -160,7 +160,7 @@
 | **1** | **フォーマットの壁**<br /><sub>GGUF・量子化・分割シャード非対応</sub> | ローカル配布 LLM の主戦場は **GGUF（`Q4_K_M` / `IQ3_S` / `Q2_0` 等）** であり、PyTorch 浮動小数点 `state_dict` / `safetensors` 前提の Theta には直接入力できない。 | **Tier 1 独自 GGUF v2/v3 パーサ＋分割シャード統合エンジン** を構築。部分デコード・量子化構造幾何・`blake2b` 基準指紋により GGUF を高精度に系統鑑定。 |
 | **2** | **規模とメモリ予算の壁**<br /><sub>50 GB 級モデル × 5.5 GB エンコーダ</sub> | 実機 LLM は 20〜52 GB 超に達し、Theta-1B 本体も 5.5 GB。同期解析のたびに全重みと Theta をロードすると即座に OOM・長時間フリーズする。 | **3 段階プログレッシブ解析（Stage 0 / 1 / 2）** を採用。Stage 1 は ≤ 200 MB・1〜3 秒で即時応答し、Theta 重みは載せず `ready` 待機。**Stage 2 非同期ジョブのみ** 64 テンソル / 64 MiB キャップ付きで Theta 128D 照合を実行。 |
 | **3** | **フォレンジック解像度の壁**<br /><sub>大局的類似度 ≠ セキュリティ証拠</sub> | 128D 潜在距離は「似ている」ことは示せても、**pickle 悪意オペコード、Jinja インジェクション、破損 `.part`、拒否方向除去（Abliteration）、追加層・出力改変層、MoE 構成** のピンポイント証拠までは出せない。 | **Tier 1 フォレンジック監査群**（`pickle_scan` / `jinja_scan` / `patch_probes` / `expert_genre` / `security_audit` / `compare`）を整備し、層単位・テンソル単位の証拠とアーキテクチャブロックを直接紐付け。 |
-| **4** | **オフライン・互換性・EXE 配布の壁**<br /><sub>実機環境での動作阻害</sub> | `transformers v5` での `ThetaConfig` 互換破綻、未登録テンソル名での `LAPEStore` 例外、PyTorch+Theta を単独 EXE に同梱すると数 GB に膨張する問題、さらにエアギャップ環境での自動通信禁止要件。 | 自己完結ワーカー `llm_dna/theta/worker.py` による **完全オフライン直ロード**（`meta` デバイス＋`assign=True`）＋ **未登録キー向けゼロ LAPE フォールバック**＋32 MB 単独 EXE から外部 Python を安全に呼ぶ **`external_python` ブリッジ** を実装。未配置でも fail-closed で Tier 1 完結。 |
+| **4** | **オフライン・互換性・EXE 配布の壁**<br /><sub>実機環境での動作阻害</sub> | `transformers v5` での `ThetaConfig` 互換破綻、未登録テンソル名での `LAPEStore` 例外、PyTorch+Theta を単独 EXE に同梱すると数 GB に膨張する問題、さらにエアギャップ環境での自動通信禁止要件。 | 自己完結ワーカー `model_genome/theta/worker.py` による **完全オフライン直ロード**（`meta` デバイス＋`assign=True`）＋ **未登録キー向けゼロ LAPE フォールバック**＋32 MB 単独 EXE から外部 Python を安全に呼ぶ **`external_python` ブリッジ** を実装。未配置でも fail-closed で Tier 1 完結。 |
 | **5** | **単一スコアの危険性**<br /><sub>ブラックボックス指標の誤解</sub> | 潜在類似度や「危険度 75%」といった単一指標に畳み込むと、誤検知や静的分析の限界（実推論との差）が隠蔽される。 | **5 軸レポート × 5 カテゴリ独立表示** を強制。DNA 一致率とセキュリティ評価を分離し、MoE 配置には「静的推定（実推論発火率ではない）」を常時明記。 |
 
 ### 🎯 結論：ハイブリッド DNA 解析への昇華
@@ -178,7 +178,7 @@
 flowchart TB
     Input["Local Model File(s)<br/>(.gguf / .safetensors / .pt / .bin)"]
 
-    subgraph Guard["Zero-Execution Guard (llm_dna/guard/)"]
+    subgraph Guard["Zero-Execution Guard (model_genome/guard/)"]
         FG["file_guard.py<br/>Read-only mmap + SHA-256 Before/After"]
         PS["pickle_scan.py<br/>pickletools Opcode Audit"]
         SS["safetensors_scan.py<br/>Header Bounds &amp; EOF Check"]
@@ -196,13 +196,13 @@ flowchart TB
     subgraph Stage2["Stage 2: Deep Verify Async Jobs (1-at-a-time / HTTP 409 Guard / Cancelable)"]
         CMP2["Streamed Full blake2b<br/>4 MiB Buffer + Real-time Progress"]
         GATE{"Gate C2 &amp; Format?<br/>safetensors + Theta Ready"}
-        THETA_IN["In-Process Worker<br/>llm_dna/theta/worker.py"]
+        THETA_IN["In-Process Worker<br/>model_genome/theta/worker.py"]
         THETA_EXT["EXE External Python Bridge<br/>subprocess (HF_HUB_OFFLINE=1)"]
         POP[("Theta Model + LAPE<br/>+ 50k population.parquet<br/>128D Cosine Top-5")]
     end
 
     subgraph App["Broker &amp; UI"]
-        API["FastAPI Broker (llm_dna/broker/app.py)<br/>25 REST Endpoints + Shutdown Hook"]
+        API["FastAPI Broker (model_genome/broker/app.py)<br/>25 REST Endpoints + Shutdown Hook"]
         UI["3-Pane Cyber UI (web/)<br/>Native Edge WebView2 EXE / Browser / CLI"]
     end
 
@@ -228,7 +228,7 @@ flowchart TB
 | **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | 同期（`/api/analyze`, `/api/compare`） | MoE ゲート部分デコード（`F32`/`BF16`/`F16`/`Q8_0`/`Q4_0`/`IQ4_NL`/`Q4_K`/`Q6_K`）・真語彙プローブ、残差層サンプル拒否射影、シャード合算 DNA 鑑定、2 モデル比較の 3 点シーク指紋（23 GB × 2 を約 2 秒・RSS 235 MB）。Theta はロードせず `ready` 待機 |
 | **Stage 2** | **Deep Verify** | 4 MiB ストリーム / 64 MiB キャップ | 非同期（進捗＋キャンセル可） | 非同期ジョブ（`/api/jobs/deep-*`） | 単体解析・厳密比較とも **mmap を使わない 4 MiB ストリーミング全量 `blake2b`**（51 GB 走査時もワーキングセット増分 ~62 MiB・チャンク進捗＆即キャンセル）、および safetensors 対象時の **Theta 128D 近傍照合**。同時 1 本制限（実行中・`cancelling` 中は HTTP 409） |
 
-### Theta 実用化エンジニアリング（`llm_dna/theta/worker.py` & `theta_adapter.py`）
+### Theta 実用化エンジニアリング（`model_genome/theta/worker.py` & `theta_adapter.py`）
 
 - **完全オフライン直ロード**: `HF_HUB_OFFLINE=1` / `TRANSFORMERS_OFFLINE=1` を強制し、`from_pretrained` を経由せず `torch.device("meta")` 上へ `ThetaModel` を構築してローカル `model.safetensors` を `load_state_dict(..., strict=True, assign=True)` で直接展開（`transformers v5` の `ThetaConfig` 互換問題を回避・約 0.06 秒でロード）。
 - **未登録テンソルへの耐性（ゼロ LAPE フォールバック）**: `LAPEStore` に存在しない新アーキテクチャや草案モジュールのテンソル名には零ベクトル（`lape_dim=512`）を割り当て、オフライン解析を落とさず完走。
@@ -279,17 +279,17 @@ cd Model-Genome
 pip install -e ".[dev]"
 
 # ネイティブ WebView2 ウィンドウで起動（既定ポート 8765、使用中なら 8799 まで自動探索）
-llm-dna --serve --port 8765
+model-genome --serve --port 8765
 ```
 
 外部ブラウザで開く場合、またはヘッドレス API サーバとして起動する場合:
 
 ```powershell
 # 外部既定ブラウザで開く
-llm-dna --serve --port 8765 --browser
+model-genome --serve --port 8765 --browser
 
 # ブラウザ・ウィンドウを開かず API サーバのみ起動（http://127.0.0.1:8765/）
-llm-dna --serve --port 8765 --no-browser
+model-genome --serve --port 8765 --no-browser
 ```
 
 ### B. 単独ポータブル EXE のビルドと起動
@@ -323,7 +323,7 @@ dist\Model-Genome.exe --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 
 ### C. CLI ワンショット解析・2 モデル比較・ローカル指紋登録・HTML/JSON 出力
 
-GUI を開かずに JSON/HTML レポート出力やローカル指紋登録ができます（`model-genome` / `llm-dna` 両コマンド対応）。
+GUI を開かずに JSON/HTML レポート出力やローカル指紋登録ができます（`model-genome` / `model-genome` 両コマンド対応）。
 
 ```powershell
 # 単一モデル静的解析（Stage 0+1 JSON / HTML 出力）
@@ -388,7 +388,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 ### REST API 全 25 エンドポイント
 
 <details>
-<summary><strong>エンドポイント一覧を展開（FastAPI Broker: <code>llm_dna/broker/app.py</code>）</strong></summary>
+<summary><strong>エンドポイント一覧を展開（FastAPI Broker: <code>model_genome/broker/app.py</code>）</strong></summary>
 
 | Method | Path | 概要 |
 |---|---|---|
@@ -452,7 +452,7 @@ node tests/js/poll_job_harness.js
 
 ```text
 Model-Genome/
-├── llm_dna/
+├── model_genome/
 │   ├── guard/          # 非実行ガード (file_guard / pickle_scan / safetensors_scan / jinja_scan)
 │   ├── parsers/        # GGUF v2/v3 パーサ (公式最新型 TQ1_0〜F8_E4M3 対応・未知量子化型の自律構造推論)・シャード統合・4 MiB ストリーム I/O
 │   ├── scan/           # DNA 鑑定・2モデル比較・MoE (dequant/vocab_probe)・パッチ検出・セキュリティ監査・Stage 2 ジョブ・Theta 連携
@@ -463,7 +463,7 @@ Model-Genome/
 │   ├── applog.py       # 永続ローテーションログ (model-genome.log) & faulthandler クラッシュログ
 │   ├── history.py      # 解析履歴 50 件永続化
 │   ├── report_export.py# 自己完結 HTML レポート生成
-│   ├── cli.py          # CLI (`model-genome` / `llm-dna`)・WebView2 ネイティブウィンドウ起動
+│   ├── cli.py          # CLI (`model-genome` / `model-genome`)・WebView2 ネイティブウィンドウ起動
 │   ├── file_dialog.py  # モーダルファイル選択ダイアログ
 │   └── paths.py        # ソースツリー／PyInstaller 凍結 EXE 両対応パス解決
 ├── web/                # 3 ペイン 7 ビュー SF Cyber UI (index.html / styles.css / app.js / schematic.js / i18n.js)
@@ -472,7 +472,7 @@ Model-Genome/
 ├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
 ├── TEST.py             # 能力プローブ (PROBE-01〜28)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.1.6`)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.0`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -547,7 +547,7 @@ Model-Genome/
 
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.1.6`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.0`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 

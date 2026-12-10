@@ -9,12 +9,12 @@ from pathlib import Path
 
 import pytest
 
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.dequant import dequant_q4_0, dequant_q4_k, dequant_q6_k, dequant_row
-from llm_dna.scan.expert_genre import GENRES, map_experts
-from llm_dna.scan.patch_probes import scan_patches_by_layer
-from llm_dna.scan.vocab_probe import build_token_centroid, read_token_embedding
-from llm_dna.schema.report import PatchFindings
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.dequant import dequant_q4_0, dequant_q4_k, dequant_q6_k, dequant_row
+from model_genome.scan.expert_genre import GENRES, map_experts
+from model_genome.scan.patch_probes import scan_patches_by_layer
+from model_genome.scan.vocab_probe import build_token_centroid, read_token_embedding
+from model_genome.schema.report import PatchFindings
 from tests.fixtures.gguf_builder import write_gguf, write_minimal_gguf
 
 _GGML_F32 = 0
@@ -315,7 +315,7 @@ def test_refusal_projection_uses_embedding_delta_at_hidden_64(
         "refusal_tokens": ["sorry", "cannot"],
         "compliance_tokens": ["yes", "sure"],
     }
-    monkeypatch.setattr("llm_dna.scan.patch_probes._load_refusal_config", lambda: cfg)
+    monkeypatch.setattr("model_genome.scan.patch_probes._load_refusal_config", lambda: cfg)
     gf = GGUFFile(path)
     with mapped(path) as view:
         _finding, spark, layers, notes = scan_patches_by_layer(path, view, gf)
@@ -333,7 +333,7 @@ def test_ja_vocab_suppression_sets_patch_finding(
         "ja_probe_tokens": ["です", "ます"],
         "en_probe_tokens": ["the", "because"],
     }
-    monkeypatch.setattr("llm_dna.scan.patch_probes._load_refusal_config", lambda: cfg)
+    monkeypatch.setattr("model_genome.scan.patch_probes._load_refusal_config", lambda: cfg)
     gf = GGUFFile(path)
     with mapped(path) as view:
         finding, _spark, _layers, notes = scan_patches_by_layer(path, view, gf)

@@ -5,8 +5,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import create_app
-from llm_dna.theta import manager as theta_manager
+from model_genome.broker.app import create_app
+from model_genome.theta import manager as theta_manager
 
 
 @pytest.fixture

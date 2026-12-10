@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.version import get_version
+from model_genome.broker.app import app
+from model_genome.version import get_version
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 _ROOT = Path(__file__).resolve().parents[1]

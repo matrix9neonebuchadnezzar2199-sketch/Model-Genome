@@ -7,11 +7,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import create_app
-from llm_dna.guard.jinja_scan import scan_chat_template
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.dequant import dequant_f32, dequant_bf16
-from llm_dna.scan.jobs import get_job, start_deep_analyze
+from model_genome.broker.app import create_app
+from model_genome.guard.jinja_scan import scan_chat_template
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.dequant import dequant_f32, dequant_bf16
+from model_genome.scan.jobs import get_job, start_deep_analyze
 
 
 def test_jinja_namespace_not_flagged():
@@ -25,7 +25,7 @@ def test_jinja_danger_still_flagged():
 
 
 def test_shard_discovery_iq3(tmp_path):
-    from llm_dna.parsers.gguf_shard import discover_shard_siblings
+    from model_genome.parsers.gguf_shard import discover_shard_siblings
 
     a = tmp_path / "Model-00001-of-00002.gguf"
     b = tmp_path / "Model-00002-of-00002.gguf"
@@ -53,10 +53,10 @@ def test_jobs_deep_analyze_missing_file(tmp_path):
 
 
 def test_api_jobs_roundtrip(tmp_path, monkeypatch):
-    from llm_dna.scan import pipeline
+    from model_genome.scan import pipeline
 
     def fake_analyze(path, **kwargs):
-        from llm_dna.schema.report import (
+        from model_genome.schema.report import (
             Capability,
             Coverage,
             FiveAxisReport,

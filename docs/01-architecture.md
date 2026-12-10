@@ -3,9 +3,9 @@
 ## ブリーフ 6 項目
 
 1. **目的**: 配布 LLM 重みファイル（GGUF / safetensors / LoRA / pickle 系）を**一切推論実行・デシリアライズ実行せず**、1 画面で「系統・近縁モデル（何％近いか）」「セキュリティ検査（無検閲・追加された層・追加されたパッチ・出力改変層・非実行ガード）」「アーキテクチャブロック詳細」「MoE エキスパート配置＆個別詳細」「層別差分・2 モデル比較」を根拠付きで可視化するローカル解析ツールを完成させる。
-2. **repo 構成**: `H:\CURSOR\LLM-DNA` 単一 Python + Static Web パッケージ（`llm_dna/{guard,parsers,scan,schema,broker,cli.py}`, `web/`, `data/references/`, `docs/`, `tests/`, `scripts/`, `TEST.py`）。
+2. **repo 構成**: `H:\CURSOR\LLM-DNA` 単一 Python + Static Web パッケージ（`model_genome/{guard,parsers,scan,schema,broker,cli.py}`, `web/`, `data/references/`, `docs/`, `tests/`, `scripts/`, `TEST.py`）。
 3. **変更範囲**:
-   - **触ってよい**: `H:\CURSOR\LLM-DNA\**`（`llm_dna/`, `web/`, `tests/`, `docs/`, `scripts/`, `TEST.py`, `pyproject.toml`, `CHANGELOG.md`, `README.md`）、および完了時の `.cursor/カタログ.html` と `ObsidianVault/90_DevLog/`。
+   - **触ってよい**: `H:\CURSOR\LLM-DNA\**`（`model_genome/`, `web/`, `tests/`, `docs/`, `scripts/`, `TEST.py`, `pyproject.toml`, `CHANGELOG.md`, `README.md`）、および完了時の `.cursor/カタログ.html` と `ObsidianVault/90_DevLog/`。
    - **触らない**: `H:\CURSOR\Strata\**`（基準指紋の参照元だが完全読み取り専用）、実マルウェア検体・外部ネットワークへの自動 DL（fail-closed 維持）。
 4. **完了条件**:
    - Phase 01〜04 の全機能（深層 GGUF/Safetensors 静的検査・2 モデル比較 `/api/compare`・本番 UI 7 ビュー完全パリティ・テスト拡充）が実装され、
@@ -27,7 +27,7 @@
   - Tier 2（Theta-1B）は Gate C2 未充足時 fail-closed とし、自動ダウンロードしない。
 - **受入条件**:
   - 実 GGUF / Safetensors ファイル解析でも、設計ボードと同等の 7 ビュー（概要・アーキテクチャ・DNA 鑑定・セキュリティ検査・エキスパート配置・レイヤー差分・無検閲/言語パッチ）と右ドロワー 3 タブが破綻なく動作すること。
-  - 2 つの GGUF ファイルを `POST /api/compare` または `llm-dna --compare A B` で比較し、共通テンソル一致率・層別差分・追加/削除テンソル・出力改変影響を返せること。
+  - 2 つの GGUF ファイルを `POST /api/compare` または `model-genome --compare A B` で比較し、共通テンソル一致率・層別差分・追加/削除テンソル・出力改変影響を返せること。
 
 ### 02 実装計画（Architect）
 - **Phase 00（済）**: 非実行ガード・GGUF ヘッダパーサ・5 軸基本エンジン・Strata 12 モデル構造指紋・Qwen3.8FN 設計ボード（v0.1.0〜v0.3.0）。
@@ -72,7 +72,7 @@
         │ (Read-only open + SHA-256 before/after + mmap)
         ▼
 ┌──────────────────────────────────────────────────────────┐
-│ llm_dna/guard/  (Zero-Execution Guard)                   │
+│ model_genome/guard/  (Zero-Execution Guard)                   │
 │  - file_guard.py      : 原本不変検証・読み取り専用 mmap    │
 │  - pickle_scan.py     : pickletools 静的オペコード監査     │
 │  - safetensors_scan.py: JSON ヘッダ境界＋テンソルメタ抽出 │
@@ -80,7 +80,7 @@
 └───────────────┬──────────────────────────────────────────┘
                 ▼
 ┌──────────────────────────────────────────────────────────┐
-│ llm_dna/parsers/ & llm_dna/scan/ (Tier 1 & Gate C2)      │
+│ model_genome/parsers/ & model_genome/scan/ (Tier 1 & Gate C2)      │
 │  - gguf_reader.py     : GGUF v2/v3 ヘッダ・テンソル索引   │
 │  - dna_diff.py        : blake2b 一致＋構造幾何 Top-5 ％   │
 │  - patch_probes.py    : 拒否方向射影・LM Head 語彙抑制    │
@@ -91,7 +91,7 @@
 └───────────────┬──────────────────────────────────────────┘
                 ▼
 ┌──────────────────────────────────────────────────────────┐
-│ llm_dna/broker/app.py (FastAPI) & llm_dna/cli.py         │
+│ model_genome/broker/app.py (FastAPI) & model_genome/cli.py         │
 │  - GET  /api/version                                     │
 │  - GET  /api/diagnose                                    │
 │  - POST /api/analyze                                     │

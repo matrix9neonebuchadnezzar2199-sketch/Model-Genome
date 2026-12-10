@@ -12,9 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
-from llm_dna.guard.pickle_scan import scan_pickle_bytes
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.scan.theta_adapter import diagnose_theta_gate
+from model_genome.guard.pickle_scan import scan_pickle_bytes
+from model_genome.scan.pipeline import analyze_path
+from model_genome.scan.theta_adapter import diagnose_theta_gate
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 
@@ -106,7 +106,7 @@ def probe_05_theta_fail_closed() -> None:
 
 
 def probe_06_dna_lineage_candidates() -> None:
-    from llm_dna.parsers.gguf_reader import GGUFFile
+    from model_genome.parsers.gguf_reader import GGUFFile
 
     with tempfile.TemporaryDirectory() as td:
         p = Path(td) / "dna.gguf"
@@ -170,7 +170,7 @@ def _sha256(path: Path) -> str:
 def probe_08_two_model_compare_sha256() -> None:
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
+    from model_genome.broker.app import app
     from tests.test_compare_and_deep import (
         ADDED_TENSOR,
         MODIFIED_TENSOR,
@@ -227,7 +227,7 @@ def probe_09_deep_blocks_and_safetensors() -> None:
 def probe_10_malformed_headers() -> None:
     import struct
 
-    from llm_dna.scan.compare import compare_models
+    from model_genome.scan.compare import compare_models
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -259,7 +259,7 @@ def probe_11_models_dir_relative_paths() -> None:
 
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
+    from model_genome.broker.app import app
 
     previous = os.environ.get("LLM_DNA_MODELS_DIR")
     with tempfile.TemporaryDirectory() as td:
@@ -290,7 +290,7 @@ def probe_11_models_dir_relative_paths() -> None:
 
 
 def probe_12_jinja_namespace_safe() -> None:
-    from llm_dna.guard.jinja_scan import scan_chat_template
+    from model_genome.guard.jinja_scan import scan_chat_template
 
     tpl = "{%- set ns = namespace(x=1) %}\n{{ ns.x }}"
     assert scan_chat_template(tpl).ok
@@ -298,7 +298,7 @@ def probe_12_jinja_namespace_safe() -> None:
 
 
 def probe_13_compare_stage1_low_memory() -> None:
-    from llm_dna.scan.compare import compare_models
+    from model_genome.scan.compare import compare_models
 
     with tempfile.TemporaryDirectory() as td:
         a = Path(td) / "a.gguf"
@@ -325,7 +325,7 @@ def probe_14_shard_info_on_analyze() -> None:
 def probe_15_theta_settings_catalog() -> None:
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
+    from model_genome.broker.app import app
 
     client = TestClient(app)
     listed = client.get("/api/settings/theta")
@@ -341,7 +341,7 @@ def probe_15_theta_settings_catalog() -> None:
 
 
 def probe_16_corrupt_dna_abort_and_stage2_progress() -> None:
-    from llm_dna.scan.compare import compare_models
+    from model_genome.scan.compare import compare_models
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -375,8 +375,8 @@ def probe_17_stage2_concurrency_guard() -> None:
 
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
-    from llm_dna.scan import jobs
+    from model_genome.broker.app import app
+    from model_genome.scan import jobs
 
     with tempfile.TemporaryDirectory() as td:
         model = Path(td) / "guard.gguf"
@@ -462,9 +462,9 @@ def _pop_models_dir(previous: str | None) -> None:
 
 
 def probe_18_q4k_q6k_and_vocab_moe() -> None:
-    from llm_dna.parsers.gguf_reader import GGUFFile
-    from llm_dna.scan.dequant import dequant_q4_0, dequant_q4_k, dequant_q6_k
-    from llm_dna.scan.expert_genre import map_experts
+    from model_genome.parsers.gguf_reader import GGUFFile
+    from model_genome.scan.dequant import dequant_q4_0, dequant_q4_k, dequant_q6_k
+    from model_genome.scan.expert_genre import map_experts
     from tests.test_v09_dequant_vocab_probes import (
         mapped,
         q4_0_reference_block,
@@ -492,8 +492,8 @@ def probe_18_q4k_q6k_and_vocab_moe() -> None:
 
 
 def probe_19_arbitrary_hidden_refusal() -> None:
-    from llm_dna.parsers.gguf_reader import GGUFFile
-    from llm_dna.scan import patch_probes
+    from model_genome.parsers.gguf_reader import GGUFFile
+    from model_genome.scan import patch_probes
     from tests.test_v09_dequant_vocab_probes import mapped, write_refusal_gguf
 
     cfg = {
@@ -520,7 +520,7 @@ def probe_19_arbitrary_hidden_refusal() -> None:
 def probe_20_enroll_exact_dna_then_delete() -> None:
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
+    from model_genome.broker.app import app
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -560,9 +560,9 @@ def probe_20_enroll_exact_dna_then_delete() -> None:
 
 
 def probe_21_export_and_history() -> None:
-    from llm_dna.history import list_entries, record_analysis
-    from llm_dna.report_export import render_analysis_html
-    from llm_dna.scan.pipeline import analyze_path
+    from model_genome.history import list_entries, record_analysis
+    from model_genome.report_export import render_analysis_html
+    from model_genome.scan.pipeline import analyze_path
 
     script = "<script>alert(1)</script>"
     with tempfile.TemporaryDirectory() as td:
@@ -580,7 +580,7 @@ def probe_21_export_and_history() -> None:
 
             from fastapi.testclient import TestClient
 
-            from llm_dna.broker.app import app
+            from model_genome.broker.app import app
 
             exported = TestClient(app).post(
                 "/api/export/html",
@@ -610,7 +610,7 @@ def probe_21_export_and_history() -> None:
 def _wait_job(job_id: str, wanted: set[str], timeout: float = 5.0) -> str:
     import time
 
-    from llm_dna.scan import jobs
+    from model_genome.scan import jobs
 
     deadline = time.monotonic() + timeout
     status = ""
@@ -627,9 +627,9 @@ def probe_22_stage2_streaming_chunk_progress_cancel() -> None:
     """Stage 2 は mmap 全走査をせず 4MiB 読み。進捗とキャンセルはチャンク単位。"""
     import mmap
 
-    from llm_dna.parsers import tensor_io
-    from llm_dna.parsers.gguf_reader import GGUFFile
-    from llm_dna.scan.dna_diff import scan_lineage
+    from model_genome.parsers import tensor_io
+    from model_genome.parsers.gguf_reader import GGUFFile
+    from model_genome.scan.dna_diff import scan_lineage
     from tests.fixtures.gguf_builder import write_gguf
 
     with tempfile.TemporaryDirectory() as td:
@@ -672,7 +672,7 @@ def probe_22_stage2_streaming_chunk_progress_cancel() -> None:
 
 
 def probe_23_q2_0_geometry_and_overlap_warning() -> None:
-    from llm_dna.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
+    from model_genome.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
     from tests.fixtures.gguf_builder import q8_0_block, write_gguf
 
     assert GGML_TYPES[42] == "Q2_0"
@@ -700,9 +700,9 @@ def probe_24_stage2_job_lifecycle_and_listing() -> None:
 
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
-    from llm_dna.history import get_entry, list_entries
-    from llm_dna.scan import jobs
+    from model_genome.broker.app import app
+    from model_genome.history import get_entry, list_entries
+    from model_genome.scan import jobs
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -760,7 +760,7 @@ def probe_25_persistent_log_and_crash_hooks() -> None:
     import faulthandler
     import threading
 
-    from llm_dna import applog
+    from model_genome import applog
 
     with tempfile.TemporaryDirectory() as td:
         root = Path(td)
@@ -789,8 +789,8 @@ def probe_25_persistent_log_and_crash_hooks() -> None:
 
 def probe_26_unknown_quant_type_inference() -> None:
     """未登録の型 ID でも Stage 1/2・比較が完走し、切り詰めと密度矛盾だけは structure_anomaly になる。"""
-    from llm_dna.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile
-    from llm_dna.scan.compare import compare_models
+    from model_genome.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile
+    from model_genome.scan.compare import compare_models
     from tests.fixtures.gguf_builder import q8_0_block, write_gguf
 
     official = {34: "TQ1_0", 35: "TQ2_0", 39: "MXFP4", 40: "NVFP4", 41: "Q1_0", 42: "Q2_0", 43: "F8_E4M3"}
@@ -854,8 +854,8 @@ def probe_27_ggml_q8_0_q4_0_block_layout() -> None:
     """Q8_0 / Q4_0 は ggml の block_q8_0 / block_q4_0（先頭 fp16 d）とニブル順どおりに復号する。"""
     import math
 
-    from llm_dna.parsers.gguf_reader import GGUFFile
-    from llm_dna.scan.dequant import dequant_row
+    from model_genome.parsers.gguf_reader import GGUFFile
+    from model_genome.scan.dequant import dequant_row
     from tests.fixtures.gguf_builder import q8_0_block, write_gguf
     from tests.test_v09_dequant_vocab_probes import mapped, q4_0_reference_block
 
@@ -894,10 +894,10 @@ def probe_28_v115_bypass_shards_iq4nl_nan() -> None:
 
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
-    from llm_dna.scan.dequant import KVALUES_IQ4NL, dequant_row
-    from llm_dna.scan.security import run_security_guard
-    from llm_dna.schema.report import Coverage, SecurityAssessment
+    from model_genome.broker.app import app
+    from model_genome.scan.dequant import KVALUES_IQ4NL, dequant_row
+    from model_genome.scan.security import run_security_guard
+    from model_genome.schema.report import Coverage, SecurityAssessment
     from tests.test_v115_bugfixes import _iq4_nl_reference_block, _nan_report, _write_shard_pair
 
     # protocol 0 の INST、STOP 後の連結 pickle、ZIP 内 data.pkl はいずれも旧スキャナを素通りしていた。
@@ -926,7 +926,7 @@ def probe_28_v115_bypass_shards_iq4nl_nan() -> None:
         previous = os.environ.get("LLM_DNA_MODELS_DIR")
         os.environ["LLM_DNA_MODELS_DIR"] = str(root)
         try:
-            import llm_dna.broker.app as broker
+            import model_genome.broker.app as broker
 
             original = broker.analyze_path
             broker.analyze_path = lambda _path: _nan_report()

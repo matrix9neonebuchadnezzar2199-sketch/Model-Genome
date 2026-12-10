@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.parsers import tensor_io
-from llm_dna.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
-from llm_dna.scan import jobs
-from llm_dna.scan.dna_diff import scan_lineage
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.scan.security import run_security_guard
+from model_genome.parsers import tensor_io
+from model_genome.parsers.gguf_reader import GGML_TYPES, GGUFFile, TensorInfo
+from model_genome.scan import jobs
+from model_genome.scan.dna_diff import scan_lineage
+from model_genome.scan.pipeline import analyze_path
+from model_genome.scan.security import run_security_guard
 from tests.fixtures.gguf_builder import q8_0_block, write_gguf, write_minimal_gguf
 
 _Q8_0 = 8
@@ -176,7 +176,7 @@ def test_deep_cancel_stops_mid_tensor(tmp_path: Path, monkeypatch: pytest.Monkey
 
 
 def test_deep_enroll_uses_streaming(models_tmp: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from llm_dna.references.store import enroll_model
+    from model_genome.references.store import enroll_model
 
     model = models_tmp / "ref.gguf"
     _write_three_tensor_gguf(model)
@@ -200,7 +200,7 @@ def test_failed_job_reports_exception_type_and_logs(
         raise MemoryError()
 
     monkeypatch.setattr(jobs, "analyze_path", boom)
-    with caplog.at_level(logging.INFO, logger="llm_dna.scan.jobs"):
+    with caplog.at_level(logging.INFO, logger="model_genome.scan.jobs"):
         job_id = jobs.start_deep_analyze(str(model))
         assert _wait_status(job_id, {"failed"}) == "failed"
     job = jobs.get_job(job_id)
@@ -248,8 +248,8 @@ def test_cancelling_job_blocks_new_job_until_thread_exits(tmp_path: Path, monkey
 
 
 def test_completed_stage2_is_recorded_and_listed(models_tmp: Path) -> None:
-    from llm_dna.broker.app import app
-    from llm_dna.history import list_entries
+    from model_genome.broker.app import app
+    from model_genome.history import list_entries
 
     model = models_tmp / "deep.gguf"
     _write_three_tensor_gguf(model)
@@ -270,7 +270,7 @@ def test_completed_stage2_is_recorded_and_listed(models_tmp: Path) -> None:
 
 
 def test_setup_logging_writes_file_hooks_and_faulthandler(models_tmp: Path) -> None:
-    from llm_dna import applog
+    from model_genome import applog
 
     was_enabled = faulthandler.is_enabled()
     path = applog.setup_logging()
@@ -300,7 +300,7 @@ def test_setup_logging_writes_file_hooks_and_faulthandler(models_tmp: Path) -> N
 
 
 def test_window_close_guard_asks_only_with_active_job() -> None:
-    from llm_dna.cli import _decide_close
+    from model_genome.cli import _decide_close
 
     asked: list[bool] = []
     cancelled: list[bool] = []

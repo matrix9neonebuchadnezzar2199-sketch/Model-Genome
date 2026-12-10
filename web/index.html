@@ -51,11 +51,6 @@
         <h2 data-i18n="sidebar.meta">諸元</h2>
         <pre id="meta-body">ファイルを選択して DNA分析 を実行してください。</pre>
         <button type="button" class="btn-ghost small" id="deep-verify-btn" hidden data-i18n="meta.deepVerify" title="全テンソル blake2b 厳密検証（バックグラウンド）">▶ Stage 2 厳密検証</button>
-        <div id="job-progress" class="job-progress" hidden>
-          <div class="job-progress-bar"><span id="job-progress-fill"></span></div>
-          <p class="muted small" id="job-progress-label">—</p>
-          <button type="button" class="btn-ghost small" id="job-cancel-btn" data-i18n="meta.jobCancel">キャンセル</button>
-        </div>
         <button type="button" class="btn-ghost small" id="copy-hash" disabled data-i18n="meta.hashCopy">📋 ハッシュをコピー</button>
       </section>
       <section class="card">
@@ -74,6 +69,17 @@
     </aside>
     <main class="center" id="center-pane">
       <div id="status" class="status" role="status"></div>
+      <div id="job-progress" class="job-progress" hidden>
+        <div class="job-progress-line" id="job-progress-s1" hidden>
+          <div class="job-progress-meta"><span id="job-progress-s1-pct">—</span><span id="job-progress-s1-label">—</span></div>
+          <div class="job-progress-bar"><span id="job-progress-s1-fill"></span></div>
+        </div>
+        <div class="job-progress-line" id="job-progress-s2">
+          <div class="job-progress-meta"><span id="job-progress-pct">0%</span><span id="job-progress-label">—</span></div>
+          <div class="job-progress-bar"><span id="job-progress-fill"></span></div>
+        </div>
+        <button type="button" class="btn-ghost small" id="job-cancel-btn" data-i18n="meta.jobCancel">キャンセル</button>
+      </div>
 
       <section id="view-overview">
         <header class="center-header">

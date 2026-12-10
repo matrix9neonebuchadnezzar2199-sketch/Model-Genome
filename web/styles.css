@@ -142,9 +142,15 @@ body::before {
 .theta-pill.stage-pill.stage2 { border-color: rgba(52, 211, 153, 0.65); color: var(--ok); }
 .theta-pill.stage-pill.stage1 .theta-dot { background: #38bdf8; }
 .theta-pill.stage-pill.stage2 .theta-dot { background: var(--ok); }
-.job-progress { margin-top: 8px; }
-.job-progress-bar { height: 6px; background: var(--border); border-radius: 999px; overflow: hidden; }
+.job-progress { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel, transparent); }
+.job-progress-line + .job-progress-line { margin-top: 8px; }
+.job-progress-meta { display: flex; gap: 10px; align-items: baseline; margin-bottom: 4px; font-size: 13px; }
+.job-progress-meta span:first-child { min-width: 3.2em; font-variant-numeric: tabular-nums; font-weight: 650; }
+.job-progress-bar { height: 8px; background: var(--border); border-radius: 999px; overflow: hidden; }
 .job-progress-bar span { display: block; height: 100%; width: 0%; background: var(--ok); transition: width 0.25s ease; }
+.job-progress-bar span.indeterminate { animation: job-indeterminate 1.1s ease-in-out infinite; }
+@keyframes job-indeterminate { 0% { transform: translateX(-120%); } 100% { transform: translateX(280%); } }
+.job-progress .btn-ghost { margin-top: 8px; }
 .path-input {
   flex: 2 1 200px;
   min-width: 160px;

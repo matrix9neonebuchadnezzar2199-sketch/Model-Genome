@@ -1,6 +1,6 @@
 # Model-Genome（LLM-DNA リポジトリ）設計書索引（00-index）
 
-配布 LLM 重み（GGUF / safetensors / LoRA / `.pt`・`.bin`）を**推論実行せず**に静的検査するローカル解析ツール **Model-Genome**（表示名。リポジトリ `LLM-DNA` / パッケージ `llm_dna`）の全体設計および Phase 別実装計画の正本索引です。
+配布 LLM 重み（GGUF / safetensors / LoRA / `.pt`・`.bin`）を**推論実行せず**に静的検査するローカル解析ツール **Model-Genome**（表示名。リポジトリ `LLM-DNA` / パッケージ `model_genome`）の全体設計および Phase 別実装計画の正本索引です。
 
 ## 全体設計
 

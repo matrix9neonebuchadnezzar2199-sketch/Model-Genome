@@ -5,7 +5,7 @@ Run from a checkout::
     python scripts/build_exe.py
 
 PyInstaller is invoked as ``sys.executable -m PyInstaller`` so the build
-uses the same interpreter that can import ``llm_dna``.
+uses the same interpreter that can import ``model_genome``.
 """
 from __future__ import annotations
 
@@ -112,14 +112,14 @@ def _pyinstaller_command(repo: Path) -> list[str]:
         f"{repo / 'pyproject.toml'}{sep}.",
         # EXE 本体は torch / theta / pyarrow を除外したまま。外部 Python がこのスクリプトを実行する。
         "--add-data",
-        f"{repo / 'llm_dna' / 'theta' / 'worker.py'}{sep}llm_dna/theta",
+        f"{repo / 'model_genome' / 'theta' / 'worker.py'}{sep}model_genome/theta",
     ]
     for module_name in _HIDDEN_IMPORTS:
         command.extend(["--hidden-import", module_name])
     for module_name in _EXCLUDES:
         command.extend(["--exclude-module", module_name])
     # 関数内 import（解析・ブローカー）と pywebview（WebView2 DLL含む）を EXE から落とさない。
-    command.extend(["--collect-submodules", "llm_dna"])
+    command.extend(["--collect-submodules", "model_genome"])
     command.extend(["--collect-all", "webview"])
     command.append(str(repo / "scripts" / "launcher.py"))
     return command

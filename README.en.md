@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.1.6-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.1.6" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.0-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -160,7 +160,7 @@ Attempting to apply Theta directly to real-world local LLM weight forensics imme
 | **1** | **Format Barrier**<br /><sub>No native GGUF / quantized shard support</sub> | Local LLM distribution is dominated by **GGUF (`Q4_K_M`, `IQ3_S`, `Q2_0`, split shards)**, whereas Theta expects floating-point PyTorch `state_dict` / `safetensors`. | Built a dedicated **Tier 1 GGUF v2/v3 parser + multi-shard merger** with partial dequantization, structural geometry, and `blake2b` reference fingerprinting. |
 | **2** | **Scale &amp; Memory Barrier**<br /><sub>50 GB target × 5.5 GB encoder</sub> | Real distributed LLMs reach 20–52 GB+, while Theta-1B itself is 5.5 GB. Loading both synchronously on every inspection triggers OOM or multi-minute freezes. | Designed a **3-Stage Progressive Engine (Stage 0 / 1 / 2)**. Stage 0+1 stays under ~200 MB RAM in 1–3s without loading Theta (`status=ready`); **Stage 2 async jobs** invoke Theta on demand with a strict 64-tensor / 64 MiB sampling cap. |
 | **3** | **Forensic Resolution Barrier**<br /><sub>Global similarity ≠ concrete evidence</sub> | A 128D latent neighbor score cannot pinpoint **pickle RCE opcodes, Jinja template injections, truncated `.part` offsets, per-layer refusal ablation, added/output-altering layers, or MoE routing skew**. | Built **Tier 1 forensic analyzers** (`pickle_scan`, `jinja_scan`, `patch_probes`, `expert_genre`, `security_audit`, `compare`) that link concrete tensor/layer evidence directly to architecture blocks. |
-| **4** | **Offline, Compatibility &amp; EXE Barrier**<br /><sub>Real environment fragility</sub> | `transformers v5` breaks `ThetaConfig` loading via `from_pretrained`; unknown tensor keys raise `LAPEStore` lookup errors; bundling PyTorch + Theta into a portable EXE bloats binaries to gigabytes; air-gapped labs forbid background downloads. | Engineered a standalone **`llm_dna/theta/worker.py`** with offline direct loading (`meta` device + `assign=True`), **zero-LAPE fallback** for unseen tensors, and an **`external_python` bridge** from the ~32 MB EXE to a host Python runtime—failing closed to Tier 1 when unavailable. |
+| **4** | **Offline, Compatibility &amp; EXE Barrier**<br /><sub>Real environment fragility</sub> | `transformers v5` breaks `ThetaConfig` loading via `from_pretrained`; unknown tensor keys raise `LAPEStore` lookup errors; bundling PyTorch + Theta into a portable EXE bloats binaries to gigabytes; air-gapped labs forbid background downloads. | Engineered a standalone **`model_genome/theta/worker.py`** with offline direct loading (`meta` device + `assign=True`), **zero-LAPE fallback** for unseen tensors, and an **`external_python` bridge** from the ~32 MB EXE to a host Python runtime—failing closed to Tier 1 when unavailable. |
 | **5** | **Single-Score Hazard**<br /><sub>Opaque risk numbers mislead analysts</sub> | Collapsing latent distance and security findings into a single "danger %" hides false positives and blurs the boundary between static inference and runtime behavior. | Enforced **5-Axis reporting × 5 independent security categories**, strictly separating DNA lineage similarity from security findings and labeling all MoE views as static estimations. |
 
 ### 🎯 The Breakthrough: Two-Tier Hybrid Architecture
@@ -178,7 +178,7 @@ Rather than forcing Theta to act as a silver bullet, **Model-Genome** anchors ev
 flowchart TB
     Input["Local Model File(s)<br/>(.gguf / .safetensors / .pt / .bin)"]
 
-    subgraph Guard["Zero-Execution Guard (llm_dna/guard/)"]
+    subgraph Guard["Zero-Execution Guard (model_genome/guard/)"]
         FG["file_guard.py<br/>Read-only mmap + SHA-256 Before/After"]
         PS["pickle_scan.py<br/>pickletools Opcode Audit"]
         SS["safetensors_scan.py<br/>Header Bounds &amp; EOF Check"]
@@ -196,13 +196,13 @@ flowchart TB
     subgraph Stage2["Stage 2: Deep Verify Async Jobs (1-at-a-time / HTTP 409 Guard / Cancelable)"]
         CMP2["Streamed Full blake2b<br/>4 MiB Buffer + Real-time Progress"]
         GATE{"Gate C2 &amp; Format?<br/>safetensors + Theta Ready"}
-        THETA_IN["In-Process Worker<br/>llm_dna/theta/worker.py"]
+        THETA_IN["In-Process Worker<br/>model_genome/theta/worker.py"]
         THETA_EXT["EXE External Python Bridge<br/>subprocess (HF_HUB_OFFLINE=1)"]
         POP[("Theta Model + LAPE<br/>+ 50k population.parquet<br/>128D Cosine Top-5")]
     end
 
     subgraph App["Broker &amp; UI"]
-        API["FastAPI Broker (llm_dna/broker/app.py)<br/>25 REST Endpoints + Shutdown Hook"]
+        API["FastAPI Broker (model_genome/broker/app.py)<br/>25 REST Endpoints + Shutdown Hook"]
         UI["3-Pane Cyber UI (web/)<br/>Native Edge WebView2 EXE / Browser / CLI"]
     end
 
@@ -279,17 +279,17 @@ cd Model-Genome
 pip install -e ".[dev]"
 
 # Launch native Edge WebView2 app window (auto-scans ports 8765..8799)
-llm-dna --serve --port 8765
+model-genome --serve --port 8765
 ```
 
 Browser or headless server modes:
 
 ```powershell
 # Open in external default web browser
-llm-dna --serve --port 8765 --browser
+model-genome --serve --port 8765 --browser
 
 # Headless FastAPI broker only (http://127.0.0.1:8765/)
-llm-dna --serve --port 8765 --no-browser
+model-genome --serve --port 8765 --no-browser
 ```
 
 ### B. Build &amp; Run the Portable Standalone EXE
@@ -322,7 +322,7 @@ dist\Model-Genome.exe --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 
 ### C. CLI One-Shot Analysis, 2-Model Compare, Enrollment &amp; HTML/JSON Export
 
-Both `model-genome` and `llm-dna` entrypoints are installed.
+Both `model-genome` and `model-genome` entrypoints are installed.
 
 ```powershell
 # Single-file static inspection (Stage 0+1 JSON + self-contained HTML report)
@@ -387,7 +387,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 ### REST API Endpoints (25 Total)
 
 <details>
-<summary><strong>Expand full endpoint table (FastAPI Broker: <code>llm_dna/broker/app.py</code>)</strong></summary>
+<summary><strong>Expand full endpoint table (FastAPI Broker: <code>model_genome/broker/app.py</code>)</strong></summary>
 
 | Method | Path | Description |
 |---|---|---|
@@ -451,7 +451,7 @@ node tests/js/poll_job_harness.js
 
 ```text
 Model-Genome/
-├── llm_dna/
+├── model_genome/
 │   ├── guard/          # Zero-execution guards (file_guard, pickle_scan, safetensors_scan, jinja_scan)
 │   ├── parsers/        # GGUF v2/v3 reader (latest ggml types TQ1_0–F8_E4M3, unknown-quant structure inference), multi-shard resolver, 4 MiB streaming tensor I/O
 │   ├── scan/           # DNA lineage, 2-model compare, MoE (dequant/vocab_probe), patch probes, security audit, Stage 2 jobs, Theta adapter
@@ -462,7 +462,7 @@ Model-Genome/
 │   ├── applog.py       # Rotating persistent log (model-genome.log) & faulthandler crash log
 │   ├── history.py      # 50-entry analysis history persistence
 │   ├── report_export.py# Self-contained HTML report exporter
-│   ├── cli.py          # CLI (`model-genome` / `llm-dna`) & native WebView2 window entrypoint
+│   ├── cli.py          # CLI (`model-genome` / `model-genome`) & native WebView2 window entrypoint
 │   ├── file_dialog.py  # Native modal file dialog
 │   └── paths.py        # Source checkout & frozen PyInstaller path resolution
 ├── web/                # 3-Pane, 7-View SF Cyber UI (index.html, styles.css, app.js, schematic.js, i18n.js)
@@ -471,7 +471,7 @@ Model-Genome/
 ├── tests/              # pytest test suite (177 tests), JS polling harness, synthetic GGUF fixture builder
 ├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
 ├── TEST.py             # Capability probes (PROBE-01–28)
-├── pyproject.toml      # Single source of truth for version (`v1.1.6`) & dependencies
+├── pyproject.toml      # Single source of truth for version (`v1.2.0`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -546,7 +546,7 @@ Model-Genome/
 
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.1.6`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.2.0`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

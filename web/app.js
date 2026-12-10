@@ -1238,19 +1238,33 @@ function isSameView(view, startedGeneration, inputIds, expectedPaths) {
   return inputIds.every((id, index) => ($(id)?.value || "").trim() === expectedPaths[index]);
 }
 
-function showJobProgress(pct, label) {
+function showWorkLine(which, pct, name) {
   const box = $("job-progress");
-  const fill = $("job-progress-fill");
-  const lbl = $("job-progress-label");
-  if (!box || !fill || !lbl) return;
+  const line = $(which === 1 ? "job-progress-s1" : "job-progress-s2");
+  const fill = $(which === 1 ? "job-progress-s1-fill" : "job-progress-fill");
+  const pctEl = $(which === 1 ? "job-progress-s1-pct" : "job-progress-pct");
+  const nameEl = $(which === 1 ? "job-progress-s1-label" : "job-progress-label");
+  if (!box || !line || !fill || !pctEl || !nameEl) return;
   box.hidden = false;
-  fill.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-  lbl.textContent = label || t("common.running");
+  line.hidden = false;
+  const shown = pct == null || Number.isNaN(Number(pct)) ? null : Math.min(100, Math.max(0, Number(pct)));
+  pctEl.textContent = shown == null ? "—" : `${Math.round(shown)}%`;
+  fill.style.width = `${shown == null ? 35 : shown}%`;
+  fill.classList.toggle("indeterminate", shown == null);
+  nameEl.textContent = name || t("common.running");
+}
+
+function showJobProgress(pct, label) {
+  showWorkLine(2, pct, label);
 }
 
 async function pollJob(jobId, onDone) {
-  hideJobProgress();
+  if (jobPollTimer) {
+    clearTimeout(jobPollTimer);
+    jobPollTimer = null;
+  }
   activeJobId = jobId;
+  showWorkLine(2, 0, t("job.stage2Work"));
   let failures = 0;
   let statusBeforeRetry = null;
 
@@ -1286,9 +1300,8 @@ async function pollJob(jobId, onDone) {
       statusBeforeRetry = null;
     }
     failures = 0;
-    const procBytes = Number(body.bytes_processed) || 0;
-    const bytesHint = procBytes > 0 ? ` (${(procBytes / (1024 * 1024)).toFixed(1)} MB)` : "";
-    showJobProgress(body.progress_pct || 0, `${body.status}${bytesHint} — ${body.current_label || body.kind || ""}`);
+    const workName = body.current_label || t("job.stage2Work");
+    showJobProgress(body.progress_pct || 0, workName);
     if (body.status === "completed" && body.result) {
       hideJobProgress();
       try {
@@ -1371,33 +1384,54 @@ async function resumeActiveJob() {
   }
 }
 
+async function launchDeepAnalyze(path) {
+  const res = await fetch("/api/jobs/deep-analyze", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  const body = await readBody(res);
+  if (!res.ok) {
+    showWorkLine(2, 0, errorDetail(body, res.statusText));
+    $("status").textContent = errorDetail(body, res.statusText);
+    $("status").classList.add("error");
+    return;
+  }
+  const generation = viewGeneration.report;
+  await pollJob(body.job_id, (result) => finishDeepAnalyze(result, generation, path));
+}
+
 async function startDeepAnalyze() {
   const path = $("path-input").value.trim();
   if (!path || requestBusy) return;
   setBusy(true);
   $("status").classList.remove("error");
+  $("job-progress-s1").hidden = true;
   try {
-    const res = await fetch("/api/jobs/deep-analyze", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path }),
-    });
-    const body = await readBody(res);
-    if (!res.ok) {
-      $("status").textContent = errorDetail(body, res.statusText);
-      $("status").classList.add("error");
-      setBusy(false);
-      return;
-    }
-    $("status").textContent = t("job.stage2Start");
-    setBusy(false);
-    const generation = viewGeneration.report;
-    await pollJob(body.job_id, (result) => finishDeepAnalyze(result, generation, path));
+    await launchDeepAnalyze(path);
   } catch (err) {
     $("status").textContent = t("job.stage2Error");
     $("status").classList.add("error");
+  } finally {
     setBusy(false);
   }
+}
+
+async function launchDeepCompare(pathA, pathB) {
+  const res = await fetch("/api/jobs/deep-compare", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path_a: pathA, path_b: pathB }),
+  });
+  const body = await readBody(res);
+  if (!res.ok) {
+    showWorkLine(2, 0, errorDetail(body, res.statusText));
+    $("status").textContent = errorDetail(body, res.statusText);
+    $("status").classList.add("error");
+    return;
+  }
+  const generation = viewGeneration.compare;
+  await pollJob(body.job_id, (result) => finishDeepCompare(result, generation, pathA, pathB));
 }
 
 async function startDeepCompare() {
@@ -1406,27 +1440,13 @@ async function startDeepCompare() {
   if (!pathA || !pathB || requestBusy) return;
   setBusy(true);
   $("status").classList.remove("error");
+  $("job-progress-s1").hidden = true;
   try {
-    const res = await fetch("/api/jobs/deep-compare", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ path_a: pathA, path_b: pathB }),
-    });
-    const body = await readBody(res);
-    if (!res.ok) {
-      // 409 は同時実行ガード。サーバ detail を出し、操作ロックを戻す。
-      $("status").textContent = errorDetail(body, res.statusText);
-      $("status").classList.add("error");
-      setBusy(false);
-      return;
-    }
-    $("status").textContent = t("job.stage2CmpStart");
-    setBusy(false);
-    const generation = viewGeneration.compare;
-    await pollJob(body.job_id, (result) => finishDeepCompare(result, generation, pathA, pathB));
+    await launchDeepCompare(pathA, pathB);
   } catch (err) {
     $("status").textContent = t("job.stage2CmpError");
     $("status").classList.add("error");
+  } finally {
     setBusy(false);
   }
 }
@@ -1783,6 +1803,8 @@ async function analyze() {
   if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(true);
   $("status").classList.remove("error");
   $("status").textContent = t("analyze.running");
+  showWorkLine(1, null, t("job.stage1Work"));
+  const stage2 = launchDeepAnalyze(path);
   try {
     const res = await fetch("/api/analyze", {
       method: "POST",
@@ -1793,17 +1815,24 @@ async function analyze() {
     if (!res.ok) {
       $("status").textContent = errorDetail(body, res.statusText);
       $("status").classList.add("error");
-      return;
+    } else {
+      showWorkLine(1, 100, t("job.stage1Work"));
+      $("status").textContent = `job: ${body.job?.status || "?"}`;
+      if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(false);
+      renderReport(body);
     }
-    $("status").textContent = `job: ${body.job?.status || "?"}`;
-    if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(false);
-    renderReport(body);
   } catch (err) {
     $("status").textContent = t("analyze.reqError");
     $("status").classList.add("error");
   } finally {
     setBusy(false);
     if (window.ModelGenomeSchematic) window.ModelGenomeSchematic.setLoading(false);
+  }
+  try {
+    await stage2;
+  } catch (err) {
+    $("status").textContent = t("job.stage2Error");
+    $("status").classList.add("error");
   }
 }
 
@@ -1819,6 +1848,8 @@ async function runCompare() {
   setBusy(true);
   $("status").classList.remove("error");
   $("status").textContent = t("compare.running");
+  showWorkLine(1, null, t("job.stage1Work"));
+  const stage2 = launchDeepCompare(pathA, pathB);
   try {
     const res = await fetch("/api/compare", {
       method: "POST",
@@ -1831,21 +1862,28 @@ async function runCompare() {
       $("status").textContent = message;
       $("status").classList.add("error");
       $("compare-result").innerHTML = `<p class="status error">${escHtml(message)}</p>`;
-      return;
+    } else {
+      showWorkLine(1, 100, t("job.stage1Work"));
+      $("status").textContent = t("compare.done", { pct: ntext(body.similarity_pct, 1) });
+      lastReport = null;
+      lastCompareResult = body;
+      renderCompare(body);
+      renderAnalysisStage(null);
+      updateExportButtons();
+      loadHistoryList();
+      toast(t("compare.doneToast"));
     }
-    $("status").textContent = t("compare.done", { pct: ntext(body.similarity_pct, 1) });
-    lastReport = null;
-    lastCompareResult = body;
-    renderCompare(body);
-    renderAnalysisStage(null);
-    updateExportButtons();
-    loadHistoryList();
-    toast(t("compare.doneToast"));
   } catch (err) {
     $("status").textContent = t("compare.reqError");
     $("status").classList.add("error");
   } finally {
     setBusy(false);
+  }
+  try {
+    await stage2;
+  } catch (err) {
+    $("status").textContent = t("job.stage2CmpError");
+    $("status").classList.add("error");
   }
 }
 

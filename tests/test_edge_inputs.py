@@ -11,10 +11,10 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.compare import compare_models
-from llm_dna.scan.pipeline import analyze_path
+from model_genome.broker.app import app
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.compare import compare_models
+from model_genome.scan.pipeline import analyze_path
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 _DEEP_NESTING = 200_000
@@ -116,7 +116,7 @@ def test_cli_reports_input_error_without_traceback(tmp_path: Path) -> None:
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
     completed = subprocess.run(
-        [sys.executable, "-m", "llm_dna.cli", "--analyze", str(empty)],
+        [sys.executable, "-m", "model_genome.cli", "--analyze", str(empty)],
         cwd=str(Path(__file__).resolve().parents[1]),
         capture_output=True,
         text=True,

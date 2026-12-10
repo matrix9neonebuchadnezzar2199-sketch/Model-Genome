@@ -98,6 +98,27 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
         <td><span class="gh-label gh-label-ok">ok</span></td>
         <td><a href="#entry-0848">#entry-0848</a></td>
       </tr>
+      <tr>
+        <td>14:02</td>
+        <td>Model-Genome v1.1.6 — Stage 1/2 同時開始、中央ペインの％と作業名、DNA 鑑定へ（Theta分析）</td>
+        <td><span class="gh-label gh-label-type">feat</span></td>
+        <td><span class="gh-label gh-label-ok">ok</span></td>
+        <td><a href="#entry-1402">#entry-1402</a></td>
+      </tr>
+      <tr>
+        <td>16:28</td>
+        <td>GitHub リポジトリ名を Model-Genome に変更し、日英 README の旧名 LLM-DNA を表示名に揃えた</td>
+        <td><span class="gh-label gh-label-type">docs</span></td>
+        <td><span class="gh-label gh-label-ok">ok</span></td>
+        <td><a href="#entry-1628">#entry-1628</a></td>
+      </tr>
+      <tr>
+        <td>16:51</td>
+        <td>パッケージを model_genome、起動コマンドを model-genome に改名（v1.2.0）。フォルダ改名はロックで未了</td>
+        <td><span class="gh-label gh-label-type">refactor</span></td>
+        <td><span class="gh-label gh-label-ok">ok</span></td>
+        <td><a href="#entry-1651">#entry-1651</a></td>
+      </tr>
     </tbody>
   </table>
 </section>
@@ -133,19 +154,19 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
         </thead>
         <tbody>
           <tr>
-            <td><code>llm_dna/guard/pickle_scan.py</code>, <code>llm_dna/scan/security.py</code></td>
+            <td><code>model_genome/guard/pickle_scan.py</code>, <code>model_genome/scan/security.py</code></td>
             <td>全危険 opcode 検査、<code>STOP</code> 後の連結 pickle 継続走査、protocol 0/1 判定、<code>head[:4] == b"PK\x03\x04"</code> 修正と PyTorch ZIP 内 <code>*.pkl</code> 走査、名前付き <code>tokenizer.chat_template.*</code> 検査。</td>
           </tr>
           <tr>
-            <td><code>llm_dna/parsers/shard_set.py</code>（新規）, <code>gguf_shard.py</code>, <code>pipeline.py</code>, <code>dna_diff.py</code>, <code>compare.py</code>, <code>references/store.py</code></td>
+            <td><code>model_genome/parsers/shard_set.py</code>（新規）, <code>gguf_shard.py</code>, <code>pipeline.py</code>, <code>dna_diff.py</code>, <code>compare.py</code>, <code>references/store.py</code></td>
             <td>分割 GGUF を全工程で論理統合（全シャード境界検査・Stage 1/2 ハッシュ・比較・基準登録・欠損シャード検知時の <code>Coverage.partial</code>）。</td>
           </tr>
           <tr>
-            <td><code>llm_dna/scan/dequant.py</code>, <code>vocab_probe.py</code>, <code>patch_probes.py</code>, <code>expert_genre.py</code>, <code>security_audit.py</code>, <code>data/references/refusal_direction.json</code></td>
+            <td><code>model_genome/scan/dequant.py</code>, <code>vocab_probe.py</code>, <code>patch_probes.py</code>, <code>expert_genre.py</code>, <code>security_audit.py</code>, <code>data/references/refusal_direction.json</code></td>
             <td><code>IQ4_NL</code> 公式復号（<code>gguf-py</code> 誤差 0）、対応型テンソル優先選択、byte-level BPE 日本語復号、層間アンカーキャッシュ、GGUF <code>ne1</code> 出力空間ストライド読取、次元連動閾値 <code>min(0.02, 0.25*sqrt(2/(pi*d)))</code>、未計測時 <code>not_applicable</code>、標準テンソル正規表現の終端厳密化。</td>
           </tr>
           <tr>
-            <td><code>llm_dna/jsonstore.py</code>（新規）, <code>history.py</code>, <code>broker/app.py</code>, <code>paths.py</code>, <code>theta_adapter.py</code>, <code>cli.py</code>, <code>applog.py</code></td>
+            <td><code>model_genome/jsonstore.py</code>（新規）, <code>history.py</code>, <code>broker/app.py</code>, <code>paths.py</code>, <code>theta_adapter.py</code>, <code>cli.py</code>, <code>applog.py</code></td>
             <td><code>NaN</code>/<code>Inf</code> JSON 安全化、Lock＋UUID <code>.tmp</code> 原子書込・破損退避、UNC パス拒否、Loopback <code>Host</code>/<code>Origin</code> 検証、CWD 除外 <code>.exe</code> 限定 Python 探索、Theta <code>stderr</code> 全量ドレイン＋タイムアウト、終了時 <code>faulthandler.disable()</code>。</td>
           </tr>
           <tr>
@@ -176,7 +197,7 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
           </tr>
           <tr>
             <td>静的検査・単体テスト・QA</td>
-            <td><code>uvx ruff check llm_dna</code> 0 errors / <code>node --check</code> 全 JS OK / <code>poll_job_harness.js</code> 7/7 / <code>pytest</code> <strong>177 passed</strong> / <code>TEST.py</code> <strong>PROBE-01〜28 OK</strong> / <code>run-user-story-tests.py</code> <strong>26/26 pass (fail 0)</strong>。</td>
+            <td><code>uvx ruff check model_genome</code> 0 errors / <code>node --check</code> 全 JS OK / <code>poll_job_harness.js</code> 7/7 / <code>pytest</code> <strong>177 passed</strong> / <code>TEST.py</code> <strong>PROBE-01〜28 OK</strong> / <code>run-user-story-tests.py</code> <strong>26/26 pass (fail 0)</strong>。</td>
           </tr>
           <tr>
             <td><code>dist/Model-Genome.exe</code> v1.1.5 スモーク</td>
@@ -185,6 +206,130 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
         </tbody>
       </table>
     </div>
+  </article>
+
+  <article class="gh-entry" id="entry-1402">
+    <h2>14:02 — Model-Genome v1.1.6（Stage 1/2 同時実行と進捗表示）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.1.6</span>
+      <span class="gh-label gh-label-ok">EXE smoke</span>
+    </div>
+
+    <h3>概要</h3>
+    <p>DNA 分析と比較の開始と同時に Stage 2 を走らせる。作業中は中央ペインに 2 本の進捗を出し、％と作業名を示す。Theta が 128 次元で判定するのは DNA 鑑定だけなので、サイドバーのその項目名に「（Theta分析）」を付けた。</p>
+
+    <div class="flow">
+      <div class="flow-box accent">Stage 1 標本解析</div>
+      <span class="flow-arrow">+</span>
+      <div class="flow-box accent">Stage 2 厳密検証</div>
+      <span class="flow-arrow">→</span>
+      <div class="flow-box done">中央ペインに％と作業名</div>
+    </div>
+
+    <h3>変更ファイル</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>ファイル</th><th>変更要点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>web/app.js</code></td>
+            <td>分析・比較の開始時に Stage 2 ジョブを同時起動。<code>requestBusy</code> 中でも起動できるよう <code>launchDeepAnalyze</code> / <code>launchDeepCompare</code> を分離。進捗は％と作業名。</td>
+          </tr>
+          <tr>
+            <td><code>web/index.html</code>, <code>web/styles.css</code>, <code>web/i18n.js</code></td>
+            <td>進捗パネルを中央ペインへ移し 2 行化。Stage 1 はサーバ刻みがないため完了まで「—」と不定アニメ、完了で 100%。<code>view.dna</code> に「（Theta分析）」。</td>
+          </tr>
+          <tr>
+            <td><code>pyproject.toml</code>, <code>CHANGELOG.md</code>, <code>README.md</code>, <code>README.en.md</code>, <code>tests/test_dna_lineage.py</code>, <code>scripts/user_story_catalog.py</code></td>
+            <td>v1.1.6。カタログの Model-Genome 版も同じ番号。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>設計判断</h3>
+    <p>Stage 1 の <code>POST /api/analyze</code> は完了まで進捗イベントを返さない。途中の％を作らず、作業名と不定バーを出し、応答が返った時点で 100% にする。Stage 2 は既存ジョブの <code>progress_pct</code> と <code>current_label</code> をそのまま出す。セキュリティ・エキスパート・パッチは Tier 1 なので Theta 表記を付けない。</p>
+
+    <h3>検証</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>検証項目</th><th>結果</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>node --check</code> <code>web/app.js</code> / <code>web/i18n.js</code></td>
+            <td>exit 0</td>
+          </tr>
+          <tr>
+            <td><code>dist/Model-Genome.exe</code> v1.1.6 ヘッドレス（port 8771）</td>
+            <td><code>34,281,496 bytes</code>。<code>GET /api/version</code> = <code>1.1.6</code>。同梱 <code>app.js</code> に <code>launchDeepAnalyze</code>、<code>i18n.js</code> に「（Theta分析）」、<code>index.html</code> に <code>job-progress-s1</code>。<code>POST /api/shutdown</code> で停止。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="gh-entry" id="entry-1628">
+    <h2>16:28 — GitHub リポジトリ名を Model-Genome に変更</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">docs</span>
+      <span class="gh-label gh-label-ok">renamed</span>
+    </div>
+    <h3>概要</h3>
+    <p>GitHub リポジトリ名を <code>LLM-DNA</code> から <code>Model-Genome</code> に変更し、日英 README の旧名を表示名に揃えた。この時点では手元フォルダ <code>H:\CURSOR\LLM-DNA</code>、Python パッケージ <code>llm_dna</code>、CLI 入口 <code>llm-dna</code> はまだ維持していた。旧 URL は GitHub がリダイレクトする。</p>
+    <h3>変更ファイル</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>ファイル</th><th>変更要点</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>README.md</code>, <code>README.en.md</code></td>
+            <td>本文・clone URL・ディレクトリ見出しの <code>LLM-DNA</code> を <code>Model-Genome</code> に置換。概要の「リポジトリ名 LLM-DNA」という併記を外した。</td>
+          </tr>
+          <tr>
+            <td>GitHub <code>matrix9neonebuchadnezzar2199-sketch/Model-Genome</code></td>
+            <td><code>gh repo rename</code>。カタログの <code>repo</code> を新 URL に更新。カタログ <code>id</code> はローカルフォルダ名 <code>LLM-DNA</code> のまま。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>検証</h3>
+    <p><code>gh repo view matrix9neonebuchadnezzar2199-sketch/Model-Genome</code> の <code>name</code> が <code>Model-Genome</code>。README 内の <code>LLM-DNA</code> は 0 件。</p>
+  </article>
+
+  <article class="gh-entry" id="entry-1651">
+    <h2>16:51 — パッケージと起動コマンドを Model-Genome に改名（v1.2.0）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.2.0</span>
+      <span class="gh-label gh-label-ok">pytest 177</span>
+    </div>
+    <h3>概要</h3>
+    <p>Python パッケージを <code>model_genome</code>、起動コマンドを <code>model-genome</code>、配布名を <code>model-genome</code> に変えた。解析履歴・指紋・Theta 選択のファイル名（<code>.llm-dna-history.json</code> など）は既存データが消えないよう維持。フォルダ <code>H:\CURSOR\LLM-DNA</code> はプロセスが掴んでいて改名できなかった。</p>
+    <h3>変更ファイル</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead><tr><th>ファイル</th><th>変更要点</th></tr></thead>
+        <tbody>
+          <tr>
+            <td><code>model_genome/</code>（旧 <code>llm_dna/</code>）</td>
+            <td>ディレクトリと import を改名。凍結 EXE の worker 配置先も <code>model_genome/theta</code>。</td>
+          </tr>
+          <tr>
+            <td><code>pyproject.toml</code></td>
+            <td><code>name = model-genome</code>、script は <code>model-genome</code> のみ。版は 1.2.0。</td>
+          </tr>
+          <tr>
+            <td><code>tests/js/poll_job_harness.js</code></td>
+            <td>進捗バーの <code>classList.toggle</code> をテスト用 DOM に追加。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>検証</h3>
+    <p><code>pytest</code> 177 passed（ハーネス修正後、該当 1 件を再実行して pass）。</p>
   </article>
 </main>
 

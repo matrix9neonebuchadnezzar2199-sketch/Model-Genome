@@ -11,11 +11,11 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from llm_dna import paths
-from llm_dna.broker.app import app
-from llm_dna.cli import _port_arg
-from llm_dna.file_dialog import OPENFILENAMEW, _resolve_initial_dir
-from llm_dna.guard.file_guard import FULL_HASH_LIMIT, GuardedHandle
+from model_genome import paths
+from model_genome.broker.app import app
+from model_genome.cli import _port_arg
+from model_genome.file_dialog import OPENFILENAMEW, _resolve_initial_dir
+from model_genome.guard.file_guard import FULL_HASH_LIMIT, GuardedHandle
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 
@@ -125,7 +125,7 @@ def test_api_pick_file_returns_selected_path(monkeypatch: pytest.MonkeyPatch) ->
         seen["title"] = title
         return r"D:\models\demo.gguf"
 
-    monkeypatch.setattr("llm_dna.file_dialog.pick_model_file", fake)
+    monkeypatch.setattr("model_genome.file_dialog.pick_model_file", fake)
     response = TestClient(app).post(
         "/api/pick-file",
         json={"initial_dir": r"D:\models", "title": "モデルを選択"},
@@ -136,7 +136,7 @@ def test_api_pick_file_returns_selected_path(monkeypatch: pytest.MonkeyPatch) ->
 
 
 def test_api_pick_file_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("llm_dna.file_dialog.pick_model_file", lambda **_kwargs: None)
+    monkeypatch.setattr("model_genome.file_dialog.pick_model_file", lambda **_kwargs: None)
     response = TestClient(app).post("/api/pick-file", json={})
     assert response.status_code == 200
     assert response.json() == {"path": None, "cancelled": True}
@@ -146,7 +146,7 @@ def test_api_pick_file_maps_dialog_errors(monkeypatch: pytest.MonkeyPatch) -> No
     def unavailable(**_kwargs):
         raise NotImplementedError("native file dialog is only supported on Windows")
 
-    monkeypatch.setattr("llm_dna.file_dialog.pick_model_file", unavailable)
+    monkeypatch.setattr("model_genome.file_dialog.pick_model_file", unavailable)
     missing = TestClient(app).post("/api/pick-file", json={})
     assert missing.status_code == 501
     assert missing.json()["detail"] == "native file dialog is only supported on Windows"
@@ -154,7 +154,7 @@ def test_api_pick_file_maps_dialog_errors(monkeypatch: pytest.MonkeyPatch) -> No
     def failed(**_kwargs):
         raise RuntimeError("file dialog failed: code=0x1")
 
-    monkeypatch.setattr("llm_dna.file_dialog.pick_model_file", failed)
+    monkeypatch.setattr("model_genome.file_dialog.pick_model_file", failed)
     broken = TestClient(app).post("/api/pick-file", json={})
     assert broken.status_code == 500
     assert broken.json()["detail"] == "file dialog failed: code=0x1"
@@ -191,7 +191,7 @@ def test_resolve_initial_dir_prefers_models_with_weights(tmp_path: Path, monkeyp
     (weights / "README.txt").write_text("notes\n", encoding="utf-8")
     (weights / "a.gguf").write_bytes(b"x")
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(weights))
-    monkeypatch.setattr("llm_dna.file_dialog._STRATA_MODELS", tmp_path / "strata")
+    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", tmp_path / "strata")
     assert _resolve_initial_dir(None) == str(weights)
     assert _resolve_initial_dir(str(tmp_path / "missing.gguf")) == str(weights)
 
@@ -205,10 +205,10 @@ def test_resolve_initial_dir_falls_through_to_strata_then_empty_models(
     strata = tmp_path / "strata"
     strata.mkdir()
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(weights))
-    monkeypatch.setattr("llm_dna.file_dialog._STRATA_MODELS", strata)
+    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", strata)
     assert _resolve_initial_dir(None) == str(strata)
 
-    monkeypatch.setattr("llm_dna.file_dialog._STRATA_MODELS", tmp_path / "absent-strata")
+    monkeypatch.setattr("model_genome.file_dialog._STRATA_MODELS", tmp_path / "absent-strata")
     assert _resolve_initial_dir(None) == str(weights)
 
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(tmp_path / "missing"))
@@ -307,7 +307,7 @@ def test_file_guard_hash_mode_sampled_over_limit(tmp_path: Path) -> None:
 
 def test_shutdown_endpoint_invokes_hook():
     import threading
-    from llm_dna.broker.app import create_app, register_shutdown_hook
+    from model_genome.broker.app import create_app, register_shutdown_hook
 
     fired = threading.Event()
     register_shutdown_hook(fired.set)
@@ -322,7 +322,7 @@ def test_shutdown_endpoint_invokes_hook():
 
 
 def test_configure_utf8_stdio_handles_none(monkeypatch):
-    from llm_dna import cli
+    from model_genome import cli
 
     monkeypatch.setattr(sys, "stdout", None)
     monkeypatch.setattr(sys, "stderr", None)
@@ -342,7 +342,7 @@ def test_styles_css_has_no_undefined_err_var():
 
 def test_pick_via_webview_prefers_active_window(monkeypatch):
     import types
-    from llm_dna import file_dialog
+    from model_genome import file_dialog
 
     class _FakeWin:
         def create_file_dialog(self, kind, **kwargs):
@@ -358,7 +358,7 @@ def test_pick_via_webview_prefers_active_window(monkeypatch):
 
 
 def test_diagnose_theta_gate_models_dir_states(tmp_path, monkeypatch):
-    from llm_dna.scan import theta_adapter
+    from model_genome.scan import theta_adapter
 
     monkeypatch.delenv("LLM_DNA_THETA_CACHE", raising=False)
     monkeypatch.setenv("LLM_DNA_MODELS_DIR", str(tmp_path))

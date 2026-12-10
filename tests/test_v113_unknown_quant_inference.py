@@ -7,10 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from llm_dna.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile, TensorInfo
-from llm_dna.scan.compare import compare_models
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.scan.security import run_security_guard
+from model_genome.parsers.gguf_reader import BLOCK_GEOMETRY, GGML_TYPES, GGUFFile, TensorInfo
+from model_genome.scan.compare import compare_models
+from model_genome.scan.pipeline import analyze_path
+from model_genome.scan.security import run_security_guard
 from tests.fixtures.gguf_builder import q8_0_block, write_gguf, write_minimal_gguf
 
 _Q8_0 = 8

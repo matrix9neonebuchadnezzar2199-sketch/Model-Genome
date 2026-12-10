@@ -1,6 +1,6 @@
 # LLM-DNA データ・API 契約書（02-data-contracts）
 
-バックエンド（`llm_dna/schema/report.py`, `llm_dna/broker/app.py`）と本番 UI（`web/app.js`）間で共有する厳密な JSON 契約です。フィールド名の変更・省略を禁止します。
+バックエンド（`model_genome/schema/report.py`, `model_genome/broker/app.py`）と本番 UI（`web/app.js`）間で共有する厳密な JSON 契約です。フィールド名の変更・省略を禁止します。
 
 ## 1. エンドポイント一覧
 

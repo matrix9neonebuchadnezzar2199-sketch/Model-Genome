@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from llm_dna.guard.pickle_scan import scan_pickle_bytes
-from llm_dna.guard.safetensors_scan import scan_safetensors_header
-from llm_dna.scan.pipeline import analyze_path
+from model_genome.guard.pickle_scan import scan_pickle_bytes
+from model_genome.guard.safetensors_scan import scan_safetensors_header
+from model_genome.scan.pipeline import analyze_path
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 

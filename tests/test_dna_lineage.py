@@ -5,10 +5,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.dna_diff import MAX_HASH_BYTES, MAX_SINGLE_TENSOR_BYTES, scan_lineage
-from llm_dna.scan.pipeline import analyze_path
+from model_genome.broker.app import app
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.dna_diff import MAX_HASH_BYTES, MAX_SINGLE_TENSOR_BYTES, scan_lineage
+from model_genome.scan.pipeline import analyze_path
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 
@@ -55,7 +55,7 @@ def test_api_version_and_no_fixture_endpoint():
     client = TestClient(app)
     vr = client.get("/api/version")
     assert vr.status_code == 200
-    assert vr.json()["version"] == "1.1.5"
+    assert vr.json()["version"] == "1.2.0"
 
     removed = client.get("/api/fixture/qwen38fn?variant=orig")
     assert removed.status_code == 404

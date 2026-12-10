@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.dequant import bytes_for_row_prefix, dequant_q4_0, dequant_q8_0, dequant_row
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.dequant import bytes_for_row_prefix, dequant_q4_0, dequant_q8_0, dequant_row
 from tests.fixtures.gguf_builder import q8_0_block, write_gguf, write_minimal_gguf
 from tests.test_v09_dequant_vocab_probes import mapped
 

@@ -7,9 +7,9 @@
 ## ブリーフ 6 項目
 
 1. **目的**: 推論・pickle 実行をせず、Theta（`wsl-theta` + `population.parquet` の 128D 近傍）を Stage 2 だけで接続し、DNA・シャード・草案モジュールの誤判定を止める。
-2. **repo 構成**: `H:\CURSOR\LLM-DNA`（`llm_dna/scan`, `llm_dna/theta`, `data/references/fingerprints.json`, `web/`, `tests/`, `TEST.py`, `scripts/build_exe.py`）。
+2. **repo 構成**: `H:\CURSOR\LLM-DNA`（`model_genome/scan`, `model_genome/theta`, `data/references/fingerprints.json`, `web/`, `tests/`, `TEST.py`, `scripts/build_exe.py`）。
 3. **変更範囲**:
-   - **触ってよい**: `llm_dna/scan/{pipeline,compare,jobs,dna_diff,security_audit,theta_adapter}.py`、`data/references/fingerprints.json`、`web/` の Stage 2 進捗、`tests/`、`TEST.py`、`scripts/`、`docs/PHASE-07-runtime-and-precision.md`、`pyproject.toml`、`CHANGELOG.md`。
+   - **触ってよい**: `model_genome/scan/{pipeline,compare,jobs,dna_diff,security_audit,theta_adapter}.py`、`data/references/fingerprints.json`、`web/` の Stage 2 進捗、`tests/`、`TEST.py`、`scripts/`、`docs/PHASE-07-runtime-and-precision.md`、`pyproject.toml`、`CHANGELOG.md`。
    - **触らない**: 実検体、重みの実行、Theta の自動ダウンロード、FiveM / QNEAT3。
 4. **完了条件**: 下記 4 領域が仕様どおり。`PROBE-15` / `PROBE-16`、`tests/test_v08_precision_and_stage2.py`、ユーザーストーリー `DNA-013` / `DNA-014`、版 `0.8.0`。
 5. **テスト**: `python TEST.py`（PROBE-01〜16）、`python -m pytest -q tests/test_v08_precision_and_stage2.py tests/test_dna_lineage.py`。
@@ -109,6 +109,6 @@
 - Stage 2 は同時 1 本。`queued` / `running` が既にあると `JobBusyError`。`POST /api/jobs/deep-analyze` と `deep-compare` は HTTP 409 と日本語 `detail` を返す。キャンセルまたは完了後に再実行できる。
 - safetensors の Stage 2 は Theta へ `on_progress` と `cancel_check` を渡す。キャンセル時は `InterruptedError` を握り潰さない。
 - `transformers v5` はオフライン直ロード。未登録テンソルはゼロ LAPE に落とす。重みの実行と Theta の自動ダウンロードはしない。
-- 単独 EXE は torch / theta / pyarrow を同梱しない。`llm_dna/theta/worker.py` だけを渡し、外部 Python が Theta を実行する。
+- 単独 EXE は torch / theta / pyarrow を同梱しない。`model_genome/theta/worker.py` だけを渡し、外部 Python が Theta を実行する。
 - Theta ドロワーは `theta.status=ready`、fixture 以外、パス入力ありのとき「Stage 2 で Theta 128D 照合を実行」を出す。
 - 確認: `PROBE-17`、`tests/test_v08_precision_and_stage2.py`、ユーザーストーリー `DNA-015`。サイドバー版は `v0.8.1`。

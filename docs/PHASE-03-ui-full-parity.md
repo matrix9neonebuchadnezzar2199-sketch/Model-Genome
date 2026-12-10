@@ -7,7 +7,7 @@
 ## 目的
 本番 UI（`web/index.html`, `web/styles.css`, `web/app.js`）を `docs/mockup.html` 水準の解析ワークベンチへ引き上げ、7 ビュー・右ドロワー 3 タブ・常設セキュリティ検査・高度エキスパート詳細・2 モデル比較フォームをすべて実 API（`/api/analyze`, `/api/compare`, `/api/fixture/qwen38fn`, `/api/diagnose`, `/api/version`）と結線する。
 
-## 変更対象ファイル（Phase 02 の `llm_dna/*` と完全非重複）
+## 変更対象ファイル（Phase 02 の `model_genome/*` と完全非重複）
 1. `web/index.html`
 2. `web/styles.css`
 3. `web/app.js`

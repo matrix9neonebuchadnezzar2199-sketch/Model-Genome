@@ -9,10 +9,10 @@ from pathlib import Path
 
 import pytest
 
-from llm_dna.scan.compare import compare_models
-from llm_dna.scan.jobs import cancel_job, get_job, start_deep_compare
-from llm_dna.scan.pipeline import analyze_path
-from llm_dna.scan.theta_adapter import run_theta_panel
+from model_genome.scan.compare import compare_models
+from model_genome.scan.jobs import cancel_job, get_job, start_deep_compare
+from model_genome.scan.pipeline import analyze_path
+from model_genome.scan.theta_adapter import run_theta_panel
 from tests.fixtures.gguf_builder import q8_0_block, write_minimal_gguf
 
 
@@ -126,7 +126,7 @@ def test_stage2_progress_and_cancel(tmp_path: Path) -> None:
 
 
 def test_start_deep_compare_cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from llm_dna.scan import jobs
+    from model_genome.scan import jobs
 
     left = tmp_path / "a.gguf"
     right = tmp_path / "b.gguf"
@@ -164,7 +164,7 @@ def test_start_deep_compare_cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPat
 
 
 def test_theta_panel_gguf_skip_and_safetensors_ready(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from llm_dna.scan import theta_adapter
+    from model_genome.scan import theta_adapter
 
     gguf = tmp_path / "m.gguf"
     write_minimal_gguf(gguf)
@@ -209,8 +209,8 @@ def test_deep_analyze_returns_409_while_stage2_running(tmp_path: Path, monkeypat
     """実行中の Stage 2 へ重ねた deep-analyze は HTTP 409。キャンセル後は再受付する。"""
     from fastapi.testclient import TestClient
 
-    from llm_dna.broker.app import app
-    from llm_dna.scan import jobs
+    from model_genome.broker.app import app
+    from model_genome.scan import jobs
 
     model = tmp_path / "guard.gguf"
     write_minimal_gguf(model)
@@ -269,8 +269,8 @@ def test_deep_analyze_returns_409_while_stage2_running(tmp_path: Path, monkeypat
 
 def test_stage2_safetensors_theta_progress_and_cancel(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """safetensors の Stage 2 は Theta に進捗とキャンセルを渡し、中断は InterruptedError のまま返す。"""
-    from llm_dna.scan import pipeline as pipeline_mod
-    from llm_dna.schema.report import ThetaPanel
+    from model_genome.scan import pipeline as pipeline_mod
+    from model_genome.schema.report import ThetaPanel
 
     weights = tmp_path / "weights.safetensors"
     _write_dflash2(weights)

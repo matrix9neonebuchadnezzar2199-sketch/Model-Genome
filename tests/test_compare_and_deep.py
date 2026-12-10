@@ -11,9 +11,9 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from llm_dna.broker.app import app
-from llm_dna.parsers.gguf_reader import GGUFFile
-from llm_dna.scan.pipeline import analyze_path
+from model_genome.broker.app import app
+from model_genome.parsers.gguf_reader import GGUFFile
+from model_genome.scan.pipeline import analyze_path
 from tests.fixtures.gguf_builder import write_minimal_gguf
 
 # 比較で「1 本だけ改変」と「B にだけ追加」を分けるための固定名。
@@ -131,7 +131,7 @@ def build_custom_safetensors(path: Path) -> None:
 
 
 def run_compare_cli(path_a: Path, path_b: Path) -> dict:
-    """Run ``python -m llm_dna.cli --compare`` and parse stdout as JSON.
+    """Run ``python -m model_genome.cli --compare`` and parse stdout as JSON.
 
     Args:
         path_a: Model A.
@@ -149,7 +149,7 @@ def run_compare_cli(path_a: Path, path_b: Path) -> dict:
     env["PYTHONIOENCODING"] = "utf-8"
     root = Path(__file__).resolve().parents[1]
     completed = subprocess.run(
-        [sys.executable, "-m", "llm_dna.cli", "--compare", str(path_a), str(path_b)],
+        [sys.executable, "-m", "model_genome.cli", "--compare", str(path_a), str(path_b)],
         cwd=str(root),
         capture_output=True,
         text=True,

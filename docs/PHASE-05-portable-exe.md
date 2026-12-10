@@ -18,15 +18,15 @@ H:\CURSOR\LLM-DNA\dist\
 ```
 
 ## 変更対象ファイル
-1. `llm_dna/paths.py`（新規）— 凍結 EXE (`sys._MEIPASS` / `sys.executable`) と通常実行の両対応パス解決（`bundle_root`, `app_root`, `models_dir`, `ensure_models_dir`, `web_dir`, `references_dir`, `pyproject_path`）
-2. `llm_dna/version.py` — `pyproject_path()` を使用（EXE 内同梱 `pyproject.toml` から版番号を読込）
-3. `llm_dna/scan/dna_diff.py` — `references_dir() / "fingerprints.json"` を使用
-4. `llm_dna/scan/patch_probes.py` — `references_dir() / "refusal_direction.json"` を使用
-5. `llm_dna/broker/app.py`:
+1. `model_genome/paths.py`（新規）— 凍結 EXE (`sys._MEIPASS` / `sys.executable`) と通常実行の両対応パス解決（`bundle_root`, `app_root`, `models_dir`, `ensure_models_dir`, `web_dir`, `references_dir`, `pyproject_path`）
+2. `model_genome/version.py` — `pyproject_path()` を使用（EXE 内同梱 `pyproject.toml` から版番号を読込）
+3. `model_genome/scan/dna_diff.py` — `references_dir() / "fingerprints.json"` を使用
+4. `model_genome/scan/patch_probes.py` — `references_dir() / "refusal_direction.json"` を使用
+5. `model_genome/broker/app.py`:
    - `web_dir()` / `references_dir()` を使用
    - `GET /api/models` を追加（`ensure_models_dir()` 内の `.gguf`, `.safetensors`, `.pt`, `.bin`, `.pth`, `.ckpt` を再帰走査、最大 200 件、パス解決のディレクトリ外逸脱防止）
    - `POST /api/analyze` / `POST /api/compare` で相対パス（例: `models/` 内のファイル名）が渡された場合は `models_dir() / rel` としても解決可能にする（`models_dir` 外への `..` 脱出は拒否、絶対パスは従来どおり許可）
-6. `llm_dna/cli.py`:
+6. `model_genome/cli.py`:
    - 凍結 EXE で引数なし起動（ダブルクリック）したときは自動的に `--serve` モードで起動し、既定ポート（8765、使用中なら 8766–8799 の空きポート）でローカルサーバを立ち上げ、既定ブラウザを開く
    - `--no-browser` フラグを追加（自動起動抑止、テスト・CI 用）
    - `uvicorn.run(app, ...)` と直接アプリオブジェクトを渡す（PyInstaller での文字列インポート失敗を回避）
