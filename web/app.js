@@ -225,6 +225,18 @@ function setBusy(on) {
 }
 
 function applyViewVisibility() {
+  if (settingsOpen) {
+    $("view-overview").hidden = true;
+    $("view-architecture").hidden = true;
+    $("view-dna").hidden = true;
+    $("view-security").hidden = true;
+    $("view-experts").hidden = true;
+    $("view-layers").hidden = true;
+    $("view-patches").hidden = true;
+    $("view-settings").hidden = false;
+    return;
+  }
+  $("view-settings").hidden = true;
   $("view-overview").hidden = activeView !== 0;
   $("view-architecture").hidden = activeView !== 1;
   $("view-dna").hidden = activeView !== 2;
@@ -232,7 +244,11 @@ function applyViewVisibility() {
   $("view-experts").hidden = activeView !== 4;
   $("view-layers").hidden = activeView !== 5;
   $("view-patches").hidden = activeView !== 6;
-  $("view-settings").hidden = !settingsOpen;
+}
+
+function syncSettingsNavActive() {
+  const btn = $("open-settings-btn");
+  if (btn) btn.classList.toggle("active", settingsOpen);
 }
 
 function updateCrumb() {
@@ -247,6 +263,7 @@ function setView(index) {
   activeView = index;
   renderNav();
   applyViewVisibility();
+  syncSettingsNavActive();
   updateCrumb();
   if (index === 2) loadUserReferences();
 }
@@ -255,6 +272,7 @@ function openSettings() {
   settingsOpen = true;
   renderNav();
   applyViewVisibility();
+  syncSettingsNavActive();
   updateCrumb();
   loadThetaSettings();
 }
@@ -419,7 +437,7 @@ function renderNav() {
     const button = document.createElement("button");
     button.type = "button";
     button.textContent = `${index}: ${viewLabel(index)}`;
-    if (index === activeView) button.classList.add("active");
+    if (!settingsOpen && index === activeView) button.classList.add("active");
     button.addEventListener("click", () => setView(index));
     nav.appendChild(button);
   }

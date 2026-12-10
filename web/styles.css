@@ -498,6 +498,7 @@ body::before {
   text-align: left;
 }
 .nav-settings-btn:hover { border-color: var(--neon); color: var(--neon); }
+.nav-settings-btn.active { border-color: var(--neon); background: rgba(0, 212, 255, 0.1); font-weight: 700; }
 .theta-model-list { display: flex; flex-direction: column; gap: 12px; }
 .theta-settings-card .theta-settings-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .badge.ok { color: var(--ok); border: 1px solid rgba(52, 211, 153, 0.5); padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; }
