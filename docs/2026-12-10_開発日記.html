@@ -381,6 +381,32 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
     <h3>概要</h3>
     <p>概要、アーキテクチャ、DNA、セキュリティ、エキスパート、レイヤー差分、無検閲・言語パッチ、設定の各画面に「📖?」を置いた。ホバー中だけ、何を分析し、何が分かり、何を判断するかを出す。無検閲の clean を断定と読まないこと、量子化が違う比較を改変と読まないこと、GGUF に Theta を使わないことを本文に書いた。</p>
   </article>
+
+  <article class="gh-entry" id="entry-1755">
+    <h2>17:55 — ヘルプ日本語の再点検（v1.2.4）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.2.4</span>
+      <span class="gh-label gh-label-ok">i18n</span>
+    </div>
+    <h3>概要</h3>
+    <p>v1.2.3 で「1本の危険度」「畳みません」は除いた。再読で残っていた直訳を、画面に出る日本語だけ直した。終了確認の否定は「いいえ」。</p>
+    <h3>変更ファイル</h3>
+    <table>
+      <thead><tr><th>ファイル</th><th>変更要点</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code>web/i18n.js</code></td>
+          <td>「残差に書き込む行列」「最大 48 テンソル」「正常 / 検出 / 改変 / N/A」。コサインは「大きさ」ではなくコサインと書いた。「ランダムな基底」は「ランダムと同程度」。</td>
+        </tr>
+        <tr>
+          <td><code>web/index.html</code></td>
+          <td>終了確認のフォールバックを「いいえ」に。サイドバーの aria-label を「折りたたむ」に。</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>検証</h3>
+    <p><code>node --check web/i18n.js</code> 成功。<code>test_api_version_and_no_fixture_endpoint</code> は 1.2.4 で成功。EXE を再ビルドした。</p>
+  </article>
 </main>
 
 <footer class="gh-footer">

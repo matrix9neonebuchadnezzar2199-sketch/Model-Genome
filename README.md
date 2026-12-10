@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.3-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.3" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.4-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.4" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -472,7 +472,7 @@ Model-Genome/
 ├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
 ├── TEST.py             # 能力プローブ (PROBE-01〜28)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.3`)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.4`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -547,7 +547,7 @@ Model-Genome/
 
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.3`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.4`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 
