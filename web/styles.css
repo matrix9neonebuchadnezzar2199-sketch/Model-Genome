@@ -229,8 +229,57 @@ body::before {
 .card h2 { color: var(--neon); }
 .card pre { white-space: pre-wrap; font-size: 0.8rem; line-height: 1.55; color: var(--muted); margin: 0 0 8px; word-break: break-all; }
 .center { padding: 16px; overflow: auto; }
-.center-header { margin-bottom: 12px; }
-.center-header p { margin: 0; }
+.center-header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin-bottom: 12px; }
+.center-header > h2 { margin: 0; }
+.center-header > .card-row { flex: 1 1 auto; margin-bottom: 0; }
+.center-header > .page-help { margin-left: auto; }
+.center-header > p { flex: 1 0 100%; margin: 0; }
+.page-help { position: relative; flex: 0 0 auto; }
+.page-help-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-nested);
+  color: var(--neon);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  cursor: help;
+}
+.page-help-btn:hover, .page-help-btn:focus-visible { border-color: var(--neon); background: rgba(0, 212, 255, 0.12); }
+.page-help-panel {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 40;
+  width: min(440px, 72vw);
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+.page-help:hover .page-help-panel,
+.page-help:focus-within .page-help-panel { display: block; }
+.page-help-k { margin: 10px 0 4px; font-size: 0.78rem; font-weight: 700; color: var(--neon); }
+.page-help-k:first-child { margin-top: 0; }
+.page-help-panel p { margin: 0; font-size: 0.82rem; line-height: 1.55; color: var(--text); }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
 .kpi-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .kpi {
   border: 1px solid var(--border);

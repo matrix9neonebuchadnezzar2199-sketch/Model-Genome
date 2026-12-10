@@ -1,6 +1,6 @@
 [project]
 name = "model-genome"
-version = "1.2.1"
+version = "1.2.2"
 description = "Model-Genome — static weight inspection (no inference, no pickle execution)"
 readme = "README.md"
 requires-python = ">=3.11"

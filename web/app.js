@@ -2330,7 +2330,23 @@ function refreshI18nUi() {
 
 window.__mgRefreshI18n = refreshI18nUi;
 
+function mountPageHelp() {
+  document.querySelectorAll("[data-page-help]").forEach((host) => {
+    if (host.querySelector(".page-help")) return;
+    const id = host.getAttribute("data-page-help");
+    const wrap = document.createElement("div");
+    wrap.className = "page-help";
+    wrap.innerHTML = `<button type="button" class="page-help-btn" aria-describedby="help-${id}"><span aria-hidden="true">📖?</span><span class="sr-only" data-i18n="help.open">この画面のヘルプ</span></button><div class="page-help-panel" id="help-${id}" role="tooltip"><p class="page-help-k" data-i18n="help.k.analyze">何を分析しているか</p><p data-i18n="help.${id}.analyze"></p><p class="page-help-k" data-i18n="help.k.learn">何が分かるか</p><p data-i18n="help.${id}.learn"></p><p class="page-help-k" data-i18n="help.k.decide">何を判断するか</p><p data-i18n="help.${id}.decide"></p></div>`;
+    const header = host.querySelector(".center-header") || host.querySelector(".dna-card-hd") || host;
+    const lead = header.querySelector(":scope > p");
+    if (lead) header.insertBefore(wrap, lead);
+    else header.appendChild(wrap);
+  });
+}
+
 function boot() {
+  mountPageHelp();
+  if (window.ModelGenomeI18n) window.ModelGenomeI18n.applyI18n();
   syncGenreChips();
   renderNav();
   applyViewVisibility();

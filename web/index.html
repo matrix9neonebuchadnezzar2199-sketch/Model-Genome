@@ -81,7 +81,7 @@
         <button type="button" class="btn-ghost small" id="job-cancel-btn" data-i18n="meta.jobCancel">キャンセル</button>
       </div>
 
-      <section id="view-overview">
+      <section id="view-overview" data-page-help="overview">
         <header class="center-header">
           <h2 data-i18n="overview.title">概要</h2>
           <p class="muted" data-i18n="overview.lead">DNA 一致・セキュリティ・検査規模・MoE 改変を分けて表示します。危険度は 1 本の％に畳みません。</p>
@@ -154,7 +154,7 @@
         </section>
       </section>
 
-      <section id="view-architecture" hidden>
+      <section id="view-architecture" data-page-help="architecture" hidden>
         <header class="center-header">
           <h2 data-i18n="arch.title">アーキテクチャ</h2>
           <p class="muted" data-i18n="arch.lead">embed / ple / blocks / norm / head。カードを選ぶと右ドロワーが連動します。</p>
@@ -162,7 +162,7 @@
         <div class="flow" id="flow-canvas"></div>
       </section>
 
-      <section id="view-dna" hidden>
+      <section id="view-dna" data-page-help="dna" hidden>
         <section class="card dna-card" id="dna-match-card">
           <div class="dna-card-hd">
             <h2 data-i18n="dna.cardTitle">🧬 DNA 鑑定結果（近縁モデル Top-5 ＋ DNA 組成）</h2>
@@ -206,7 +206,7 @@
         </section>
       </section>
 
-      <section id="view-security" hidden>
+      <section id="view-security" data-page-help="security" hidden>
         <header class="center-header">
           <div class="card-row">
             <h2 data-i18n="security.title">🛡 セキュリティ検査</h2>
@@ -217,7 +217,7 @@
         <div id="security-findings-host" class="sec-findings-grid"></div>
       </section>
 
-      <section id="view-experts" hidden>
+      <section id="view-experts" data-page-help="experts" hidden>
         <header class="center-header">
           <div class="card-row">
             <h2 data-i18n="experts.title">エキスパート配置</h2>
@@ -266,7 +266,7 @@
         </section>
       </section>
 
-      <section id="view-layers" hidden>
+      <section id="view-layers" data-page-help="layers" hidden>
         <header class="center-header">
           <h2 data-i18n="layers.title">レイヤー差分・比較</h2>
           <p class="muted" data-i18n="layers.lead">現在の解析の層差分と、2 モデルの静的比較です。</p>
@@ -304,7 +304,7 @@
         </section>
       </section>
 
-      <section id="view-settings" hidden>
+      <section id="view-settings" data-page-help="settings" hidden>
         <header class="center-header">
           <h2 data-i18n="settings.title">⚙ 設定 — 分析用モデル（Theta）</h2>
           <p class="muted" data-i18n="settings.lead">Tier 2（Gate C2）で使う Weight Space Labs の Theta を、この PC の <code>models/</code> フォルダへ配置します。分析対象の GGUF はここには置きません（上部のファイル選択を使用）。</p>
@@ -327,7 +327,7 @@
         </section>
       </section>
 
-      <section id="view-patches" hidden>
+      <section id="view-patches" data-page-help="patches" hidden>
         <header class="center-header">
           <h2 data-i18n="patches.title">無検閲・言語パッチ</h2>
           <p class="muted" id="patch-axis" data-i18n="patches.lead">拒否方向の射影と、無検閲・語彙・LoRA・テンプレートの根拠です。</p>

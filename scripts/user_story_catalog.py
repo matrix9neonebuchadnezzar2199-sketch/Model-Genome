@@ -53,7 +53,7 @@ STORIES = [
         "user_story": "ツール名直下に版を常時見たい",
         "precondition": "UI 読込",
         "steps": "GET /api/version を UI が fetch",
-        "expected_behavior": "サイドバーに v1.2.1",
+        "expected_behavior": "サイドバーに v1.2.2",
         "apis": "GET /api/version",
         "impl_status": "implemented",
         "test_method": "unit",
