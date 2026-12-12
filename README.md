@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%20177%20%7C%20PROBE%2028%2F28-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20178%20%7C%20PROBE%2028%2F28-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
 </p>
 
 <p>
@@ -58,7 +58,7 @@
 | 4 | [ツールの仕組み（アーキテクチャ）](#architecture) | Mermaid 構成図・Stage 0/1/2・非実行ガード・Theta 実用化設計・3 ペイン 7 ビュー UI |
 | 5 | [使い方（Quickstart & Usage）](#usage) | Python 起動・単独 WebView2 EXE・CLI・Theta 導入手順・安全な終了方法 |
 | 6 | [環境変数・REST API リファレンス](#api-and-config) | 環境変数と全 25 エンドポイント仕様 |
-| 7 | [検証・品質保証（QA）](#verification) | `pytest` (177) / `PROBE-01〜28` / All_Status (26) / JS ハーネス |
+| 7 | [検証・品質保証（QA）](#verification) | `pytest` (178) / `PROBE-01〜28` / All_Status (26) / JS ハーネス |
 | 8 | [プロジェクト構成 & ドキュメント索引](#repo-layout) | ディレクトリツリー・設計書・開発日記への導線 |
 | 9 | [本家 Theta リンク・参考文献・謝辞](#theta-references) | Weight Space Labs 公式リンク・モデル・データセット・関連論文・BibTeX |
 | 10 | [制約・セキュリティポリシー・バージョン管理](#policy) | 静的推定の限界・運用制約・バージョン正本 |
@@ -160,7 +160,7 @@
 | **1** | **フォーマットの壁**<br /><sub>GGUF・量子化・分割シャード非対応</sub> | ローカル配布 LLM の主戦場は **GGUF（`Q4_K_M` / `IQ3_S` / `Q2_0` 等）** であり、PyTorch 浮動小数点 `state_dict` / `safetensors` 前提の Theta には直接入力できない。 | **Tier 1 独自 GGUF v2/v3 パーサ＋分割シャード統合エンジン** を構築。部分デコード・量子化構造幾何・`blake2b` 基準指紋により GGUF を高精度に系統鑑定。 |
 | **2** | **規模とメモリ予算の壁**<br /><sub>50 GB 級モデル × 5.5 GB エンコーダ</sub> | 実機 LLM は 20〜52 GB 超に達し、Theta-1B 本体も 5.5 GB。同期解析のたびに全重みと Theta をロードすると即座に OOM・長時間フリーズする。 | **3 段階プログレッシブ解析（Stage 0 / 1 / 2）** を採用。Stage 1 は ≤ 200 MB・1〜3 秒で即時応答し、Theta 重みは載せず `ready` 待機。**Stage 2 非同期ジョブのみ** 64 テンソル / 64 MiB キャップ付きで Theta 128D 照合を実行。 |
 | **3** | **フォレンジック解像度の壁**<br /><sub>大局的類似度 ≠ セキュリティ証拠</sub> | 128D 潜在距離は「似ている」ことは示せても、**pickle 悪意オペコード、Jinja インジェクション、破損 `.part`、拒否方向除去（Abliteration）、追加層・出力改変層、MoE 構成** のピンポイント証拠までは出せない。 | **Tier 1 フォレンジック監査群**（`pickle_scan` / `jinja_scan` / `patch_probes` / `expert_genre` / `security_audit` / `compare`）を整備し、層単位・テンソル単位の証拠とアーキテクチャブロックを直接紐付け。 |
-| **4** | **オフライン・互換性・EXE 配布の壁**<br /><sub>実機環境での動作阻害</sub> | `transformers v5` での `ThetaConfig` 互換破綻、未登録テンソル名での `LAPEStore` 例外、PyTorch+Theta を単独 EXE に同梱すると数 GB に膨張する問題、さらにエアギャップ環境での自動通信禁止要件。 | 自己完結ワーカー `model_genome/theta/worker.py` による **完全オフライン直ロード**（`meta` デバイス＋`assign=True`）＋ **未登録キー向けゼロ LAPE フォールバック**＋32 MB 単独 EXE から外部 Python を安全に呼ぶ **`external_python` ブリッジ** を実装。未配置でも fail-closed で Tier 1 完結。 |
+| **4** | **オフライン・互換性・EXE 配布の壁**<br /><sub>実機環境での動作阻害</sub> | `transformers v5` での `ThetaConfig` 互換破綻、未登録テンソル名での `LAPEStore` 例外、PyTorch+Theta を単独 EXE に同梱すると数 GB に膨張する問題、さらにエアギャップ環境での自動通信禁止要件。 | 自己完結ワーカー `model_genome/theta/worker.py` による **完全オフライン直ロード**（`meta` デバイス＋`assign=True`）＋ **未登録キー向けゼロ LAPE フォールバック**＋約 34 MB の単独 EXE から外部 Python を安全に呼ぶ **`external_python` ブリッジ** を実装。未配置でも fail-closed で Tier 1 完結。 |
 | **5** | **単一スコアの危険性**<br /><sub>ブラックボックス指標の誤解</sub> | 潜在類似度や「危険度 75%」といった単一指標に畳み込むと、誤検知や静的分析の限界（実推論との差）が隠蔽される。 | **5 軸レポート × 5 カテゴリ独立表示** を強制。DNA 一致率とセキュリティ評価を分離し、MoE 配置には「静的推定（実推論発火率ではない）」を常時明記。 |
 
 ### 🎯 結論：ハイブリッド DNA 解析への昇華
@@ -324,7 +324,7 @@ dist\Model-Genome.exe --compare "D:\models\base.gguf" "D:\models\patched.gguf"
 
 ### C. CLI ワンショット解析・2 モデル比較・ローカル指紋登録・HTML/JSON 出力
 
-GUI を開かずに JSON/HTML レポート出力やローカル指紋登録ができます（`model-genome` / `model-genome` 両コマンド対応）。
+GUI を開かずに JSON/HTML レポート出力やローカル指紋登録ができます（`model-genome` コマンド）。
 
 ```powershell
 # 単一モデル静的解析（Stage 0+1 JSON / HTML 出力）
@@ -430,7 +430,7 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 すべての変更は **ユニットテスト・能力プローブ・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス検証** の 4 層で検証されます。Push / PR では `.github/workflows/ci.yml` が同じ検査と `ruff check` を実行します。
 
 ```powershell
-# 1. ユニット & API 統合テスト（177 tests）
+# 1. ユニット & API 統合テスト（178 tests）
 python -m pytest -q
 
 # 2. 能力プローブ（PROBE-01〜28: 非実行・原本不変・MoE・比較・EXE 橋渡し・Stage 2 ストリーム＆ログ・Q2_0 検証・未知量子化型の自律推論・Q8_0/Q4_0 の ggml ブロック配置・Pickle/ZIP バイパス阻止・分割 GGUF 統合・IQ4_NL・NaN 安全 JSON 等）
@@ -465,13 +465,13 @@ Model-Genome/
 │   ├── applog.py       # 永続ローテーションログ (model-genome.log) & faulthandler クラッシュログ
 │   ├── history.py      # 解析履歴 50 件永続化
 │   ├── report_export.py# 自己完結 HTML レポート生成
-│   ├── cli.py          # CLI (`model-genome` / `model-genome`)・WebView2 ネイティブウィンドウ起動
+│   ├── cli.py          # CLI (`model-genome`)・WebView2 ネイティブウィンドウ起動
 │   ├── file_dialog.py  # モーダルファイル選択ダイアログ
 │   └── paths.py        # ソースツリー／PyInstaller 凍結 EXE 両対応パス解決
 ├── web/                # 3 ペイン 7 ビュー SF Cyber UI (index.html / styles.css / app.js / schematic.js / i18n.js)
 ├── data/references/    # 基準構造指紋 (fingerprints.json) & 拒否方向辞書 (refusal_direction.json)
 ├── scripts/            # build_exe.py / launcher.py / user_story_catalog.py / run-user-story-tests.py
-├── tests/              # pytest スイート (177 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
+├── tests/              # pytest スイート (178 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
 ├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
 ├── TEST.py             # 能力プローブ (PROBE-01〜28)
 ├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.5`)

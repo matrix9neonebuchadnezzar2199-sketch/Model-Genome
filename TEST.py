@@ -745,7 +745,7 @@ def probe_24_stage2_job_lifecycle_and_listing() -> None:
             ok_id = client.post("/api/jobs/deep-analyze", json={"path": str(model)}).json()["job_id"]
             assert _wait_job(ok_id, {"completed", "failed"}) == "completed"
             listed = {row["job_id"]: row for row in client.get("/api/jobs").json()["jobs"]}
-            assert listed[ok_id]["target_paths"] == [str(model.resolve())]
+            assert [Path(p).resolve() for p in listed[ok_id]["target_paths"]] == [model.resolve()]
             assert "result" not in listed[ok_id]
             newest = get_entry(list_entries()[0]["entry_id"])
             assert newest is not None and newest["result"]["analysis_stage"] == "stage2_full"

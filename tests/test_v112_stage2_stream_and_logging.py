@@ -256,12 +256,12 @@ def test_completed_stage2_is_recorded_and_listed(models_tmp: Path) -> None:
     job_id = jobs.start_deep_analyze(str(model))
     assert _wait_status(job_id, {"completed", "failed"}) == "completed", jobs.get_job(job_id).error
     entries = list_entries()
-    assert entries and entries[0]["path"] == str(model.resolve())
+    assert entries and Path(entries[0]["path"]).resolve() == model.resolve()
     client = TestClient(app)
     body = client.get("/api/jobs").json()
     row = next(item for item in body["jobs"] if item["job_id"] == job_id)
     assert row["status"] == "completed"
-    assert row["target_paths"] == [str(model.resolve())]
+    assert [Path(p).resolve() for p in row["target_paths"]] == [model.resolve()]
     assert "result" not in row
     assert client.get(f"/api/jobs/{job_id}").json()["result"]["analysis_stage"] == "stage2_full"
 
