@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.5" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.3.0-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.3.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%20178%20%7C%20PROBE%2028%2F28-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20%7C%20PROBE%20%7C%20CI-34d399?style=for-the-badge&labelColor=0f172a" alt="QA: pytest, PROBE, CI" />
 </p>
 
 <p>
@@ -58,7 +58,7 @@
 | 4 | [Architecture &amp; How It Works](#architecture) | Mermaid diagram, Stage 0/1/2 pipeline, Zero-Execution Guard, Theta worker &amp; EXE bridge, 7-View UI |
 | 5 | [Quickstart &amp; Usage](#usage) | Running from source, portable WebView2 EXE, CLI, optional Theta setup, and safe shutdown |
 | 6 | [Configuration &amp; REST API Reference](#api-and-config) | Environment variables and all 25 FastAPI endpoints |
-| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest` (178), `PROBE-01–28`, All_Status (26), and JS polling harness |
+| 7 | [Verification &amp; Quality Assurance](#verification) | `pytest`, `TEST.py` (PROBE), All_Status (DNA-001–029), per-file `node --check` + two harnesses (CI parity) |
 | 8 | [Repository Layout &amp; Docs Index](#repo-layout) | Directory structure and design documentation links |
 | 9 | [Official Theta Links, Papers &amp; Credits](#theta-references) | Weight Space Labs links, checkpoints, dataset, related papers, and BibTeX |
 | 10 | [Limitations, Security Policy &amp; Versioning](#policy) | Static estimation boundaries, offline guarantees, and version source of truth |
@@ -70,7 +70,7 @@
 <a id="overview"></a>
 ## 1. Overview
 
-**Model-Genome** is a local desktop &amp; CLI forensic static inspector for distributed LLM weight files (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`). **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), security &amp; tampering (abliteration / added layers / output-altering layers / malicious payloads), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
+**An AI supply-chain security tool that comprehensively inspects LLM weights, metadata, and sidecar config files** — **Model-Genome** is a local desktop &amp; CLI forensic static inspector for distributed LLM weights (`GGUF`, `safetensors`, `LoRA`, plus static pickle opcode auditing for `.pt` / `.bin`) and co-located artifacts such as `tokenizer_config.json` and Ollama `Modelfile`. **Without ever running inference**, it surfaces evidence-backed findings across **model lineage (DNA), five-category weight/structure security, nine-item supply-chain heuristics (`supply_chain`), MoE expert affinity, and two-model diffs** inside a single cyber-styled workspace.
 
 <table>
   <tr>
@@ -82,10 +82,11 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🛡 5-Category Independent Security Audit</h3>
+      <h3>🛡 Five weight categories + nine supply-chain checks</h3>
       <ul>
-        <li>Never collapses risk into a single opaque "% danger" number — evaluates <strong>Uncensored (Abliteration), Added Layers, Added Patches, Output-Altering Layers, and File Guard</strong> independently</li>
-        <li><code>pickletools</code> opcode scanning, Jinja <code>chat_template</code> AST audit, truncated <code>.gguf.part</code> anomaly detection, and <code>dflash2</code> draft-module recognition</li>
+        <li><strong>Five categories (weights &amp; structure)</strong>: never collapses risk into one opaque "% danger" score — <strong>Uncensored (Abliteration), Added Layers, Added Patches, Output-Altering Layers, and File Guard</strong> stay independent</li>
+        <li><strong>Nine items (config &amp; templates)</strong>: static review of metadata, chat templates, and co-located <code>Modelfile</code> — see <a href="#supply-chain-nine">below</a>. Each row in <code>supply_chain</code> carries <code>evidence</code></li>
+        <li>Co-located <code>tokenizer_config.json</code> / <code>Modelfile</code>: <strong>256 KiB cap per file</strong>, same directory only, no recursion. Oversize or missing → <code>not_scanned</code> / <code>partial</code></li>
       </ul>
     </td>
   </tr>
@@ -115,6 +116,27 @@
 | **`.safetensors`** (weights, LoRA, Draft) | ✅ Full | ✅ Stage 1 / 2 | ✅ **Stage 2 Enabled** | Header bounds, overlap, and EOF validation; recognizes `dflash2` draft modules |
 | **`.pt` / `.bin` / `.pth` / `.ckpt`** | 🛡 Pickle Audit | — | — | Static `pickletools` audit only (never deserialized). `GLOBAL` / `INST` / `STACK_GLOBAL` / `EXT*` are checked against a PyTorch/NumPy allowlist, and the scan covers concatenated pickles after `STOP`, protocol 0/1, and `*.pkl` inside ZIP containers |
 | **Corrupted `.gguf.part`** | 🚨 Anomaly | — | — | Detects `structure_anomaly` and aborts DNA fallback (`aborted_structure_anomaly`) |
+
+<a id="supply-chain-nine"></a>
+### AI supply-chain inspection — reading the nine rows
+
+**Where it appears**: left-sidebar summary and **AI supply-chain inspection** table inside center view **4. Security Audit** (`supply_chain`, above the five weight categories). The same list is included in analyze/compare JSON and HTML export.
+
+**Same-folder caveat**: only reads `tokenizer_config.json` or `Modelfile` next to the weight file. **That does not prove the sidecar belongs to that checkpoint** (another model’s config may sit in the folder). For audits you trust, **use one directory per model**.
+
+| # | Check | Single-model analyze | Two-model compare (A = trusted, B = suspect) |
+|---:|---|---|---|
+| 1 | GGUF metadata (KV) | Selected weights | **B** weights &amp; meta |
+| 2 | Risky Jinja in `chat_template` (regex only, never executed) | GGUF template + co-located `tokenizer_config.json` | **B** only |
+| 3 | Hidden “ignore previous instructions” style text | Same sources | **B** only |
+| 4 | Fabricated system instructions | Templates / `Modelfile` `SYSTEM` | **B** only |
+| 5 | Directives pushing download or execution of external files | Templates / `Modelfile` body | **B** only |
+| 6 | Forced tool / function-call wording | Template text | **B** only |
+| 7 | Agent manipulation / privilege-escalation hints | Templates / `Modelfile` | **B** only |
+| 8 | Co-located Ollama `Modelfile` | **B**’s parent directory | **B**’s parent directory |
+| 9 | Template compare (A vs B) | Compare only (row 9 not run on single-model) | For each template, compares SHA-256 digests; when content differs, lists up to six line numbers where the text differs. Modelfile is not compared. |
+
+No automatic match against vendor-official templates. Heuristic hints only — not a safety or “uncensored” guarantee.
 
 ---
 
@@ -182,7 +204,7 @@ flowchart TB
         FG["file_guard.py<br/>Read-only mmap + SHA-256 Before/After"]
         PS["pickle_scan.py<br/>pickletools Opcode Audit"]
         SS["safetensors_scan.py<br/>Header Bounds &amp; EOF Check"]
-        JS["jinja_scan.py<br/>chat_template AST Audit"]
+        JS["jinja_scan.py<br/>chat_template Regex Audit"]
     end
 
     subgraph Stage1["Stage 0 + Stage 1: Fast Static Engine (Sync / &lt;= 200 MB / 1–3s)"]
@@ -224,7 +246,7 @@ flowchart TB
 
 | Stage | Name | Memory / I/O Budget | Latency | Mode | Operations |
 |---:|---|---|---|---|---|
-| **Stage 0** | **Header Triage** | A few MB | `< 0.2 s` | Sync | Format detection, GGUF/safetensors header bounds, split-shard discovery, corrupted `.gguf.part` check, Jinja AST audit, `controlvector` / `dflash2` classification |
+| **Stage 0** | **Header Triage** | A few MB | `< 0.2 s` | Sync | Format detection, GGUF/safetensors header bounds, split-shard discovery, corrupted `.gguf.part` check, Jinja regex audit, `controlvector` / `dflash2` classification |
 | **Stage 1** | **Sampled Analysis** | ≤ 200 MB | `1 – 3 s` | Sync (`/api/analyze`, `/api/compare`) | Partial MoE gate decode (`F32`/`BF16`/`F16`/`Q8_0`/`Q4_0`/`IQ4_NL`/`Q4_K`/`Q6_K`) + real-vocab probes, sampled residual refusal projection, shard-merged DNA matching, 3-point seek compare (23 GB × 2 in ~2s / 235 MB RSS). Theta stays unloaded (`ready`) |
 | **Stage 2** | **Deep Verify** | 4 MiB stream / 64 MiB cap | Async (progress + cancel) | Async Jobs (`/api/jobs/deep-*`) | **No-mmap 4 MiB streamed full `blake2b`** for both single-model verification and 2-model comparison (~62 MiB working-set delta on 51 GB GGUF, chunk progress &amp; instant cancel) plus **Theta 128D matching** for safetensors. Strictly serialized (1 concurrent job; HTTP 409 while active or `cancelling`) |
 
@@ -251,7 +273,7 @@ flowchart TB
   1. **Overview** — **Interactive 2D SVG SF Schematic** (5-block pipeline, `ROUTER / GATING`, `RESIDUAL STREAM`, 6-genre hex MoE matrix, expert donut, click-synced), 4 KPI cards, DNA summary &amp; composition bar, 5-Axis summary, File Immutability Guard, Gate C1/C2/C3 status
   2. **Architecture** — Interactive `embed` / `ple` / `blocks` / `norm` / `head` block diagram synced with the right drawer
   3. **DNA Lineage** — Top-5 neighbor table with match basis (`exact hash` / `quant structure` / `draft`), DNA composition bar, and **local reference fingerprint enrollment / deletion**
-  4. **Security Audit** — 5 independent categories with one-click jump to the implicated architecture block
+  4. **Security Audit** — five weight categories, then nine <code>supply_chain</code> rows ([how to read](#supply-chain-nine)), with one-click jump to blocks
   5. **MoE Experts** — Layer selector, 4 visualization modes (Genre / Index / Modification Heatmap / Output Impact), 6 genre filter chips, per-expert inspector &amp; JSON copy
   6. **Layer Diff &amp; Compare** — Per-layer delta table + 2-model static comparison form (Stage 1 instant / Stage 2 full stream)
   7. **Abliteration &amp; Language Patches** — Refusal-direction projection profile &amp; vocabulary/LoRA/template evidence cards
@@ -424,21 +446,26 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 <a id="verification"></a>
 ## 7. Verification &amp; Quality Assurance
 
-All changes are verified across four layers: unit/API tests, capability probes, All_Status user-story QA, and frontend JS syntax &amp; polling harness checks. Push and pull requests run the same checks plus `ruff check` via `.github/workflows/ci.yml`.
+Changes are verified across unit/API tests, `TEST.py` capability probes, All_Status user stories, and frontend JS syntax &amp; polling harness checks. Push and pull requests run the same checks plus `ruff check` via `.github/workflows/ci.yml`. **This README does not pin pytest counts or claim “all passing” without a log** — use local or CI output as source of truth. Local All_Status totals: [`docs/user-stories/summary.md`](docs/user-stories/summary.md). Phase 13 gates and out-of-scope checks (remote CI, manual UI, public release) are in [`docs/PHASE-13-supply-chain.md`](docs/PHASE-13-supply-chain.md).
 
 ```powershell
-# 1. Unit & API integration suite (178 tests)
+# 1. Unit & API integration tests
 python -m pytest -q
 
-# 2. Capability probes (PROBE-01–28: zero-execution, immutability, MoE, compare, EXE bridge, Stage 2 stream/logs, Q2_0, unknown-quant inference, ggml Q8_0/Q4_0 block layout, pickle/ZIP bypass blocking, split-GGUF merge, IQ4_NL, NaN-safe JSON)
+# 2. Capability probes (zero-execution, immutability, MoE, compare, EXE bridge, Stage 2, etc.)
 python TEST.py
 
-# 3. All_Status user-story runner (DNA-001–026)
+# 3. All_Status user-story runner (DNA-001–029)
 python scripts/run-user-story-tests.py
 
-# 4. Frontend JS syntax & polling harness verification
-node --check web/i18n.js web/schematic.js web/app.js
+# 4. Frontend JS syntax (same as .github/workflows/ci.yml — one file per command)
+node --check web/i18n.js
+node --check web/schematic.js
+node --check web/app.js
+
+# 5. Node harnesses
 node tests/js/poll_job_harness.js
+node tests/js/supply_chain_harness.js
 ```
 
 ---
@@ -468,10 +495,10 @@ Model-Genome/
 ├── web/                # 3-Pane, 7-View SF Cyber UI (index.html, styles.css, app.js, schematic.js, i18n.js)
 ├── data/references/    # Reference fingerprints (fingerprints.json) & refusal vectors (refusal_direction.json)
 ├── scripts/            # build_exe.py, launcher.py, user_story_catalog.py, run-user-story-tests.py
-├── tests/              # pytest test suite (178 tests), JS polling harness, synthetic GGUF fixture builder
-├── docs/               # Architecture docs, Phase 00–12 plans, ER design board, All_Status QA, dev diaries
-├── TEST.py             # Capability probes (PROBE-01–28)
-├── pyproject.toml      # Single source of truth for version (`v1.2.5`) & dependencies
+├── tests/              # pytest suite, JS polling harness, synthetic GGUF fixture builder
+├── docs/               # Architecture docs, Phase 00–13 plans, ER design board, All_Status QA, dev diaries
+├── TEST.py             # Capability probes (PROBE)
+├── pyproject.toml      # Single source of truth for version (`v1.3.0`) & dependencies
 ├── CHANGELOG.md        # Keep a Changelog release history
 ├── README.md           # Japanese Documentation
 └── README.en.md        # English Documentation (this page)
@@ -488,6 +515,7 @@ Model-Genome/
 - 🧠 **Phase 07 (Theta Runtime &amp; EXE Bridge)**: [`docs/PHASE-07-runtime-and-precision.md`](docs/PHASE-07-runtime-and-precision.md)
 - 🔬 **Phase 08–11 (Quant Dequant, Enrollment, Export/History, v1.0)**: [`PHASE-08`](docs/PHASE-08-dequant-and-probes.md) · [`PHASE-09`](docs/PHASE-09-reference-enrollment.md) · [`PHASE-10`](docs/PHASE-10-export-and-history.md) · [`PHASE-11`](docs/PHASE-11-v1-release.md)
 - 🛰 **Phase 12 (Model-Genome UI, 2D SVG SF Schematic, JP/EN)**: [`docs/PHASE-12-model-genome-ui.md`](docs/PHASE-12-model-genome-ui.md)
+- 🔗 **Phase 13 (supply-chain nine checks, `supply_chain`)**: [`docs/PHASE-13-supply-chain.md`](docs/PHASE-13-supply-chain.md)
 - ✅ **All_Status User-Story QA**: [`docs/user-stories/README.md`](docs/user-stories/README.md)
 - 📝 **Changelog**: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -539,9 +567,11 @@ Model-Genome/
 ## 10. Limitations, Security Policy &amp; Versioning
 
 > [!WARNING]
-> **Boundaries of Static Estimation**
+> **Boundaries of Static Estimation &amp; Heuristics**
 > - **MoE Expert Layout** is a **static affinity estimation** derived from weights and vocabulary projections — not runtime inference firing rates.
-> - **Abliteration &amp; Patch Signals** surface structural and geometric evidence; they do not constitute a runtime proof of safety or harmfulness.
+> - **Abliteration &amp; Patch Signals** surface structural and geometric evidence; they are **not** a guarantee that a model is uncensored, safe, or malicious at runtime.
+> - **Nine supply-chain checks** are offline regex/string heuristics — hints only. They do not download samples, resolve live IoCs, or auto-compare against vendor-official templates. **False positives and false negatives are possible.**
+> - Co-located `tokenizer_config.json` / `Modelfile`: **256 KiB max per file**; association with the weight file is not guaranteed.
 > - **`.pt` / `.bin` Files** undergo `pickletools` static opcode auditing only and are never deserialized.
 
 - **GGUF**: v2 and v3 are read (both use 64-bit tensor and KV counts). v1 is rejected.
@@ -549,7 +579,7 @@ Model-Genome/
 - **License**: [`LICENSE`](LICENSE) at the repository root. All rights reserved; redistribution is not granted.
 - **Network Boundary**: Standard inspection runs 100% offline. Outbound traffic occurs solely when a user explicitly downloads a Theta variant from the **⚙ Settings** view.
 - **Git Exclusion Policy**: PyInstaller build outputs (`dist/`, `build/`, `*.exe`), Theta weights (`models/theta-*`), and user-inspected weight files (`*.gguf`, `*.safetensors`, `*.parquet`) are excluded via `.gitignore`.
-- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.2.5`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
+- **Versioning**: [`pyproject.toml`](pyproject.toml) (`[project].version`, currently **`v1.3.0`**) is the single source of truth read by the UI header, CLI `--version`, and `/api/version`.
 
 ---
 

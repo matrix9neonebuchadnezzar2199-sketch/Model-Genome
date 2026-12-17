@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-17
+
+### Added
+
+- Phase 13 計画書 [`docs/PHASE-13-supply-chain.md`](docs/PHASE-13-supply-chain.md) — 既存 5 カテゴリ重み検査の上に **9 項目のサプライチェーン静的監査**（GGUF メタ・regex ベース Jinja・隠し指示・偽装 system・DL/実行誘導・強制 tool・エージェント操作・Ollama Modelfile・ユーザー baseline 対 B テンプレート比較）を定義。`supply_chain` リスト・受入ゲートを明記
+- README 冒頭を AI サプライチェーンセキュリティツールとして再定義（DNA / Theta / MoE の強みは分離維持）
+
+### Changed
+
+- 版番号正本を `1.3.0` に更新。手元 All_Status **29/29 pass**（`docs/user-stories/summary.md`）。G7 公開出荷・リモート CI・手動 UI 目視は Phase 13 計画どおりスコープ外
+
 ## [1.2.5] - 2026-12-10
 
 ### Fixed

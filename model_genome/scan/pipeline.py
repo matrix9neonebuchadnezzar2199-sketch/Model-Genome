@@ -31,6 +31,7 @@ from model_genome.scan.patch_probes import (
 )
 from model_genome.scan.security import detect_format, run_security_guard
 from model_genome.scan.security_audit import build_security_inspection
+from model_genome.scan.supply_chain import inspect_supply_chain
 from model_genome.scan.theta_adapter import run_theta_panel
 from model_genome.schema.report import (
     BlockNode,
@@ -557,6 +558,15 @@ def analyze_path(
                 patch_findings=axes.patch_findings,
                 capability=axes.capability,
             )
+        supply_chain = inspect_supply_chain(
+            p,
+            fmt=fmt,
+            shard_set=shard_set,
+            gf=gf,
+            safetensors_meta=safetensors_meta or None,
+            security=security,
+            sec_notes=sec_notes,
+        )
         return InspectionJobResult(
             job_id=job_id,
             job={"status": status.value},
@@ -574,6 +584,7 @@ def analyze_path(
             security_inspection=sec_inspection,
             theta=theta,
             file_guard=guard_report,
+            supply_chain=supply_chain,
             notes=notes,
         )
     finally:

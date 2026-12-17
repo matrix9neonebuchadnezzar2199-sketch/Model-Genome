@@ -17,7 +17,9 @@ from model_genome.parsers.gguf_reader import GGUFFile, TensorInfo
 from model_genome.parsers.gguf_shard import combined_shard_bytes
 from model_genome.parsers.shard_set import open_shard_set
 from model_genome.parsers.tensor_io import blake2b_streaming, fingerprint_3point
+from model_genome.scan.pipeline import _read_safetensors_meta
 from model_genome.scan.security import detect_format
+from model_genome.scan.supply_chain import compare_supply_chain
 from model_genome.schema.report import CompareTensorDiff, LayerDeltaItem, ModelCompareResult
 
 _HASH_CHUNK = 1 << 20
@@ -139,6 +141,24 @@ def compare_models(
             guard_b=guard_b,
             extra_notes=notes_a + notes_b,
         )
+        shard_a = open_shard_set(handle_a.path) if fmt_a == "gguf" else None
+        shard_b = open_shard_set(handle_b.path) if fmt_b == "gguf" else None
+        gf_a = shard_a.selected_member().gf if shard_a and shard_a.selected_member() else None
+        gf_b = shard_b.selected_member().gf if shard_b and shard_b.selected_member() else None
+        meta_a = _safetensors_meta_for_path(handle_a.path) if fmt_a == "safetensors" else None
+        meta_b = _safetensors_meta_for_path(handle_b.path) if fmt_b == "safetensors" else None
+        result.supply_chain = compare_supply_chain(
+            handle_a.path,
+            handle_b.path,
+            fmt_a=fmt_a,
+            fmt_b=fmt_b,
+            shard_a=shard_a,
+            shard_b=shard_b,
+            gf_a=gf_a,
+            gf_b=gf_b,
+            meta_a=meta_a,
+            meta_b=meta_b,
+        )
         result.analysis_stage = "stage2_full" if full_hash else "stage1_sampled"
         result.can_deep_verify = True
         if not full_hash:
@@ -149,6 +169,15 @@ def compare_models(
             handle_a.close()
         if handle_b is not None:
             handle_b.close()
+
+
+def _safetensors_meta_for_path(path: Path) -> dict:
+    with path.open("rb") as handle:
+        mapped = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
+        try:
+            return _read_safetensors_meta(mapped)
+        finally:
+            mapped.close()
 
 
 def _side_bytes(path: Path, fmt: str) -> int:

@@ -214,6 +214,14 @@
           </div>
           <p class="muted" data-i18n="security.lead">無検閲・追加された層・追加されたパッチ・出力改変層・非実行ガード。各項目は独立です。</p>
         </header>
+        <section class="card supply-chain-card" id="supply-chain-security-card" aria-labelledby="supply-chain-security-title">
+          <div class="card-row">
+            <h3 id="supply-chain-security-title" data-i18n="supplyChain.title">AI サプライチェーン検査</h3>
+            <span class="muted" id="supply-chain-security-summary" aria-live="polite"></span>
+          </div>
+          <p class="muted supply-chain-hint" id="supply-chain-security-hint" data-i18n="supplyChain.hintSingle">メタデータと同じフォルダの設定ファイルを静的に検査します。基準との照合には2モデル比較を使います。</p>
+          <div id="supply-chain-security-host" class="table-wrap" role="region" aria-labelledby="supply-chain-security-title"></div>
+        </section>
         <div id="security-findings-host" class="sec-findings-grid"></div>
       </section>
 

@@ -425,8 +425,25 @@ body::before {
 .sec-pill { font-family: Consolas, monospace; font-size: 0.68rem; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
 .sec-pill.detected, .sec-pill.modified { background: rgba(251, 113, 133, 0.2); color: var(--danger); }
 .sec-pill.warning { background: rgba(251, 191, 36, 0.2); color: var(--warn); }
-.sec-pill.clean, .sec-pill.matched { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
+.sec-pill.clean, .sec-pill.matched, .sec-pill.clear, .sec-pill.match { background: rgba(52, 211, 153, 0.16); color: var(--ok); }
+.sec-pill.flagged, .sec-pill.error { background: rgba(251, 113, 133, 0.2); color: var(--danger); }
+.sec-pill.partial, .sec-pill.changed { background: rgba(251, 191, 36, 0.2); color: var(--warn); }
+.sec-pill.unavailable { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
 .sec-pill.unknown, .sec-pill.not_applicable, .sec-pill.unverified { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+.supply-chain-card { margin-bottom: 12px; }
+.supply-chain-card h3 { margin: 0; font-size: 0.95rem; }
+.supply-chain-hint { margin: 0 0 8px; font-size: 0.82rem; }
+.supply-chain-caption { caption-side: top; text-align: left; padding: 0 0 8px; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
+.supply-chain-table th[scope="row"] { min-width: 9.5rem; font-weight: 600; }
+.supply-chain-evidence { margin: 0; padding-left: 1.1rem; }
+.supply-chain-evidence li { margin: 2px 0; word-break: break-word; }
+.supply-chain-row-hint { margin-top: 4px; font-weight: 400; }
+.supply-chain-empty { margin: 0 0 8px; }
+@media (max-width: 720px) {
+  .supply-chain-table th, .supply-chain-table td { display: block; width: 100%; border-bottom: none; }
+  .supply-chain-table tr { border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 6px; }
+  .supply-chain-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
 .sec-findings-grid { display: grid; gap: 10px; }
 .sec-finding { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--surface-nested); }
 .sec-finding.high { border-color: var(--danger); }

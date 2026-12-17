@@ -53,10 +53,11 @@ STORIES = [
         "user_story": "ツール名直下に版を常時見たい",
         "precondition": "UI 読込",
         "steps": "GET /api/version を UI が fetch",
-        "expected_behavior": "サイドバーに v1.2.5",
+        "expected_behavior": "サイドバーに v1.3.0（GET /api/version と get_version() が一致）",
         "apis": "GET /api/version",
         "impl_status": "implemented",
         "test_method": "unit",
+        "test_refs": "tests/test_ui_e2e.py;tests/test_dna_lineage.py::test_api_version_and_no_fixture_endpoint",
     },
     {
         "story_id": "DNA-005",
@@ -365,5 +366,89 @@ STORIES = [
         "apis": "POST /api/analyze, POST /api/jobs/deep-analyze, POST /api/compare, POST /api/shutdown",
         "impl_status": "implemented",
         "test_method": "unit",
+    },
+    {
+        "story_id": "DNA-027",
+        "epic": "安全検査",
+        "feature": "サプライチェーン 9 項目（バックエンド）",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "単独解析と 2 モデル比較で、メタ・テンプレ・Modelfile の 9 項目サプライチェーンを evidence 付きで得たい",
+        "precondition": "合成 GGUF／safetensors・同梱 tokenizer_config.json または Modelfile を用意できる",
+        "steps": (
+            "1. write_minimal_gguf で chat_template 付き GGUF を作り inspect_supply_chain を呼ぶ "
+            "2. {% import os %} テンプレで analyze_path し supply_chain と axes.security_assessment を見る "
+            "3. 隠し指示・強制 tool・tokenizer_config 側車・Modelfile RUN・分割シャードを個別に inspect する "
+            "4. 同一／改変テンプレで compare_supply_chain し match・changed を確認する "
+            "5. compare_models の supply_chain 行数が SupplyChainCheckId と一致することを確認する"
+        ),
+        "expected_behavior": (
+            "inspect は常に 9 行で末尾 id=baseline・status=unavailable（単独）。"
+            "jinja flagged 時は template_anomaly で evidence に生テンプレ文字列を含めない。"
+            "compare で一致は match・欠落テンプレは match にならない。"
+            "compare_models.supply_chain の件数は len(SupplyChainCheckId)"
+        ),
+        "apis": "POST /api/analyze, POST /api/compare",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": "tests/test_supply_chain.py",
+    },
+    {
+        "story_id": "DNA-028",
+        "epic": "UI",
+        "feature": "サプライチェーン 9 行パネル",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "セキュリティ検査ビューで重み 5 カテゴリの上に 9 行サプライチェーン表を常時見たい",
+        "precondition": "web/index.html・app.js・i18n.js が配布物に含まれる",
+        "steps": (
+            "1. index.html で supply-chain-security-card が security-findings-host より前にあることを確認する "
+            "2. app.js に SUPPLY_CHAIN_IDS・normalizeSupplyChainRows・compareResultBanners・renderSupplyChainSecurityPanel があることを確認する "
+            "3. i18n.js に supplyChain.title（AI サプライチェーン検査）・hintCompare・baselineHint・compare.pendingWithPrevious があることを確認する "
+            "4. node tests/js/supply_chain_harness.js を実行し normalize・escHtml・ヒント分岐を検証する"
+        ),
+        "expected_behavior": (
+            "DOM に supply-chain-security-card と supply-chain-security-host がある。"
+            "ハーネスは exit 0 で stdout に ok が 6 件。"
+            "i18n に配布まわり／メーカー公式の文言は無い"
+        ),
+        "apis": "",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_supply_chain_ui.py::test_security_view_has_supply_chain_hosts;"
+            "tests/test_supply_chain_ui.py::test_app_js_declares_supply_chain_contract;"
+            "tests/test_supply_chain_ui.py::test_i18n_supply_chain_and_help_keys;"
+            "tests/test_supply_chain_ui.py::test_supply_chain_ui_node_harness"
+        ),
+    },
+    {
+        "story_id": "DNA-029",
+        "epic": "出力",
+        "feature": "サプライチェーン HTML（型付き・API・CLI）",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "型付きレポート・HTTP エクスポート・CLI --out-html でサプライチェーン flagged を載せ、証拠の script をエスケープしたい",
+        "precondition": "危険 Jinja 付き合成 GGUF と空 supply_chain リストを用意できる",
+        "steps": (
+            "1. analyze_path 結果と SupplyChainCheck を model_copy し render_analysis_html で flagged・XSS エスケープを確認する "
+            "2. compare_models 後に render_compare_html と POST /api/export/html（analyze・compare）で HTML を得る "
+            "3. model-genome --analyze --out-html で CLI HTML に Supply-chain static safety と flagged があることを確認する "
+            "4. supply_chain=[] の InspectionJobResult で render_analysis_html し unavailable が 9 行分以上であることを確認する"
+        ),
+        "expected_behavior": (
+            "型付き HTML に Supply-chain static safety・flagged・生 <script> なし・&lt;script&gt; エスケープ。"
+            "API export は HTTP 200 で html キーに同内容。"
+            "compare HTML／export に user-selected reference。"
+            "空リスト時は unavailable が 9 行分以上"
+        ),
+        "apis": "POST /api/export/html",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_supply_chain_ui.py::test_export_html_from_typed_reports_and_api;"
+            "tests/test_supply_chain_ui.py::test_cli_analyze_html_preserves_supply_chain_flags;"
+            "tests/test_supply_chain_ui.py::test_empty_supply_chain_list_renders_nine_unavailable"
+        ),
     },
 ]

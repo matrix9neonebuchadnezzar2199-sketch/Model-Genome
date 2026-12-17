@@ -151,6 +151,35 @@ class SecurityFindingItem(BaseModel):
     target_block_id: str = "blocks"  # embed | ple | blocks | norm | head
 
 
+class SupplyChainCheckId(str, Enum):
+    metadata = "metadata"
+    jinja = "jinja"
+    hidden = "hidden"
+    system = "system"
+    download_exec = "download_exec"
+    forced_tool = "forced_tool"
+    agent = "agent"
+    modelfile = "modelfile"
+    baseline = "baseline"
+
+
+class SupplyChainStatus(str, Enum):
+    clear = "clear"
+    flagged = "flagged"
+    partial = "partial"
+    unavailable = "unavailable"
+    error = "error"
+    not_applicable = "not_applicable"
+    changed = "changed"
+    match = "match"
+
+
+class SupplyChainCheck(BaseModel):
+    id: SupplyChainCheckId
+    status: SupplyChainStatus
+    evidence: list[str] = Field(default_factory=list, max_length=8)
+
+
 class SecurityInspectionReport(BaseModel):
     uncensored_status: str = "clean"
     added_layers_status: str = "clean"
@@ -204,6 +233,7 @@ class InspectionJobResult(BaseModel):
     security_inspection: SecurityInspectionReport = Field(default_factory=SecurityInspectionReport)
     theta: ThetaPanel | None = None
     file_guard: dict[str, Any] = Field(default_factory=dict)
+    supply_chain: list[SupplyChainCheck] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -246,4 +276,5 @@ class ModelCompareResult(BaseModel):
     output_altering_changes: list[str] = Field(default_factory=list)
     layer_diffs: list[LayerDeltaItem] = Field(default_factory=list)
     modified_sample: list[CompareTensorDiff] = Field(default_factory=list)
+    supply_chain: list[SupplyChainCheck] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)

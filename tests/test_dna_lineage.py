@@ -55,7 +55,7 @@ def test_api_version_and_no_fixture_endpoint():
     client = TestClient(app)
     vr = client.get("/api/version")
     assert vr.status_code == 200
-    assert vr.json()["version"] == "1.2.5"
+    assert vr.json()["version"] == "1.3.0"
 
     removed = client.get("/api/fixture/qwen38fn?variant=orig")
     assert removed.status_code == 404

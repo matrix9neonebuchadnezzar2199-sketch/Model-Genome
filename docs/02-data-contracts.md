@@ -195,3 +195,33 @@
 - `cancelling`（v1.1.2）: キャンセル要求後、ワーカースレッドが抜けるまで。同時実行枠を占有し、この間の新規 Stage 2 は HTTP 409。
 - `error`（v1.1.2）: `"{例外型名}: {メッセージ}"`。メッセージが空でも型名は入る（例: `"MemoryError"`）。
 - `bytes_processed`（v1.1.2）: Stage 2 単体解析は 4 MiB チャンクごとに更新。
+
+---
+
+## 7. `SupplyChainCheck`（v1.3.0・Phase 13）
+
+`InspectionJobResult.supply_chain` と `ModelCompareResult.supply_chain` は **常に 9 要素**（列挙順は `SupplyChainCheckId` と同一）。欠損・旧ペイロードは UI / HTML が 9 行 `unavailable` で補完するが、API 正本は常に 9 件を返す。
+
+```json
+{
+  "id": "jinja",
+  "status": "flagged",
+  "evidence": [
+    "gguf:tokenizer.chat_template rule=import_os L1"
+  ]
+}
+```
+
+| フィールド | 型 | 制約 |
+|---|---|---|
+| `id` | string | `metadata` \| `jinja` \| `hidden` \| `system` \| `download_exec` \| `forced_tool` \| `agent` \| `modelfile` \| `baseline` |
+| `status` | string | `clear` \| `flagged` \| `partial` \| `unavailable` \| `error` \| `not_applicable` \| `changed` \| `match` |
+| `evidence` | string[] | 最大 8 件。検出時はソース断片・行番号・ルール名。**生チャットテンプレ全文・実行可能ペイロードを載せない** |
+
+**意味の固定**:
+
+- 単独解析（`POST /api/analyze`）: `baseline.status` は **`unavailable`**（テンプレ照合は比較 API のみ）。
+- 比較（`POST /api/compare`）: 行 1〜8 は **path_b** 側の `inspect_supply_chain` 相当。`baseline` は path_a と path_b のテンプレ SHA-256 照合（`match` / `changed` / …）。Modelfile は baseline 行に含めない。
+- `security_inspection`（5 カテゴリ）とは独立。`axes.security_assessment == "template_anomaly"` 時、バックエンドは `supply_chain` の `jinja` / `hidden` を追加で昇格しうる（`reconcile_with_security`）。
+
+Phase 13 の受入・ゲート・未検証範囲: [`PHASE-13-supply-chain.md`](PHASE-13-supply-chain.md)。

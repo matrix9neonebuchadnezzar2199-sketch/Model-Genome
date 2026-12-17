@@ -24,6 +24,11 @@ jobs:
       - name: Capability probes
         run: python TEST.py
       - name: Frontend syntax
-        run: node --check web/i18n.js web/schematic.js web/app.js
+        run: |
+          node --check web/i18n.js
+          node --check web/schematic.js
+          node --check web/app.js
       - name: Job poll harness
         run: node tests/js/poll_job_harness.js
+      - name: Supply chain UI harness
+        run: node tests/js/supply_chain_harness.js

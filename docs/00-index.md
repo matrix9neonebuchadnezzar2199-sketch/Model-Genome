@@ -25,6 +25,7 @@
 | Phase 10 | [PHASE-10-export-and-history.md](./PHASE-10-export-and-history.md) | 完了 (v1.0) | HTML/JSON 出力・履歴 |
 | Phase 11 | [PHASE-11-v1-release.md](./PHASE-11-v1-release.md) | 完了 (**v1.0.0**) | QA・EXE・文書同期 |
 | Phase 12 | [PHASE-12-model-genome-ui.md](./PHASE-12-model-genome-ui.md) | 完了 (**v1.1.0**) | リブランド・構成図・i18n・コントラスト |
+| Phase 13 | [PHASE-13-supply-chain.md](./PHASE-13-supply-chain.md) | 進行中 (**v1.3.0**・検証待ち) | Architect レビュー / Composer 実装 — 9 項目サプライチェーン監査・`supply_chain` API |
 
 ## 設計ボード・QA・履歴
 

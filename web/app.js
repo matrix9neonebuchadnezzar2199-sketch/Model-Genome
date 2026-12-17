@@ -73,7 +73,143 @@ const STATUS_LABEL = {
   unverified: "未検証",
 };
 
-const PILL_CLASS = ["detected", "warning", "clean", "not_applicable", "modified", "matched", "unverified"];
+const PILL_CLASS = [
+  "detected",
+  "warning",
+  "clean",
+  "not_applicable",
+  "modified",
+  "matched",
+  "unverified",
+  "clear",
+  "flagged",
+  "partial",
+  "unavailable",
+  "error",
+  "changed",
+  "match",
+];
+
+// === supply-chain-ui (tests/js/supply_chain_harness.js) ===
+const SUPPLY_CHAIN_IDS = [
+  "metadata",
+  "jinja",
+  "hidden",
+  "system",
+  "download_exec",
+  "forced_tool",
+  "agent",
+  "modelfile",
+  "baseline",
+];
+
+const SUPPLY_CHAIN_REVIEW_STATUSES = ["flagged", "partial", "error", "changed"];
+
+function normalizeSupplyChainRows(raw) {
+  const byId = new Map();
+  (Array.isArray(raw) ? raw : []).forEach((row) => {
+    if (!row || typeof row.id !== "string" || !SUPPLY_CHAIN_IDS.includes(row.id)) return;
+    const evidence = Array.isArray(row.evidence) ? row.evidence.map((item) => String(item ?? "")) : [];
+    const status = typeof row.status === "string" && row.status ? row.status : "unavailable";
+    byId.set(row.id, { id: row.id, status, evidence });
+  });
+  return SUPPLY_CHAIN_IDS.map((id) => byId.get(id) || { id, status: "unavailable", evidence: [] });
+}
+
+function supplyChainReviewCount(rows) {
+  return rows.filter((row) => SUPPLY_CHAIN_REVIEW_STATUSES.includes(row.status)).length;
+}
+
+function supplyChainIsIncomplete(rows) {
+  return rows.some((row) => row.status === "unavailable" || row.status === "partial" || row.status === "error");
+}
+
+function supplyChainNeedsReview(rows) {
+  return supplyChainReviewCount(rows) > 0;
+}
+
+function supplyChainSummaryText(rows, hasSource) {
+  if (!hasSource) return t("supplyChain.summaryEmpty");
+  const review = supplyChainReviewCount(rows);
+  if (review) return t("supplyChain.summaryReview", { n: review });
+  if (supplyChainIsIncomplete(rows)) return t("supplyChain.headlineIncomplete");
+  return t("supplyChain.summaryClear");
+}
+
+function supplyChainEvidenceHtml(evidence) {
+  const items = (evidence || []).map((item) => String(item ?? "").trim()).filter(Boolean);
+  if (!items.length) return `<span class="muted">—</span>`;
+  return `<ul class="supply-chain-evidence">${items.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`;
+}
+
+function supplyChainRowLabel(id) {
+  const key = `supplyChain.id.${id}`;
+  const label = t(key);
+  return label !== key ? label : id;
+}
+
+function renderSupplyChainTable(rows, mode, options) {
+  const opts = options || {};
+  const caption =
+    opts.empty && mode === "single"
+      ? `<caption class="sr-only">${escHtml(t("supplyChain.tableCaption"))}</caption>`
+      : `<caption class="supply-chain-caption">${escHtml(
+          mode === "compare" ? t("supplyChain.hintCompare") : t("supplyChain.hintSingle"),
+        )}</caption>`;
+  const body = rows
+    .map((row) => {
+      const hint =
+        row.id === "baseline" && mode === "single"
+          ? `<div class="supply-chain-row-hint muted small">${escHtml(t("supplyChain.baselineHint"))}</div>`
+          : "";
+      return `<tr>
+        <th scope="row">${escHtml(supplyChainRowLabel(row.id))}${hint}</th>
+        <td><span class="sec-pill ${pillClass(row.status)}">${escHtml(statusLabel(row.status))}</span></td>
+        <td>${supplyChainEvidenceHtml(row.evidence)}</td>
+      </tr>`;
+    })
+    .join("");
+  const emptyNote =
+    opts.empty && mode === "single"
+      ? `<p class="muted supply-chain-empty" role="status">${escHtml(t("supplyChain.empty"))}</p>`
+      : "";
+  return `${emptyNote}<table class="dna-table supply-chain-table" aria-describedby="${mode === "compare" ? "supply-chain-compare-title" : "supply-chain-security-title"}">
+    ${caption}
+    <thead><tr>
+      <th scope="col">${escHtml(t("supplyChain.col.check"))}</th>
+      <th scope="col">${escHtml(t("supplyChain.col.status"))}</th>
+      <th scope="col">${escHtml(t("supplyChain.col.evidence"))}</th>
+    </tr></thead>
+    <tbody>${body}</tbody>
+  </table>`;
+}
+
+function renderSupplyChainSecurityPanel() {
+  const card = $("supply-chain-security-card");
+  const hasReport = Boolean(lastReport);
+  const rows = normalizeSupplyChainRows(hasReport ? lastReport.supply_chain : null);
+  const summary = $("supply-chain-security-summary");
+  if (summary) summary.textContent = supplyChainSummaryText(rows, hasReport);
+  const hint = $("supply-chain-security-hint");
+  if (hint) hint.textContent = t("supplyChain.hintSingle");
+  if (card) card.setAttribute("aria-busy", requestBusy && hasReport ? "true" : "false");
+  const host = $("supply-chain-security-host");
+  if (!host) return;
+  host.innerHTML = renderSupplyChainTable(rows, "single", { empty: !hasReport });
+}
+
+function renderSupplyChainCompareBlock(result) {
+  const rows = normalizeSupplyChainRows(result?.supply_chain);
+  return `<section class="card supply-chain-card supply-chain-compare" aria-labelledby="supply-chain-compare-title">
+      <div class="card-row">
+        <h3 id="supply-chain-compare-title">${escHtml(t("supplyChain.title"))}</h3>
+        <span class="muted">${escHtml(supplyChainSummaryText(rows, true))}</span>
+      </div>
+      <p class="muted supply-chain-hint">${escHtml(t("supplyChain.hintCompare"))}</p>
+      <div class="table-wrap">${renderSupplyChainTable(rows, "compare", { empty: false })}</div>
+    </section>`;
+}
+// === end supply-chain-ui ===
 
 const SEC_MINI = [
   ["sec.uncensored", "uncensored_status"],
@@ -117,6 +253,7 @@ let lastReport = null;
 let activeJobId = null;
 let jobPollTimer = null;
 let lastCompareResult = null;
+let comparePending = false;
 let diagnoseReport = null;
 let diagnoseState = "loading";
 let activeView = 0;
@@ -788,20 +925,41 @@ function securityCard(cat, sec) {
     </article>`;
 }
 
-function renderSecurityCards(sec) {
-  $("security-findings-host").innerHTML = SEC_CATS.map((cat) => securityCard(cat, sec)).join("");
+function renderSecurityHeadline(sec, supplyRows) {
+  const headline = $("security-headline");
+  headline.classList.remove("ok-text", "warn-text", "danger-text");
   if (!lastReport) {
-    $("security-headline").textContent = t("overview.unanalyzed");
+    headline.textContent = t("overview.unanalyzed");
     return;
   }
   const alerts = alertCount(sec);
-  $("security-headline").textContent = alerts ? t("security.review", { n: alerts }) : t("security.none");
+  const scAlerts = supplyChainReviewCount(supplyRows);
+  const total = alerts + scAlerts;
+  if (total > 0) {
+    headline.textContent = t("security.review", { n: total });
+    headline.classList.add("danger-text");
+    return;
+  }
+  if (supplyChainIsIncomplete(supplyRows)) {
+    headline.textContent = t("supplyChain.headlineIncomplete");
+    headline.classList.add("warn-text");
+    return;
+  }
+  headline.textContent = t("security.none");
+  headline.classList.add("ok-text");
+}
+
+function renderSecurityCards(sec, supplyRows) {
+  $("security-findings-host").innerHTML = SEC_CATS.map((cat) => securityCard(cat, sec)).join("");
+  renderSecurityHeadline(sec, supplyRows || normalizeSupplyChainRows(lastReport?.supply_chain));
 }
 
 function renderSecurity() {
   const sec = lastReport?.security_inspection;
+  const supplyRows = normalizeSupplyChainRows(lastReport?.supply_chain);
+  renderSupplyChainSecurityPanel();
   renderSecurityMini(sec);
-  renderSecurityCards(sec);
+  renderSecurityCards(sec, supplyRows);
 }
 
 function expertKey(cell) {
@@ -1074,8 +1232,25 @@ function monoList(items, emptyLabel) {
   return `<ul>${list.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`;
 }
 
-function renderCompare(result) {
+function compareResultBanners(meta) {
+  const options = meta || {};
+  const parts = [];
+  if (options.pending) {
+    const key = options.labelPrevious ? "compare.pendingWithPrevious" : "compare.pendingEmpty";
+    parts.push(`<p class="notice compare-pending-banner" role="status">${escHtml(t(key))}</p>`);
+  }
+  if (options.labelPrevious && !options.pending) {
+    parts.push(`<p class="muted compare-stale-banner" role="note">${escHtml(t("compare.previousResult"))}</p>`);
+  }
+  if (options.errorMessage) {
+    parts.push(`<p class="status error" role="alert">${escHtml(options.errorMessage)}</p>`);
+  }
+  return parts.join("");
+}
+
+function renderCompare(result, meta) {
   viewGeneration.compare += 1;
+  const supplyBlock = renderSupplyChainCompareBlock(result);
   const sample = (result.modified_sample || []).slice(0, 20).map((row) => `<tr>
       <td class="mono">${escHtml(row.name)}</td>
       <td class="mono">${escHtml(row.hash_a)}</td>
@@ -1085,7 +1260,7 @@ function renderCompare(result) {
       <td>${escHtml(row.role)}</td>
     </tr>`).join("");
   const notes = (result.notes || []).map((note) => `<li>${escHtml(note)}</li>`).join("");
-  $("compare-result").innerHTML = `<p><strong>${escHtml(
+  $("compare-result").innerHTML = `${compareResultBanners(meta)}${supplyBlock}<p><strong>${escHtml(
     t("compare.summary", {
       pct: ntext(result.similarity_pct, 1),
       common: ntext(result.common_tensors),
@@ -1378,6 +1553,8 @@ function finishDeepCompare(result, startedGeneration, pathA, pathB) {
     return;
   }
   $("status").textContent = t("job.stage2CmpDone", { pct: ntext(result.similarity_pct, 1) });
+  comparePending = false;
+  lastCompareResult = result;
   renderCompare(result);
 }
 
@@ -1872,6 +2049,12 @@ async function runCompare() {
   setBusy(true);
   $("status").classList.remove("error");
   $("status").textContent = t("compare.running");
+  comparePending = true;
+  if (lastCompareResult) {
+    renderCompare(lastCompareResult, { labelPrevious: true, pending: true });
+  } else {
+    $("compare-result").innerHTML = compareResultBanners({ pending: true });
+  }
   showWorkLine(1, null, t("job.stage1Work"));
   const stage2 = launchDeepCompare(pathA, pathB);
   try {
@@ -1882,11 +2065,17 @@ async function runCompare() {
     });
     const body = await readBody(res);
     if (!res.ok) {
+      comparePending = false;
       const message = errorDetail(body, res.statusText);
       $("status").textContent = message;
       $("status").classList.add("error");
-      $("compare-result").innerHTML = `<p class="status error">${escHtml(message)}</p>`;
+      if (lastCompareResult) {
+        renderCompare(lastCompareResult, { labelPrevious: true, errorMessage: message });
+      } else {
+        $("compare-result").innerHTML = compareResultBanners({ errorMessage: message });
+      }
     } else {
+      comparePending = false;
       showWorkLine(1, 100, t("job.stage1Work"));
       $("status").textContent = t("compare.done", { pct: ntext(body.similarity_pct, 1) });
       lastReport = null;
@@ -1898,16 +2087,24 @@ async function runCompare() {
       toast(t("compare.doneToast"));
     }
   } catch (err) {
+    comparePending = false;
     $("status").textContent = t("compare.reqError");
     $("status").classList.add("error");
+    if (lastCompareResult) {
+      renderCompare(lastCompareResult, { labelPrevious: true, errorMessage: t("compare.reqError") });
+    }
   } finally {
     setBusy(false);
   }
   try {
     await stage2;
   } catch (err) {
+    comparePending = false;
     $("status").textContent = t("job.stage2CmpError");
     $("status").classList.add("error");
+    if (lastCompareResult) {
+      renderCompare(lastCompareResult, { labelPrevious: true, errorMessage: t("job.stage2CmpError") });
+    }
   }
 }
 
@@ -2330,6 +2527,7 @@ function refreshI18nUi() {
   renderSecurityMini(lastReport?.security_inspection);
   renderMeta();
   renderAnalysisStage(lastReport);
+  if (lastCompareResult) renderCompare(lastCompareResult);
   if (thetaSettingsCache) renderThetaSettings();
   loadHistoryList();
 }

@@ -11,7 +11,7 @@
 
 <!-- Badges Row 1: Version & Core Stack -->
 <p>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.2.5-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.2.5" /></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Version-v1.3.0-00d4ff?style=for-the-badge&labelColor=0f172a" alt="Version v1.3.0" /></a>
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776ab?style=for-the-badge&logo=python&logoColor=white&labelColor=0f172a" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/FastAPI-WebView2%20EXE-009688?style=for-the-badge&logo=fastapi&logoColor=white&labelColor=0f172a" alt="FastAPI & WebView2 EXE" />
   <img src="https://img.shields.io/badge/Execution-Zero--Execution%20Static-34d399?style=for-the-badge&labelColor=0f172a" alt="Zero-Execution Static" />
@@ -21,7 +21,7 @@
 <p>
   <img src="https://img.shields.io/badge/Engine-Tier%201%20Static%20%2B%20Tier%202%20Theta%20128D-8b5cf6?style=for-the-badge&labelColor=0f172a" alt="Tier 1 + Tier 2 Theta 128D" />
   <img src="https://img.shields.io/badge/Pipeline-Stage%200%2B1%20%2F%20Stage%202%20Async-fbbf24?style=for-the-badge&labelColor=0f172a" alt="Stage 0+1 / Stage 2" />
-  <img src="https://img.shields.io/badge/QA-pytest%20178%20%7C%20PROBE%2028%2F28-34d399?style=for-the-badge&labelColor=0f172a" alt="QA Passing" />
+  <img src="https://img.shields.io/badge/QA-pytest%20%7C%20PROBE%20%7C%20CI-34d399?style=for-the-badge&labelColor=0f172a" alt="QA: pytest, PROBE, CI" />
 </p>
 
 <p>
@@ -58,7 +58,7 @@
 | 4 | [ツールの仕組み（アーキテクチャ）](#architecture) | Mermaid 構成図・Stage 0/1/2・非実行ガード・Theta 実用化設計・3 ペイン 7 ビュー UI |
 | 5 | [使い方（Quickstart & Usage）](#usage) | Python 起動・単独 WebView2 EXE・CLI・Theta 導入手順・安全な終了方法 |
 | 6 | [環境変数・REST API リファレンス](#api-and-config) | 環境変数と全 25 エンドポイント仕様 |
-| 7 | [検証・品質保証（QA）](#verification) | `pytest` (178) / `PROBE-01〜28` / All_Status (26) / JS ハーネス |
+| 7 | [検証・品質保証（QA）](#verification) | `pytest` / `TEST.py`（PROBE）/ All_Status（DNA-001〜029）/ CI 同等の `node --check`・2 ハーネス |
 | 8 | [プロジェクト構成 & ドキュメント索引](#repo-layout) | ディレクトリツリー・設計書・開発日記への導線 |
 | 9 | [本家 Theta リンク・参考文献・謝辞](#theta-references) | Weight Space Labs 公式リンク・モデル・データセット・関連論文・BibTeX |
 | 10 | [制約・セキュリティポリシー・バージョン管理](#policy) | 静的推定の限界・運用制約・バージョン正本 |
@@ -70,7 +70,7 @@
 <a id="overview"></a>
 ## 1. 概要
 
-**Model-Genome** は、ローカルに配布された LLM 重みファイル（`GGUF` / `safetensors` / `LoRA`、および `.pt`・`.bin` の pickle 静的監査）を **一度も推論実行せず** にフォレンジック検査し、**「出自・系統（DNA）」「安全性（無検閲・追加層・出力改変・危険ペイロード）」「MoE エキスパート構成」「2 モデル間差分」** を根拠付きで可視化するデスクトップ／CLI 解析ツールです。
+**LLM の重み・メタデータ・設定ファイルを包括的に検査する、AI サプライチェーンセキュリティツール** — **Model-Genome** は、ローカルに配布された LLM 重み（`GGUF` / `safetensors` / `LoRA`、および `.pt`・`.bin` の pickle 静的監査）と、同ディレクトリの `tokenizer_config.json`・Ollama `Modelfile` 等を **一度も推論実行せず** にフォレンジック検査し、**「出自・系統（DNA）」「重み・構造セキュリティ（5 カテゴリ）」「サプライチェーン監査（9 項目）」「MoE エキスパート構成」「2 モデル間差分」** を根拠付きで可視化するデスクトップ／CLI 解析ツールです。
 
 <table>
   <tr>
@@ -82,10 +82,11 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🛡 5 カテゴリ独立セキュリティ検査</h3>
+      <h3>🛡 5 カテゴリ重み検査 ＋ 9 項目サプライチェーン</h3>
       <ul>
-        <li>単一の「危険度％」に丸めず、<strong>無検閲（Abliteration）・追加層・追加パッチ・出力改変層・非実行ガード</strong> を独立評価</li>
-        <li><code>pickletools</code> オペコード監査、Jinja <code>chat_template</code> AST 検査、破損 <code>.gguf.part</code> オフセット異常検知、<code>dflash2</code> 草案モジュール識別</li>
+        <li><strong>5 カテゴリ（重み・構造）</strong>: 単一の「危険度％」に丸めず、<strong>無検閲（Abliteration）・追加層・追加パッチ・出力改変層・非実行ガード</strong> を独立評価</li>
+        <li><strong>9 項目（設定・テンプレート）</strong>: メタデータ・チャットテンプレート・同梱 <code>Modelfile</code> を静的に見る（詳細は <a href="#supply-chain-nine">下記</a>）。結果は <code>supply_chain</code> 各行に <code>evidence</code> 付き</li>
+        <li>同フォルダの <code>tokenizer_config.json</code> / <code>Modelfile</code> は 1 ファイル <strong>256 KiB 上限</strong>・再帰なし。読めない場合は <code>not_scanned</code> / <code>partial</code></li>
       </ul>
     </td>
   </tr>
@@ -115,6 +116,27 @@
 | **`.safetensors`**（本体・LoRA・Draft） | ✅ フル対応 | ✅ Stage 1 / 2 | ✅ **Stage 2 対応** | ヘッダ境界・重複オフセット・EOF 超過検証、<code>dflash2</code> 草案識別 |
 | **`.pt` / `.bin` / `.pth` / `.ckpt`** | 🛡 Pickle 静的監査 | — | — | `pickletools` による静的監査のみ（デシリアライズ厳禁）。`GLOBAL` / `INST` / `STACK_GLOBAL` / `EXT*` を PyTorch・NumPy 標準型の許可リストで照合し、`STOP` 後の連結 pickle・protocol 0/1・ZIP 内 `*.pkl` まで走査 |
 | **破損 `.gguf.part`** | 🚨 異常検知 | — | — | `structure_anomaly` 判定時に DNA 誤フォールバックを自動中止 |
+
+<a id="supply-chain-nine"></a>
+### AI サプライチェーン検査 — 9 項目の見方
+
+**どこに出るか**: 左サイドバーのサマリと、中央 **4. セキュリティ検査** 内の **AI サプライチェーン検査** 表（`supply_chain`・5 カテゴリ重み検査の上）。単独解析・2 モデル比較の JSON / HTML 出力にも同じリストが載ります。
+
+**同フォルダ読取の注意**: 重みと同じディレクトリにある `tokenizer_config.json` や `Modelfile` を読むだけです。**そのファイルが本当にその重み用かは証明しません**（別モデル用の設定が置いてあるだけの可能性があります）。信頼できる組み合わせを検証するときは、**重みごとにフォルダを分ける**運用を推奨します。
+
+| # | 項目 | 単独解析で見る対象 | 2 モデル比較（A＝信頼する側、B＝疑う側） |
+|---:|---|---|---|
+| 1 | GGUF メタデータ（KV） | 選択した重み | **B** の重み・メタ |
+| 2 | `chat_template` の危険な Jinja 構文（正規表現のみ・実行しない） | GGUF 内テンプレ＋同フォルダ `tokenizer_config.json` | **B** 側のみ |
+| 3 | 以前の指示を無視させる隠し文言 | 同上 | **B** 側のみ |
+| 4 | 偽のシステム指示 | テンプレ・`Modelfile` の `SYSTEM` 等 | **B** 側のみ |
+| 5 | 外部ファイルの取得・実行を促す指示 | テンプレ・`Modelfile` 本文 | **B** 側のみ |
+| 6 | 強制 tool / function 呼び出しを促す記述 | テンプレ本文 | **B** 側のみ |
+| 7 | エージェント操作・権限昇格を示唆する文言 | テンプレ・`Modelfile` | **B** 側のみ |
+| 8 | 同フォルダの Ollama `Modelfile` | **B** の親ディレクトリ | **B** の親ディレクトリ |
+| 9 | テンプレート照合（A 対 B） | 比較時のみ（第 9 行は未照合） | テンプレートごとに SHA-256 を照合し、内容が異なる場合は差のある行番号を最大6件表示します。Modelfile は比較対象外です。 |
+
+公式ベンダーテンプレートとの自動照合は行いません。ヒューリスティックの手がかりであり、安全性や無検閲の保証ではありません。
 
 ---
 
@@ -182,7 +204,7 @@ flowchart TB
         FG["file_guard.py<br/>Read-only mmap + SHA-256 Before/After"]
         PS["pickle_scan.py<br/>pickletools Opcode Audit"]
         SS["safetensors_scan.py<br/>Header Bounds &amp; EOF Check"]
-        JS["jinja_scan.py<br/>chat_template AST Audit"]
+        JS["jinja_scan.py<br/>chat_template Regex Audit"]
     end
 
     subgraph Stage1["Stage 0 + Stage 1: Fast Static Engine (Sync / &lt;= 200 MB / 1–3s)"]
@@ -251,7 +273,7 @@ flowchart TB
   1. **概要** — **2D SVG SF 構成図**（5 ブロックパイプライン・`ROUTER / GATING`・`RESIDUAL STREAM`・6 ジャンル二重六角形 MoE マトリクス・エキスパート構成ドーナツ・クリック連動）・KPI 4 枚・DNA 鑑定サマリ＆組成バー・5 軸サマリ・ファイル不変ガード・Gate C1/C2/C3 診断
   2. **アーキテクチャ** — `embed` / `ple` / `blocks` / `norm` / `head` のブロックフロー（クリックで右ドロワー連動）
   3. **DNA 鑑定** — 近縁モデル Top-5 テーブル・照合根拠（exact hash / quant structure / draft）・DNA 組成バー・**ローカル基準指紋の登録（`--enroll` 相当）/ 削除**
-  4. **セキュリティ検査** — 無検閲・追加層・追加パッチ・出力改変層・非実行ガードの 5 カテゴリ詳細＆該当ブロックへ直接ジャンプ
+  4. **セキュリティ検査** — 5 カテゴリ重み検査の下に <code>supply_chain</code> 9 行（[見方](#supply-chain-nine)）・該当ブロックへジャンプ
   5. **エキスパート配置（MoE）** — 層切替・4 表示モード（ジャンル別 / 番号順 / 改変ヒート図 / 出力影響）・6 ジャンル絞り込み・個別詳細＆JSON コピー
   6. **レイヤー差分・比較** — 層別差分テーブル＋2 モデル静的比較フォーム（Stage 1 即時 / Stage 2 厳密比較）
   7. **無検閲・言語パッチ** — 拒否方向射影プロファイル＆語彙/LoRA/テンプレート証拠一覧
@@ -427,21 +449,26 @@ model-genome --enroll "D:\models\my-base.gguf" --name "my-org/base-q4" --deep
 <a id="verification"></a>
 ## 7. 検証・品質保証（QA）
 
-すべての変更は **ユニットテスト・能力プローブ・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス検証** の 4 層で検証されます。Push / PR では `.github/workflows/ci.yml` が同じ検査と `ruff check` を実行します。
+変更は **ユニットテスト・能力プローブ（`TEST.py`）・All_Status ユーザーストーリー・フロントエンド JS 構文＆ハーネス** で検証します。Push / PR では `.github/workflows/ci.yml` が同じ検査と `ruff check` を実行します。**README に固定の pytest 件数や「全件 PASS」は書かず、手元または CI のログを正とします。** 手元 All_Status は [`docs/user-stories/summary.md`](docs/user-stories/summary.md) を正とします。Phase 13 の受入ゲート・スコープ外（リモート CI・手動目視・公開出荷）は [`docs/PHASE-13-supply-chain.md`](docs/PHASE-13-supply-chain.md) を参照してください。
 
 ```powershell
-# 1. ユニット & API 統合テスト（178 tests）
+# 1. ユニット & API 統合テスト
 python -m pytest -q
 
-# 2. 能力プローブ（PROBE-01〜28: 非実行・原本不変・MoE・比較・EXE 橋渡し・Stage 2 ストリーム＆ログ・Q2_0 検証・未知量子化型の自律推論・Q8_0/Q4_0 の ggml ブロック配置・Pickle/ZIP バイパス阻止・分割 GGUF 統合・IQ4_NL・NaN 安全 JSON 等）
+# 2. 能力プローブ（非実行・原本不変・MoE・比較・EXE 橋渡し・Stage 2 等）
 python TEST.py
 
-# 3. All_Status ユーザーストーリー QA（DNA-001〜026）
+# 3. All_Status ユーザーストーリー QA（DNA-001〜029）
 python scripts/run-user-story-tests.py
 
-# 4. フロントエンド JS 構文 & ポーリングハーネス検証
-node --check web/i18n.js web/schematic.js web/app.js
+# 4. フロントエンド JS 構文（.github/workflows/ci.yml と同じくファイルごと）
+node --check web/i18n.js
+node --check web/schematic.js
+node --check web/app.js
+
+# 5. Node ハーネス
 node tests/js/poll_job_harness.js
+node tests/js/supply_chain_harness.js
 ```
 
 ---
@@ -471,10 +498,10 @@ Model-Genome/
 ├── web/                # 3 ペイン 7 ビュー SF Cyber UI (index.html / styles.css / app.js / schematic.js / i18n.js)
 ├── data/references/    # 基準構造指紋 (fingerprints.json) & 拒否方向辞書 (refusal_direction.json)
 ├── scripts/            # build_exe.py / launcher.py / user_story_catalog.py / run-user-story-tests.py
-├── tests/              # pytest スイート (178 tests)・JS ポーリングハーネス・合成 GGUF ビルダー
-├── docs/               # 設計書・Phase 00–12 計画書・ER 設計ボード・All_Status・開発日記
-├── TEST.py             # 能力プローブ (PROBE-01〜28)
-├── pyproject.toml      # 版番号・依存関係正本 (`v1.2.5`)
+├── tests/              # pytest・JS ポーリングハーネス・合成 GGUF ビルダー
+├── docs/               # 設計書・Phase 00–13 計画書・ER 設計ボード・All_Status・開発日記
+├── TEST.py             # 能力プローブ (PROBE)
+├── pyproject.toml      # 版番号・依存関係正本 (`v1.3.0`)
 ├── CHANGELOG.md        # Keep a Changelog 形式の履歴
 ├── README.md           # 日本語ドキュメント（本ページ）
 └── README.en.md        # English Documentation
@@ -491,6 +518,7 @@ Model-Genome/
 - 🧠 **Phase 07（Theta ランタイム接続・精度・EXE 橋渡し）**: [`docs/PHASE-07-runtime-and-precision.md`](docs/PHASE-07-runtime-and-precision.md)
 - 🔬 **Phase 08–11（量子化デコード・指紋登録・出力＆履歴・v1.0）**: [`PHASE-08`](docs/PHASE-08-dequant-and-probes.md) · [`PHASE-09`](docs/PHASE-09-reference-enrollment.md) · [`PHASE-10`](docs/PHASE-10-export-and-history.md) · [`PHASE-11`](docs/PHASE-11-v1-release.md)
 - 🛰 **Phase 12（Model-Genome UI・2D SVG SF 構成図・JP/EN）**: [`docs/PHASE-12-model-genome-ui.md`](docs/PHASE-12-model-genome-ui.md)
+- 🔗 **Phase 13（サプライチェーン 9 項目・`supply_chain`）**: [`docs/PHASE-13-supply-chain.md`](docs/PHASE-13-supply-chain.md)
 - ✅ **All_Status ユーザーストーリー QA**: [`docs/user-stories/README.md`](docs/user-stories/README.md)
 - 📝 **変更履歴**: [`CHANGELOG.md`](CHANGELOG.md)
 
@@ -542,9 +570,12 @@ Model-Genome/
 ## 10. 制約・セキュリティポリシー・バージョン管理
 
 > [!WARNING]
-> **静的推定の限界について**
+> **静的推定・ヒューリスティックの限界について**
 > - **MoE エキスパート配置** は重み・語彙親和性に基づく **静的推定** であり、実プロンプト入力時の推論発火率ではありません。
-> - **無検閲（Abliteration）・パッチ兆候** は構造的・幾何的根拠の提示を目的としており、実推論における完全な安全性や有害性の保証ではありません。
+> - **無検閲（Abliteration）・パッチ兆候** は構造的・幾何的根拠の提示を目的としており、「無検閲である／安全である」の **断定や保証ではありません**。
+> - **サプライチェーン 9 項目** はオフライン正規表現・文字列照合による **手がかり提示** です。マルウェア実体の検出、ネットワーク上の侵害証明、公式ベンダーテンプレートとの自動照合は行いません。**偽陽性・偽陰性があり得ます。**
+> - 同フォルダの `tokenizer_config.json` / `Modelfile` は **256 KiB 超は読まず**、重みとの対応関係も保証しません。
+> - 本ツールは **検体ダウンロード・有害リンクの配布・リモート IoC 解決** を行いません。
 > - **`.pt` / `.bin` 形式** はセキュリティ確保のため `pickletools` による静的オペコード監査のみを行い、テンソル内容のデシリアライズは一切実行しません。
 
 - **GGUF**: v2 と v3 を読む（テンソル数・KV 数はどちらも 64bit）。v1 は拒否する。
@@ -552,7 +583,7 @@ Model-Genome/
 - **ライセンス**: リポジトリ直下の [`LICENSE`](LICENSE)。権利は保持したままで、再配布の許諾は書いていない。
 - **ネットワーク境界**: 通常の解析経路は完全オフラインで動作します。外部通信はユーザーが「⚙ 設定」画面から明示的に Theta モデルをダウンロードした場合のみ発生します。
 - **リポジトリ除外方針**: PyInstaller 成果物（`dist/`, `build/`, `*.exe`）、Theta 重み本体（`models/theta-*`）、およびユーザー解析対象のモデル重み（`*.gguf`, `*.safetensors`, `*.parquet`）は `.gitignore` により管理対象外です。
-- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.2.5`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
+- **バージョン管理**: 版番号の正本は [`pyproject.toml`](pyproject.toml) の `[project].version`（現在 **`v1.3.0`**）であり、UI ヘッダー・CLI `--version`・`/api/version` はすべてここから単一参照します。
 
 ---
 

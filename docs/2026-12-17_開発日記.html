@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>2026-12-17 開発日記 - Model-Genome</title>
+<style>
+:root {
+  --gh-canvas: #0d1117;
+  --gh-canvas-subtle: #161b22;
+  --gh-canvas-inset: #010409;
+  --gh-border: #30363d;
+  --gh-border-muted: #21262d;
+  --gh-fg: #e6edf3;
+  --gh-fg-muted: #8b949e;
+  --gh-fg-subtle: #6e7681;
+  --gh-accent: #58a6ff;
+  --gh-accent-emphasis: #1f6feb;
+  --gh-success: #3fb950;
+  --gh-attention: #d29922;
+  --gh-danger: #f85149;
+  --gh-done-bg: rgba(35, 134, 54, 0.15);
+  --gh-code-bg: #161b22;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body.diary.diary-v2 {
+  margin: 0;
+  padding: 32px 16px 64px;
+  max-width: 1012px;
+  margin-inline: auto;
+  background: var(--gh-canvas);
+  color: var(--gh-fg);
+  font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.gh-repo-header { padding-bottom: 24px; margin-bottom: 24px; border-bottom: 1px solid var(--gh-border); }
+.gh-repo-header .eyebrow { font-size: 12px; color: var(--gh-fg-muted); margin: 0 0 8px; }
+.gh-repo-header h1 { margin: 0 0 8px; font-size: 24px; font-weight: 600; color: var(--gh-accent); }
+.gh-repo-header .subtitle { margin: 0 0 16px; color: var(--gh-fg-muted); font-size: 14px; }
+.gh-repo-header .header-labels { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-label { display: inline-block; padding: 0 10px; font-size: 12px; font-weight: 500; line-height: 22px; border-radius: 2em; border: 1px solid transparent; white-space: nowrap; }
+.gh-label-scope { background: rgba(136, 87, 255, 0.15); color: #a371f7; border-color: rgba(163, 113, 247, 0.4); }
+.gh-label-type { background: rgba(110, 118, 129, 0.2); color: var(--gh-fg-muted); border-color: var(--gh-border); }
+.gh-label-ok { background: rgba(63, 185, 80, 0.15); color: var(--gh-success); border-color: rgba(63, 185, 80, 0.4); }
+.gh-label-warn { background: rgba(210, 153, 34, 0.15); color: var(--gh-attention); border-color: rgba(210, 153, 34, 0.4); }
+.gh-toc { margin-bottom: 24px; border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; background: var(--gh-canvas-subtle); }
+.gh-toc-title { margin: 0; padding: 12px 16px; font-size: 14px; font-weight: 600; background: var(--gh-border-muted); border-bottom: 1px solid var(--gh-border); color: var(--gh-fg); }
+.gh-toc table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gh-toc th { text-align: left; padding: 8px 16px; color: var(--gh-fg-muted); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--gh-border); background: var(--gh-canvas-subtle); }
+.gh-toc td { padding: 10px 16px; border-bottom: 1px solid var(--gh-border-muted); vertical-align: middle; }
+.gh-toc tr:last-child td { border-bottom: none; }
+.gh-toc td:first-child { font-family: ui-monospace, Consolas, monospace; color: var(--gh-fg-muted); white-space: nowrap; }
+.gh-entry { margin: 24px 0; padding: 20px; border: 1px solid var(--gh-border); border-radius: 6px; background: var(--gh-canvas-subtle); }
+.gh-entry h2 { margin: 0 0 12px; padding-bottom: 8px; font-size: 20px; font-weight: 600; border-bottom: 1px solid var(--gh-border); color: var(--gh-fg); }
+.gh-entry-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; font-size: 12px; color: var(--gh-fg-muted); }
+.gh-entry h3 { margin: 20px 0 10px; font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gh-fg-muted); }
+.gh-entry h3:first-of-type { margin-top: 0; }
+.gh-entry p { margin: 8px 0; }
+.gh-entry p.lead { color: var(--gh-fg-muted); font-size: 15px; }
+.gh-table-wrap { border: 1px solid var(--gh-border); border-radius: 6px; overflow: hidden; margin: 12px 0; }
+.gh-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.gh-table th { text-align: left; padding: 8px 12px; background: var(--gh-border-muted); color: var(--gh-fg-muted); font-weight: 600; font-size: 12px; border-bottom: 1px solid var(--gh-border); }
+.gh-table td { padding: 8px 12px; border-bottom: 1px solid var(--gh-border-muted); vertical-align: top; }
+.gh-table tr:last-child td { border-bottom: none; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; padding: 16px; background: var(--gh-canvas-inset); border: 1px solid var(--gh-border); border-radius: 6px; }
+.flow-box { padding: 8px 14px; background: var(--gh-canvas-subtle); border: 1px solid var(--gh-border); border-radius: 6px; font-size: 13px; font-weight: 500; color: var(--gh-fg); }
+.flow-box.accent { border-color: var(--gh-accent-emphasis); color: var(--gh-accent); }
+.flow-box.done { border-color: var(--gh-success); background: var(--gh-done-bg); color: var(--gh-success); }
+.flow-arrow { color: var(--gh-fg-subtle); font-size: 16px; user-select: none; }
+.gh-callout { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--gh-border); border-left: 3px solid var(--gh-accent-emphasis); border-radius: 0 6px 6px 0; background: rgba(88, 166, 255, 0.06); font-size: 13px; }
+.gh-callout.warn { border-left-color: var(--gh-attention); background: rgba(210, 153, 34, 0.06); }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; padding: 2px 6px; background: var(--gh-code-bg); border: 1px solid var(--gh-border); border-radius: 4px; color: var(--gh-fg); }
+a { color: var(--gh-accent); text-decoration: none; }
+footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--gh-border); font-size: 12px; color: var(--gh-fg-subtle); text-align: center; }
+</style>
+</head>
+<body class="diary diary-v2">
+
+<header class="gh-repo-header">
+  <p class="eyebrow">Development Log / 2026-12-17</p>
+  <h1>Model-Genome</h1>
+  <p class="subtitle">v1.3.0 — Phase 13 サプライチェーン 9 項目（オフライン静的監査）Composer 実装マイルストーン</p>
+  <div class="header-labels">
+    <span class="gh-label gh-label-type">release</span>
+    <span class="gh-label gh-label-scope">v1.3.0</span>
+    <span class="gh-label gh-label-ok">local verified</span>
+  </div>
+</header>
+
+<section class="gh-toc">
+  <h2 class="gh-toc-title">Timeline</h2>
+  <table>
+    <thead>
+      <tr><th>時刻</th><th>概要</th><th>種別</th><th>Status</th><th>詳細</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>18:49</td>
+        <td>Phase 13: <code>supply_chain</code> 9 行をセキュリティ／比較に統合・有界サイドカー読取・日英ドキュメント・手元 QA（合成 GGUF で hidden 検出）</td>
+        <td><span class="gh-label gh-label-type">feat</span></td>
+        <td><span class="gh-label gh-label-warn">partial sign-off</span></td>
+        <td><a href="#entry-1849">#entry-1849</a></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<main>
+  <article class="gh-entry" id="entry-1849">
+    <h2>18:49 — Model-Genome v1.3.0（Phase 13 サプライチェーン静的検査）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">Phase 13</span>
+      <span class="gh-label gh-label-type">Composer 2.5 実装</span>
+      <span class="gh-label gh-label-ok">pytest 220 · TEST.py 28</span>
+    </div>
+
+    <h3>概要</h3>
+    <p class="lead">既存の 5 カテゴリ重み検査はそのままに、GGUF メタ・regex ベース Jinja・同梱 <code>tokenizer_config.json</code> / <code>Modelfile</code> を対象とする <strong>9 項目のオフライン <code>supply_chain</code> 監査</strong>をバックエンドと「4. セキュリティ検査」UI に載せた。比較経路の SC-9（baseline）は<strong>ユーザーが選ぶ参照モデル同士のテンプレート差分</strong>のみで、ベンダー公式テンプレートの取り込みや原本全文の <code>evidence</code> 埋め込みは行わない。版正本は <code>1.3.0</code>。</p>
+
+    <div class="flow">
+      <div class="flow-box accent">Architect: PHASE-13 計画・契約</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box accent">Composer: scan/supply_chain + UI 9 行表</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box accent">有界サイドカー読取・evidence 引用のみ</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box done">手元 pytest / TEST.py / harness / EXE スモーク</div>
+    </div>
+
+    <h3>変更一覧</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>領域</th><th>ファイル（代表）</th><th>要点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>スキャンコア</td>
+            <td><code>model_genome/scan/supply_chain.py</code>, <code>guard/jinja_scan.py</code>, <code>guard/sidecar_read.py</code></td>
+            <td>9 <code>check_id</code> の静的検査。親ディレクトリのみ探索。<code>read_bounded_text</code>（256 KiB 上限）と <code>tokenizer_config</code> サイズガード。<code>evidence</code> は行番号・ルール名・短い抜粋（最大 8 件）。ネットワーク・Jinja 実行・pickle ロードなし。</td>
+          </tr>
+          <tr>
+            <td>パイプライン</td>
+            <td><code>model_genome/scan/pipeline.py</code>, <code>compare.py</code>, <code>schema/report.py</code>, <code>report_export.py</code></td>
+            <td><code>POST /api/analyze</code>・比較 JSON / HTML に <code>supply_chain</code> 配列を透過。SC-9 は A/B テンプレ SHA / 行差分（ユーザー baseline 対 B）。5 カテゴリ <code>security_inspection</code> との責務分離を維持。</td>
+          </tr>
+          <tr>
+            <td>UI / i18n</td>
+            <td><code>web/app.js</code>, <code>web/i18n.js</code>, <code>web/index.html</code></td>
+            <td>セキュリティ画面に固定 9 行のサプライチェーン表（5 カテゴリカードの上）。比較結果でも同リスト。📖? ヘルプと JP/EN 文言を日英 README と同期。設定画面は従来どおり Theta 周辺に限定（本 Phase で設定項目の無制限追加はしない）。</td>
+          </tr>
+          <tr>
+            <td>テスト</td>
+            <td><code>tests/test_supply_chain.py</code>, <code>tests/test_supply_chain_ui.py</code>, <code>tests/js/supply_chain_harness.js</code></td>
+            <td>合成フィクスチャで 9 行形状・<code>hidden</code> 検出・baseline unavailable/changed・API 経路を検証。UI 向け Node harness（6 チェック）を追加。</td>
+          </tr>
+          <tr>
+            <td>資産</td>
+            <td><code>docs/PHASE-13-supply-chain.md</code>, <code>docs/02-data-contracts.md</code>, <code>README.md</code>, <code>README.en.md</code>, <code>CHANGELOG.md</code>, <code>pyproject.toml</code>, <code>docs/00-index.md</code></td>
+            <td>製品定義を AI サプライチェーンセキュリティツールとして日英で再定義。Phase 13 とデータ契約を追記。版 <code>1.3.0</code>。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>設計判断</h3>
+    <ul>
+      <li><strong>非実行境界の維持</strong>: テンプレは regex / 文字列ヒューリスティックのみ。URL は解決しない。マルウェア実体や live C2 を示す証拠データはリポジトリに置かない。</li>
+      <li><strong>evidence は引用のみ</strong>: 新規実装ではチャットテンプレートや Modelfile の<strong>原本全文</strong>をレポートやテスト期待値に埋め込まない（行・ルール・短い断片）。</li>
+      <li><strong>SC-9 baseline</strong>: 「公式照合」ではなく、比較ペアの A（ユーザー基準）対 B の差分。欠損・過大 JSON は <code>unavailable</code> / <code>partial</code> で成功に見せない。</li>
+      <li><strong>単一危険度％なし</strong>: 既存 5 カテゴリと 9 項目は独立リスト。README / ヘルプで false positive と「保証しない」を明記。</li>
+    </ul>
+
+    <h3>検証</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>項目</th><th>方法</th><th>結果</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>単体・回帰</td>
+            <td><code>python -m pytest -q</code></td>
+            <td><strong>220 passed</strong>, 3 skipped</td>
+          </tr>
+          <tr>
+            <td>統合プローブ</td>
+            <td><code>python TEST.py</code></td>
+            <td><strong>PROBE-01〜28 OK</strong></td>
+          </tr>
+          <tr>
+            <td>静的解析・構文</td>
+            <td><code>ruff check model_genome</code>, <code>node --check web/app.js web/i18n.js web/schematic.js</code></td>
+            <td>問題なし（手元）</td>
+          </tr>
+          <tr>
+            <td>JS harness</td>
+            <td><code>poll_job_harness.js</code> + <code>supply_chain_harness.js</code></td>
+            <td><strong>7 + 6</strong> チェック OK</td>
+          </tr>
+          <tr>
+            <td>配布物</td>
+            <td>wheel 同梱（<code>web/</code>・<code>data/references/</code>）確認、<code>dist/Model-Genome.exe</code> 再ビルド</td>
+            <td>版 <code>1.3.0</code>。起動スモークで合成 GGUF を解析し、<code>supply_chain</code> <strong>9 行</strong>のうち <code>hidden</code> が <strong>flagged</strong>（想定どおり）</td>
+          </tr>
+          <tr>
+            <td>All_Status ランナー</td>
+            <td><code>docs/user-stories/summary.md</code> 参照</td>
+            <td><strong>29 / 29 pass</strong>（<code>fail: 0</code>・2026-12-17T09:50:03Z・<code>DNA-029</code> 含む）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="gh-callout warn">
+      <strong>スコープ外（意図的に未実施）</strong>: 実マルウェア載せモデル・第三者配布モデルでの最終確認、ブラウザ目視の UI 回帰、リモート GitHub Actions CI の結果確認。
+    </div>
+
+    <h3>残課題</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>項目</th><th>状態</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>受入ゲート G6（Architect レビュー記録）・G7（マスター release sign-off）</td><td><span class="gh-label gh-label-warn">未</span> — <code>PHASE-13-supply-chain.md</code> のゲート表を統合後に更新</td></tr>
+          <tr><td>UI 目視・リモート CI</td><td>未確認（上記スコープ外）</td></tr>
+          <tr><td>実機 GGUF / 疑義のある配布物での運用検証</td><td>未実施（合成フィクスチャとユーザー参照のみ）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+</main>
+
+<footer class="gh-footer">
+  <p>Cursor Dev Diary · style v2 (GitHub) · 2026-12-17 · Model-Genome v1.3.0</p>
+</footer>
+</body>
+</html>
