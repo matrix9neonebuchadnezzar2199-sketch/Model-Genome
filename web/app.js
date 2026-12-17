@@ -84,6 +84,9 @@ const PILL_CLASS = [
   "clear",
   "flagged",
   "partial",
+  "complete",
+  "not_checked",
+  "not_compared",
   "unavailable",
   "error",
   "changed",
@@ -104,6 +107,10 @@ const SUPPLY_CHAIN_IDS = [
 ];
 
 const SUPPLY_CHAIN_REVIEW_STATUSES = ["flagged", "partial", "error", "changed"];
+
+const SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_URL = "gguf:metadata rule=metadata_url";
+const SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_KEY = "gguf:metadata rule=metadata_key";
+const SUPPLY_CHAIN_EVIDENCE_SAFETENSORS_METADATA_KEY = "safetensors:metadata rule=metadata_key";
 
 function normalizeSupplyChainRows(raw) {
   const byId = new Map();
@@ -136,10 +143,111 @@ function supplyChainSummaryText(rows, hasSource) {
   return t("supplyChain.summaryClear");
 }
 
+function supplyChainEvidenceFlags(evidence) {
+  let legacyMetadataRisk = false;
+  let ggufMetadataUrl = false;
+  let ggufMetadataKey = false;
+  let safetensorsMetadataKey = false;
+  (evidence || []).forEach((item) => {
+    const text = String(item ?? "").trim();
+    if (text === SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_URL) ggufMetadataUrl = true;
+    if (text === SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_KEY) ggufMetadataKey = true;
+    if (text === SUPPLY_CHAIN_EVIDENCE_SAFETENSORS_METADATA_KEY) safetensorsMetadataKey = true;
+    if (/\bmetadata_risk\b/.test(text)) legacyMetadataRisk = true;
+  });
+  return { legacyMetadataRisk, ggufMetadataUrl, ggufMetadataKey, safetensorsMetadataKey };
+}
+
+function supplyChainModelfileAbsent(evidence) {
+  return (evidence || []).some((item) => String(item).includes("Modelfile status=absent"));
+}
+
+function supplyChainRowEffectiveStatus(row, mode) {
+  if (row.id === "baseline" && mode === "single" && row.status === "unavailable") {
+    return "not_compared";
+  }
+  return row.status;
+}
+
+function supplyChainRowReasonText(row, mode) {
+  const status = supplyChainRowEffectiveStatus(row, mode);
+  const evidence = row.evidence || [];
+  if (row.id === "modelfile" && row.status === "not_applicable" && supplyChainModelfileAbsent(evidence)) {
+    return t("supplyChain.reason.modelfile.absent");
+  }
+  if (row.id === "metadata") {
+    const flags = supplyChainEvidenceFlags(evidence);
+    if (flags.legacyMetadataRisk) return t("supplyChain.legacyMetadataReason");
+    if (status === "flagged" || status === "partial") {
+      const parts = [];
+      if (flags.ggufMetadataUrl) parts.push(t("supplyChain.reason.metadataUrl"));
+      if (flags.ggufMetadataKey || flags.safetensorsMetadataKey) parts.push(t("supplyChain.reason.metadataKey"));
+      if (parts.length) return parts.join(" ");
+    }
+  }
+  const key = `supplyChain.reason.${row.id}.${status}`;
+  let text = t(key);
+  if (text === key) {
+    const generic = `supplyChain.reason._any.${status}`;
+    text = t(generic);
+    if (text === generic) text = "";
+  }
+  return text;
+}
+
+function supplyChainRowRemediationText(row, mode) {
+  const evidence = row.evidence || [];
+  if (row.id === "modelfile" && row.status === "not_applicable" && supplyChainModelfileAbsent(evidence)) {
+    return t("supplyChain.remediation.modelfile.absent");
+  }
+  if (row.id === "metadata" && supplyChainEvidenceFlags(evidence).legacyMetadataRisk) {
+    return t("supplyChain.remediation.reinspect");
+  }
+  const status = supplyChainRowEffectiveStatus(row, mode);
+  const key = `supplyChain.remediation.${row.id}.${status}`;
+  let text = t(key);
+  if (text === key) {
+    const generic = `supplyChain.remediation._any.${status}`;
+    text = t(generic);
+    if (text === generic) text = "";
+  }
+  return text;
+}
+
+function supplyChainJudgmentHtml(text, row) {
+  const trimmed = String(text ?? "").trim();
+  if (!trimmed) return `<span class="muted">—</span>`;
+  const tone =
+    row.status === "flagged" || row.status === "error"
+      ? "supply-chain-guidance-warn"
+      : row.status === "partial" || row.status === "changed"
+        ? "supply-chain-guidance-caution"
+        : "supply-chain-guidance-neutral";
+  return `<p class="supply-chain-guidance ${tone}">${escHtml(trimmed)}</p>`;
+}
+
+function renderSupplyChainIntro(rows, hasSource) {
+  if (!hasSource) {
+    return `<div class="supply-chain-intro notice" role="note"><p>${escHtml(t("supplyChain.introEmpty"))}</p></div>`;
+  }
+  let situation = "supplyChain.introClear";
+  if (supplyChainReviewCount(rows)) situation = "supplyChain.introReview";
+  else if (supplyChainIsIncomplete(rows)) situation = "supplyChain.introIncomplete";
+  return `<div class="supply-chain-intro notice" role="note">
+      <p>${escHtml(t("supplyChain.introLead"))}</p>
+      <p>${escHtml(t(situation))}</p>
+      <p class="muted small">${escHtml(t("supplyChain.introDisclaimer"))}</p>
+    </div>`;
+}
+
 function supplyChainEvidenceHtml(evidence) {
   const items = (evidence || []).map((item) => String(item ?? "").trim()).filter(Boolean);
   if (!items.length) return `<span class="muted">—</span>`;
-  return `<ul class="supply-chain-evidence">${items.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`;
+  const list = `<ul class="supply-chain-evidence">${items.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`;
+  return `<details class="supply-chain-evidence-fold">
+    <summary>${escHtml(t("supplyChain.evidenceSummary", { n: items.length }))}</summary>
+    ${list}
+  </details>`;
 }
 
 function supplyChainRowLabel(id) {
@@ -162,9 +270,12 @@ function renderSupplyChainTable(rows, mode, options) {
         row.id === "baseline" && mode === "single"
           ? `<div class="supply-chain-row-hint muted small">${escHtml(t("supplyChain.baselineHint"))}</div>`
           : "";
+      const displayStatus = supplyChainRowEffectiveStatus(row, mode);
       return `<tr>
         <th scope="row">${escHtml(supplyChainRowLabel(row.id))}${hint}</th>
-        <td><span class="sec-pill ${pillClass(row.status)}">${escHtml(statusLabel(row.status))}</span></td>
+        <td><span class="sec-pill ${pillClass(displayStatus)}">${escHtml(statusLabel(displayStatus))}</span></td>
+        <td>${supplyChainJudgmentHtml(supplyChainRowReasonText(row, mode), row)}</td>
+        <td>${supplyChainJudgmentHtml(supplyChainRowRemediationText(row, mode), row)}</td>
         <td>${supplyChainEvidenceHtml(row.evidence)}</td>
       </tr>`;
     })
@@ -178,6 +289,8 @@ function renderSupplyChainTable(rows, mode, options) {
     <thead><tr>
       <th scope="col">${escHtml(t("supplyChain.col.check"))}</th>
       <th scope="col">${escHtml(t("supplyChain.col.status"))}</th>
+      <th scope="col">${escHtml(t("supplyChain.col.reason"))}</th>
+      <th scope="col">${escHtml(t("supplyChain.col.remediation"))}</th>
       <th scope="col">${escHtml(t("supplyChain.col.evidence"))}</th>
     </tr></thead>
     <tbody>${body}</tbody>
@@ -195,7 +308,8 @@ function renderSupplyChainSecurityPanel() {
   if (card) card.setAttribute("aria-busy", requestBusy && hasReport ? "true" : "false");
   const host = $("supply-chain-security-host");
   if (!host) return;
-  host.innerHTML = renderSupplyChainTable(rows, "single", { empty: !hasReport });
+  host.innerHTML =
+    renderSupplyChainIntro(rows, hasReport) + renderSupplyChainTable(rows, "single", { empty: !hasReport });
 }
 
 function renderSupplyChainCompareBlock(result) {
@@ -206,10 +320,255 @@ function renderSupplyChainCompareBlock(result) {
         <span class="muted">${escHtml(supplyChainSummaryText(rows, true))}</span>
       </div>
       <p class="muted supply-chain-hint">${escHtml(t("supplyChain.hintCompare"))}</p>
-      <div class="table-wrap">${renderSupplyChainTable(rows, "compare", { empty: false })}</div>
+      <div class="table-wrap">${renderSupplyChainIntro(rows, true)}${renderSupplyChainTable(rows, "compare", { empty: false })}</div>
     </section>`;
 }
 // === end supply-chain-ui ===
+
+// === scope-ui (tests/js/scope_harness.js) ===
+const INSPECTION_SCOPE_AREA_ORDER = [
+  "file_format",
+  "pickle_zip",
+  "gguf_header",
+  "gguf_shards",
+  "safetensors_header",
+  "tensor_sample",
+  "security_five",
+  "jinja",
+  "jinja_ast",
+  "jinja_regex_fallback",
+  "sidecar",
+  "modelfile",
+  "tokenizer_config",
+  "supply_chain_nine",
+];
+
+function normalizeInspectionScopeRow(raw) {
+  if (!raw || typeof raw.area !== "string" || !raw.area) return null;
+  const reasons = Array.isArray(raw.reasons) ? raw.reasons.map((item) => String(item ?? "")).filter(Boolean) : [];
+  const state = typeof raw.state === "string" && raw.state ? raw.state : "not_checked";
+  const checked = Number.isFinite(Number(raw.checked)) ? Math.max(0, Number(raw.checked)) : 0;
+  let total = null;
+  if (raw.total != null && Number.isFinite(Number(raw.total))) {
+    total = Math.max(0, Number(raw.total));
+  }
+  const unit = typeof raw.unit === "string" ? raw.unit : "";
+  return { area: raw.area, state, checked, total, unit, reasons };
+}
+
+function normalizeInspectionScopeRows(raw, options) {
+  const opts = options || {};
+  const legacy = opts.fieldPresent === false;
+  const byArea = new Map();
+  (Array.isArray(raw) ? raw : []).forEach((row) => {
+    const norm = normalizeInspectionScopeRow(row);
+    if (norm) byArea.set(norm.area, norm);
+  });
+  const ordered = [];
+  INSPECTION_SCOPE_AREA_ORDER.forEach((area) => {
+    if (byArea.has(area)) {
+      ordered.push(byArea.get(area));
+      byArea.delete(area);
+    }
+  });
+  byArea.forEach((row) => ordered.push(row));
+  return { rows: ordered, legacy };
+}
+
+function inspectionScopeMetaFromReport(report) {
+  if (!report) {
+    return { rows: [], legacy: false, fieldPresent: false, hasSource: false };
+  }
+  const fieldPresent = Object.prototype.hasOwnProperty.call(report, "inspection_scope");
+  const bundle = normalizeInspectionScopeRows(report.inspection_scope, { fieldPresent });
+  return { ...bundle, fieldPresent, hasSource: true };
+}
+
+function inspectionScopeCoverageIncomplete(row) {
+  if (row.state === "not_applicable") return false;
+  if (row.total == null) return false;
+  return row.checked < row.total;
+}
+
+function inspectionScopeDisplayState(row) {
+  if (row.state === "not_applicable") return row.state;
+  if (row.state === "partial" || row.state === "not_checked") return row.state;
+  if (inspectionScopeCoverageIncomplete(row)) return "partial";
+  return row.state;
+}
+
+function inspectionScopeIsIncomplete(meta, rows) {
+  if (!meta?.hasSource) return false;
+  if (meta.legacy) return true;
+  if (meta.fieldPresent && !rows.length) return true;
+  return rows.some((row) => {
+    if (row.state === "not_applicable") return false;
+    if (row.state === "partial" || row.state === "not_checked") return true;
+    return inspectionScopeCoverageIncomplete(row);
+  });
+}
+
+function inspectionScopeAreaLabel(area) {
+  const key = `inspectionScope.area.${area}`;
+  const label = t(key);
+  return label !== key ? label : area;
+}
+
+function inspectionScopeBlindSpot(area) {
+  const key = `inspectionScope.blind.${area}`;
+  const text = t(key);
+  return text !== key ? text : "";
+}
+
+function inspectionScopeUnitLabel(unit) {
+  if (!unit) return "";
+  const key = `inspectionScope.unit.${unit}`;
+  const label = t(key);
+  return label !== key ? label : unit;
+}
+
+function formatInspectionScopeProgress(row) {
+  const unit = inspectionScopeUnitLabel(row.unit);
+  const unitSuffix = unit ? ` ${unit}` : "";
+  const checked = Number.isFinite(Number(row.checked)) ? Number(row.checked) : 0;
+  if (row.total == null) {
+    if (checked > 0) return `${itext(checked)}${unitSuffix}`;
+    return t("inspectionScope.progressUnknown");
+  }
+  return `${itext(checked)}/${itext(row.total)}${unitSuffix}`;
+}
+
+function inspectionScopeReasonsHtml(reasons) {
+  const items = (reasons || []).map((item) => String(item ?? "").trim()).filter(Boolean);
+  if (!items.length) return `<span class="muted">—</span>`;
+  return `<ul class="supply-chain-evidence">${items.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`;
+}
+
+function inspectionScopeSummaryText(meta, rows) {
+  if (!meta?.hasSource) return t("inspectionScope.summaryEmpty");
+  if (meta.legacy) return t("inspectionScope.summaryLegacy");
+  if (meta.fieldPresent && !rows.length) return t("inspectionScope.summaryEmptyRecorded");
+  if (inspectionScopeIsIncomplete(meta, rows)) return t("inspectionScope.summaryIncomplete");
+  return t("inspectionScope.summaryComplete");
+}
+
+function renderInspectionScopeTable(meta, rows) {
+  if (!meta?.hasSource) {
+    return `<p class="muted inspection-scope-empty" role="status">${escHtml(t("inspectionScope.empty"))}</p>`;
+  }
+  let banner = "";
+  if (meta.legacy) {
+    banner = `<p class="notice inspection-scope-legacy" role="note">${escHtml(t("inspectionScope.legacyBanner"))}</p>`;
+  } else if (meta.fieldPresent && !rows.length) {
+    banner = `<p class="notice inspection-scope-empty-recorded" role="note">${escHtml(t("inspectionScope.emptyRecordedBanner"))}</p>`;
+  }
+  const body = rows
+    .map((row) => {
+      const blind = inspectionScopeBlindSpot(row.area);
+      const blindCell = blind
+        ? `<span class="inspection-scope-blind">${escHtml(blind)}</span>`
+        : `<span class="muted">—</span>`;
+      return `<tr>
+        <th scope="row">${escHtml(inspectionScopeAreaLabel(row.area))}</th>
+        <td><span class="sec-pill ${pillClass(inspectionScopeDisplayState(row))}">${escHtml(statusLabel(inspectionScopeDisplayState(row)))}</span></td>
+        <td class="mono">${escHtml(formatInspectionScopeProgress(row))}</td>
+        <td>${inspectionScopeReasonsHtml(row.reasons)}</td>
+        <td>${blindCell}</td>
+      </tr>`;
+    })
+    .join("");
+  const table = rows.length
+    ? `<table class="dna-table inspection-scope-table" aria-describedby="inspection-scope-security-title">
+      <caption class="sr-only">${escHtml(t("inspectionScope.tableCaption"))}</caption>
+      <thead><tr>
+        <th scope="col">${escHtml(t("inspectionScope.col.area"))}</th>
+        <th scope="col">${escHtml(t("inspectionScope.col.state"))}</th>
+        <th scope="col">${escHtml(t("inspectionScope.col.progress"))}</th>
+        <th scope="col">${escHtml(t("inspectionScope.col.reasons"))}</th>
+        <th scope="col">${escHtml(t("inspectionScope.col.blind"))}</th>
+      </tr></thead>
+      <tbody>${body}</tbody>
+    </table>`
+  : "";
+  return `${banner}${table}`;
+}
+
+function renderInspectionScopeSecurityPanel() {
+  const metaBundle = inspectionScopeMetaFromReport(lastReport);
+  const summary = $("inspection-scope-security-summary");
+  if (summary) summary.textContent = inspectionScopeSummaryText(metaBundle, metaBundle.rows);
+  const hint = $("inspection-scope-security-hint");
+  if (hint) hint.textContent = t("inspectionScope.hint");
+  const note = $("inspection-scope-benchmark-note");
+  if (note) note.textContent = t("inspectionScope.benchmarkNote");
+  const card = $("inspection-scope-security-card");
+  if (card) card.setAttribute("aria-busy", requestBusy && metaBundle.hasSource ? "true" : "false");
+  const host = $("inspection-scope-security-host");
+  if (!host) return;
+  host.innerHTML = renderInspectionScopeTable(metaBundle, metaBundle.rows);
+}
+
+function normalizeWeightComparison(raw) {
+  if (!raw || typeof raw !== "object") {
+    return { state: "not_checked", sampled_tensors: 0, eligible_tensors: 0, mean_cosine: null, cross_quantization: false, reasons: [] };
+  }
+  const reasons = Array.isArray(raw.reasons) ? raw.reasons.map((item) => String(item ?? "")).filter(Boolean) : [];
+  const mean = raw.mean_cosine == null ? null : Number(raw.mean_cosine);
+  return {
+    state: typeof raw.state === "string" && raw.state ? raw.state : "not_checked",
+    sampled_tensors: Number.isFinite(Number(raw.sampled_tensors)) ? Number(raw.sampled_tensors) : 0,
+    eligible_tensors: Number.isFinite(Number(raw.eligible_tensors)) ? Number(raw.eligible_tensors) : 0,
+    mean_cosine: Number.isFinite(mean) ? mean : null,
+    cross_quantization: Boolean(raw.cross_quantization),
+    reasons,
+  };
+}
+
+function renderWeightComparisonBlock(result) {
+  const fieldPresent = result && Object.prototype.hasOwnProperty.call(result, "weight_comparison");
+  const wc = normalizeWeightComparison(fieldPresent ? result.weight_comparison : null);
+  const legacy = Boolean(result) && !fieldPresent;
+  const meanText = wc.mean_cosine == null ? "—" : ntext(wc.mean_cosine, 4);
+  const banner = legacy ? `<p class="notice" role="note">${escHtml(t("weightComparison.legacyBanner"))}</p>` : "";
+  const reasons = wc.reasons.length
+    ? `<ul class="supply-chain-evidence">${wc.reasons.map((item) => `<li class="mono">${escHtml(item)}</li>`).join("")}</ul>`
+    : `<span class="muted">—</span>`;
+  const notes = `<ul class="muted small weight-comparison-notes">
+    <li>${escHtml(t("weightComparison.noteCrossQuant"))}</li>
+    <li>${escHtml(t("weightComparison.notePrefixSample"))}</li>
+  </ul>`;
+  return `<section class="card weight-comparison-card" aria-labelledby="weight-comparison-title">
+    <div class="card-row">
+      <h3 id="weight-comparison-title">${escHtml(t("weightComparison.title"))}</h3>
+      <span class="sec-pill ${pillClass(wc.state)}">${escHtml(statusLabel(wc.state))}</span>
+    </div>
+    ${banner}
+    <p class="muted">${escHtml(t("weightComparison.lead"))}</p>
+    <div class="table-wrap"><table class="dna-table">
+      <tbody>
+        <tr><th scope="row">${escHtml(t("weightComparison.sampled"))}</th><td class="mono">${escHtml(`${itext(wc.sampled_tensors)}/${itext(wc.eligible_tensors)}`)} ${escHtml(t("weightComparison.tensorUnit"))}</td></tr>
+        <tr><th scope="row">${escHtml(t("weightComparison.meanCosine"))}</th><td class="mono">${escHtml(meanText)}</td></tr>
+        <tr><th scope="row">${escHtml(t("weightComparison.crossQuant"))}</th><td>${wc.cross_quantization ? escHtml(t("weightComparison.crossQuantYes")) : escHtml(t("weightComparison.crossQuantNo"))}</td></tr>
+        <tr><th scope="row">${escHtml(t("weightComparison.reasons"))}</th><td>${reasons}</td></tr>
+      </tbody>
+    </table></div>
+    ${notes}
+  </section>`;
+}
+
+function formatThetaSamplingLine(theta) {
+  const sampling = theta?.sampling;
+  if (!sampling || typeof sampling !== "object") return "";
+  const limits = sampling.limits && typeof sampling.limits === "object" ? sampling.limits : {};
+  const sampledBytes = formatBytes(sampling.sampled_bytes);
+  const maxBytes = limits.max_bytes != null ? formatBytes(limits.max_bytes) : "—";
+  const tensorPart =
+    sampling.total_tensors != null
+      ? `${itext(sampling.sampled_tensors)}/${itext(sampling.total_tensors)}`
+      : itext(sampling.sampled_tensors);
+  return t("theta.samplingLine", { tensors: tensorPart, bytes: `${sampledBytes} / ${maxBytes}` });
+}
+// === end scope-ui ===
 
 const SEC_MINI = [
   ["sec.uncensored", "uncensored_status"],
@@ -904,17 +1263,34 @@ function renderSecurityMini(sec) {
   });
 }
 
+function securityFindingGuide(cat, status) {
+  if (!status) return "";
+  const specific = `sec.guide.${cat.category}.${status}`;
+  const generic = `sec.guide._any.${status}`;
+  let text = t(specific);
+  if (text === specific) text = t(generic);
+  if (text === generic) return "";
+  return text;
+}
+
 function securityCard(cat, sec) {
   const finding = findingByCategory(sec, cat.category) || {};
   const status = finding.status || sec?.[cat.statusKey] || "";
   const jump = BLOCK_IDS.includes(finding.target_block_id) ? finding.target_block_id : cat.fallbackBlock;
   const layers = (finding.affected_layers || []).map((layer) => escHtml(layer)).join(", ") || "—";
   const tensors = (finding.affected_tensors || []).map((name) => escHtml(name)).join(", ") || "—";
+  const guide = securityFindingGuide(cat, status);
+  const guideHtml = guide ? `<p class="muted small sec-finding-guide">${escHtml(guide)}</p>` : "";
+  const strongWarn =
+    finding.severity === "high" && (status === "detected" || status === "warning")
+      ? `<p class="sec-finding-strong-warn" role="note">${escHtml(t("sec.guide.strongAttention"))}</p>`
+      : "";
   return `<article class="sec-finding ${sevClass(finding.severity)}">
       <div class="card-row">
         <strong>${escHtml(finding.title || t(cat.titleKey))}</strong>
         <span class="sec-pill ${pillClass(status)}">${escHtml(statusLabel(status))}</span>
       </div>
+      ${guideHtml}${strongWarn}
       <div class="spec-grid">
         <div class="spec-item"><span class="k">${escHtml(t("secfinding.impact"))}</span><span class="v">${escHtml(finding.impact_scope || "—")}</span></div>
         <div class="spec-item"><span class="k">${escHtml(t("secfinding.layers"))}</span><span class="v">${layers}</span></div>
@@ -925,13 +1301,14 @@ function securityCard(cat, sec) {
     </article>`;
 }
 
-function renderSecurityHeadline(sec, supplyRows) {
+function renderSecurityHeadline(sec, supplyRows, scopeBundle) {
   const headline = $("security-headline");
   headline.classList.remove("ok-text", "warn-text", "danger-text");
   if (!lastReport) {
     headline.textContent = t("overview.unanalyzed");
     return;
   }
+  const scopeMeta = scopeBundle || inspectionScopeMetaFromReport(lastReport);
   const alerts = alertCount(sec);
   const scAlerts = supplyChainReviewCount(supplyRows);
   const total = alerts + scAlerts;
@@ -940,8 +1317,10 @@ function renderSecurityHeadline(sec, supplyRows) {
     headline.classList.add("danger-text");
     return;
   }
-  if (supplyChainIsIncomplete(supplyRows)) {
-    headline.textContent = t("supplyChain.headlineIncomplete");
+  if (inspectionScopeIsIncomplete(scopeMeta, scopeMeta.rows) || supplyChainIsIncomplete(supplyRows)) {
+    headline.textContent = inspectionScopeIsIncomplete(scopeMeta, scopeMeta.rows)
+      ? t("inspectionScope.headlineIncomplete")
+      : t("supplyChain.headlineIncomplete");
     headline.classList.add("warn-text");
     return;
   }
@@ -949,17 +1328,23 @@ function renderSecurityHeadline(sec, supplyRows) {
   headline.classList.add("ok-text");
 }
 
-function renderSecurityCards(sec, supplyRows) {
+function renderSecurityCards(sec, supplyRows, scopeBundle) {
   $("security-findings-host").innerHTML = SEC_CATS.map((cat) => securityCard(cat, sec)).join("");
-  renderSecurityHeadline(sec, supplyRows || normalizeSupplyChainRows(lastReport?.supply_chain));
+  renderSecurityHeadline(
+    sec,
+    supplyRows || normalizeSupplyChainRows(lastReport?.supply_chain),
+    scopeBundle || inspectionScopeMetaFromReport(lastReport),
+  );
 }
 
 function renderSecurity() {
   const sec = lastReport?.security_inspection;
   const supplyRows = normalizeSupplyChainRows(lastReport?.supply_chain);
+  const scopeBundle = inspectionScopeMetaFromReport(lastReport);
   renderSupplyChainSecurityPanel();
+  renderInspectionScopeSecurityPanel();
   renderSecurityMini(sec);
-  renderSecurityCards(sec, supplyRows);
+  renderSecurityCards(sec, supplyRows, scopeBundle);
 }
 
 function expertKey(cell) {
@@ -1251,6 +1636,7 @@ function compareResultBanners(meta) {
 function renderCompare(result, meta) {
   viewGeneration.compare += 1;
   const supplyBlock = renderSupplyChainCompareBlock(result);
+  const weightBlock = renderWeightComparisonBlock(result);
   const sample = (result.modified_sample || []).slice(0, 20).map((row) => `<tr>
       <td class="mono">${escHtml(row.name)}</td>
       <td class="mono">${escHtml(row.hash_a)}</td>
@@ -1260,7 +1646,7 @@ function renderCompare(result, meta) {
       <td>${escHtml(row.role)}</td>
     </tr>`).join("");
   const notes = (result.notes || []).map((note) => `<li>${escHtml(note)}</li>`).join("");
-  $("compare-result").innerHTML = `${compareResultBanners(meta)}${supplyBlock}<p><strong>${escHtml(
+  $("compare-result").innerHTML = `${compareResultBanners(meta)}${supplyBlock}${weightBlock}<p><strong>${escHtml(
     t("compare.summary", {
       pct: ntext(result.similarity_pct, 1),
       common: ntext(result.common_tensors),
@@ -1807,9 +2193,15 @@ function renderTheta() {
   const stage2Action = canRunStage2
     ? `<div class="theta-stage2-action"><button type="button" class="btn-primary small" id="theta-run-stage2-btn">${escHtml(t("theta.runStage2"))}</button></div>`
     : "";
+  const samplingLine = formatThetaSamplingLine(theta);
+  const samplingHtml = samplingLine
+    ? `<div class="kv"><span>${escHtml(t("theta.sampling"))}</span><span class="mono">${escHtml(samplingLine)}</span></div>
+       <p class="muted small">${escHtml(t("theta.samplingNote"))}</p>`
+    : `<p class="muted small">${escHtml(t("theta.samplingMissing"))}</p>`;
   $("theta-body").innerHTML = `<div class="kv"><span>${escHtml(t("theta.model"))}</span><span>${escHtml(modelVer)}</span></div>
     <div class="kv"><span>${escHtml(t("theta.state"))}</span><span>${escHtml(statusDetail)}</span></div>
     <div class="kv"><span>${escHtml(t("theta.reason"))}</span><span>${escHtml(reason || "—")}</span></div>
+    ${samplingHtml}
     <div class="muted">neighbors</div>${neighborHtml}${stage2Action}`;
   const stage2Btn = $("theta-run-stage2-btn");
   if (stage2Btn) stage2Btn.addEventListener("click", () => startDeepAnalyze());

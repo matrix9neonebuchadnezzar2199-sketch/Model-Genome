@@ -306,6 +306,14 @@ body::before {
   border: 1px solid rgba(0, 212, 255, 0.35);
   margin: 0 0 8px;
 }
+#security-headline {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#view-security .center-header > .card-row {
+  flex-wrap: nowrap;
+  align-items: center;
+}
 .dna-comp-bar {
   display: flex;
   height: 14px;
@@ -429,16 +437,49 @@ body::before {
 .sec-pill.flagged, .sec-pill.error { background: rgba(251, 113, 133, 0.2); color: var(--danger); }
 .sec-pill.partial, .sec-pill.changed { background: rgba(251, 191, 36, 0.2); color: var(--warn); }
 .sec-pill.unavailable { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
-.sec-pill.unknown, .sec-pill.not_applicable, .sec-pill.unverified { background: rgba(148, 163, 184, 0.16); color: var(--muted); }
+.sec-pill.unknown, .sec-pill.not_applicable, .sec-pill.not_compared, .sec-pill.unverified {
+  background: rgba(148, 163, 184, 0.16);
+  color: var(--muted);
+}
 .supply-chain-card { margin-bottom: 12px; }
 .supply-chain-card h3 { margin: 0; font-size: 0.95rem; }
 .supply-chain-hint { margin: 0 0 8px; font-size: 0.82rem; }
 .supply-chain-caption { caption-side: top; text-align: left; padding: 0 0 8px; color: var(--muted); font-size: 0.78rem; line-height: 1.45; }
 .supply-chain-table th[scope="row"] { min-width: 9.5rem; font-weight: 600; }
+.supply-chain-table .sec-pill { white-space: nowrap; }
+.inspection-scope-table th[scope="row"] { min-width: 9.5rem; font-weight: 600; }
+.inspection-scope-blind { font-size: 0.85rem; color: var(--muted, #94a3b8); }
+.weight-comparison-notes { margin-top: 0.5rem; }
 .supply-chain-evidence { margin: 0; padding-left: 1.1rem; }
 .supply-chain-evidence li { margin: 2px 0; word-break: break-word; }
 .supply-chain-row-hint { margin-top: 4px; font-weight: 400; }
 .supply-chain-empty { margin: 0 0 8px; }
+.supply-chain-intro { margin: 0 0 10px; font-size: 0.82rem; line-height: 1.45; }
+.supply-chain-intro p { margin: 0 0 6px; }
+.supply-chain-guidance { margin: 0; font-size: 0.78rem; line-height: 1.45; }
+.supply-chain-guidance-warn { color: var(--danger); }
+.supply-chain-guidance-caution { color: var(--warn); }
+.supply-chain-guidance-neutral { color: var(--text); }
+.supply-chain-evidence-fold { margin: 0; }
+.supply-chain-evidence-fold summary {
+  cursor: pointer;
+  font-size: 0.76rem;
+  color: var(--muted);
+  list-style-position: outside;
+}
+.supply-chain-evidence-fold[open] summary { margin-bottom: 4px; }
+.sec-finding-guide { margin: 0 0 8px; line-height: 1.4; }
+.sec-finding-strong-warn {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--danger);
+  background: rgba(251, 113, 133, 0.12);
+  color: var(--danger);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
 @media (max-width: 720px) {
   .supply-chain-table th, .supply-chain-table td { display: block; width: 100%; border-bottom: none; }
   .supply-chain-table tr { border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 6px; }

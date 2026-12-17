@@ -2,6 +2,40 @@
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-17
+
+### Changed
+
+- **AI supply-chain metadata row** — evidence uses `rule=metadata_key` (suspicious KV names) and `rule=metadata_url` (HTTP/FTP in non-whitelisted fields, including ordinary distribution URLs outside safe keys). Detection logic unchanged from 1.4.0.
+- **Security UI** — supply-chain table adds **reason** and **remediation** columns for review states. Saved reports that still show legacy `rule=metadata_risk` are labeled **re-inspection recommended** (history entries are not rewritten).
+
+### Documentation
+
+- JP/EN README — metadata evidence split and UI judgment columns (version **1.4.1**).
+
+## [1.4.0] - 2026-12-17
+
+Integrated increment (Phases 14–17 per [`docs/ROADMAP.md`](docs/ROADMAP.md)). README rewritten for external review; license text is MIT (third-party weights unchanged).
+
+### Added
+
+- **`inspection_scope`** on analyze/compare reports — per-area `complete` / `partial` / `not_checked` (pickle/ZIP caps, GGUF shards, safetensors header vs tensor sample, Jinja AST vs regex fallback, sidecars, supply-chain rows)
+- **Synthetic offline benchmark** — `scripts/benchmark.py`, `data/benchmark/`, report output under `docs/benchmark/` ([`docs/benchmark/report.md`](docs/benchmark/report.md); metrics are dev-suite signal only)
+- **`ModelCompareResult.weight_comparison`** — bounded GGUF dequant numeric prefix on matching shapes; byte identity remains Stage 1/2 `blake2b` paths
+- **`ThetaPanel.sampling`** — disclosed tensor/byte limits after Stage 2 encode; [`scripts/evaluate_theta.py`](scripts/evaluate_theta.py) for optional labeled top-k (`unknown` without labels)
+- **Distribution metadata** — [`SECURITY.md`](SECURITY.md), [`docs/RELEASE.md`](docs/RELEASE.md), `scripts/release_manifest.py` (unsigned manifest/SBOM/provenance helpers)
+
+### Changed
+
+- **Jinja supply-chain checks** — `Environment.parse` AST visitor (no render) plus regex; oversize/limit/missing Jinja → regex or `not_checked`, not positive detection
+- **Pickle/ZIP scope honesty** — opcode/ZIP/decompressed caps surface `partial` / `inconclusive` in scope and guards
+- **License** — repository [`LICENSE`](LICENSE) is MIT; does not relicence model weights or Hugging Face artifacts
+- Version **1.4.0** in `pyproject.toml`; UI/`/api/version` read the same field
+
+### Documentation
+
+- JP/EN [`README.md`](README.md) / [`README.en.md`](README.en.md) — capability/limit matrix, nine supply-chain rows + legacy five-check reconciliation, no provenance or production-accuracy claims
+
 ## [1.3.0] - 2026-12-17
 
 ### Added
@@ -11,7 +45,7 @@
 
 ### Changed
 
-- 版番号正本を `1.3.0` に更新。手元 All_Status **29/29 pass**（`docs/user-stories/summary.md`）。G7 公開出荷・リモート CI・手動 UI 目視は Phase 13 計画どおりスコープ外
+- 版番号正本を `1.3.0` に更新。All_Status 結果は `docs/user-stories/summary.md` を正とする。G7 公開出荷・リモート CI・手動 UI 目視は Phase 13 計画どおりスコープ外
 
 ## [1.2.5] - 2026-12-10
 
@@ -25,7 +59,7 @@
 
 ### Added
 
-- `LICENSE`（All rights reserved）
+- `LICENSE`（当初は reserved 表記；**1.4.0** で MIT に更新）
 - GitHub Actions（pytest、TEST.py、node --check、poll harness、ruff）
 
 ## [1.2.4] - 2026-12-10

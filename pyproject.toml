@@ -1,14 +1,17 @@
 [project]
 name = "model-genome"
-version = "1.3.0"
+version = "1.4.1"
 description = "Model-Genome — static weight inspection (no inference, no pickle execution)"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = [
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.32.0",
   "pydantic>=2.9.0",
   "pywebview>=5.0.0",
+  "Jinja2>=3.1.6,<4",
 ]
 
 [project.optional-dependencies]

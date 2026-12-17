@@ -24,6 +24,7 @@ _CPU_MAX_WINDOWS = 8
 _CUDA_MAX_WINDOWS = 32
 _ENCODE_BATCH_SIZE = 2
 _REASON_LIMIT = 500
+_MISSING_NAME_CAP = 64
 # safetensors の浮動小数 dtype だけを載せる。整数・bool は符号化しない。
 _FLOAT_BYTES = {
     "F64": 8,
@@ -196,11 +197,30 @@ def _float_nbytes(dtype: str, shape: object) -> int | None:
     return nbytes
 
 
+def _theta_sampling_dict(
+    *,
+    sampled_tensors: int,
+    sampled_bytes: int,
+    total_tensors: int,
+    missing: list[str],
+) -> dict[str, Any]:
+    """実測サンプル量。上限は触っていない本数ではなく cap 定数そのもの。"""
+    return {
+        "sampled_tensors": sampled_tensors,
+        "sampled_bytes": sampled_bytes,
+        "total_tensors": total_tensors,
+        "max_tensors": _MAX_THETA_TENSORS,
+        "max_bytes": _MAX_THETA_BYTES,
+        "limits": {"max_tensors": _MAX_THETA_TENSORS, "max_bytes": _MAX_THETA_BYTES},
+        "missing": missing[:_MISSING_NAME_CAP],
+    }
+
+
 def _load_capped_state(
     path: Path,
     on_progress: Callable[[float, int, str], None] | None = None,
     cancel_check: Callable[[], bool] | None = None,
-) -> tuple[dict[str, Any], int]:
+) -> tuple[dict[str, Any], int, dict[str, Any]]:
     """対象 safetensors を実行せず、浮動小数を 64 本 / 64MiB まで CPU にコピーする。
 
     Args:
@@ -209,7 +229,7 @@ def _load_capped_state(
         cancel_check: True なら ``InterruptedError("cancelled")``。
 
     Returns:
-        ``(state, total_bytes)``。
+        ``(state, total_bytes, sampling)``。``sampling`` は実測のみ（試行無しは呼び出し側で空辞書）。
 
     Raises:
         InterruptedError: 読み取り中にキャンセルされた。
@@ -218,13 +238,16 @@ def _load_capped_state(
 
     state: dict[str, Any] = {}
     total = 0
+    missing: list[str] = []
     _emit(on_progress, 10.0, 0, "theta read: open")
     with safe_open(str(path), framework="pt", device="cpu") as handle:
         names = list(handle.keys())
+        total_tensors = len(names)
         span = max(len(names), 1)
         for index, name in enumerate(names):
             _check_cancel(cancel_check)
             if len(state) >= _MAX_THETA_TENSORS:
+                missing.extend(str(n) for n in names[index:])
                 break
             view = handle.get_slice(name)
             nbytes = _float_nbytes(str(view.get_dtype()), view.get_shape())
@@ -236,11 +259,19 @@ def _load_capped_state(
                     state[str(name)] = tensor
                     total += actual
                     kept = True
+            if not kept:
+                missing.append(str(name))
             if on_progress is not None and (kept or index == 0 or (index + 1) == len(names)):
                 pct = 10.0 + 15.0 * ((index + 1) / span)
                 on_progress(pct, total, f"theta read: {name}")
     _emit(on_progress, 25.0, total, "theta read: done")
-    return state, total
+    sampling = _theta_sampling_dict(
+        sampled_tensors=len(state),
+        sampled_bytes=total,
+        total_tensors=total_tensors,
+        missing=missing,
+    )
+    return state, total, sampling
 
 
 def _build_lape_map(state: dict[str, Any], store: Any, lape_dim: int) -> tuple[dict[str, Any], int, int]:
@@ -460,9 +491,10 @@ def encode_and_match(
     Raises:
         InterruptedError: キャンセルされた。
     """
+    sampling: dict[str, Any] = {}
     try:
         _check_cancel(cancel_check)
-        state, bytes_loaded = _load_capped_state(
+        state, bytes_loaded, sampling = _load_capped_state(
             target_path,
             on_progress=on_progress,
             cancel_check=cancel_check,
@@ -500,6 +532,7 @@ def encode_and_match(
             ),
             "neighbors": neighbors,
             "latent_dim": _LATENT_DIM,
+            "sampling": sampling,
         }
     except InterruptedError:
         raise
@@ -512,12 +545,15 @@ def encode_and_match(
             exc,
             exc_info=True,
         )
-        return {
+        out: dict[str, Any] = {
             "status": "unavailable",
             "reason": _fail_reason(exc),
             "neighbors": [],
             "latent_dim": _LATENT_DIM,
         }
+        if sampling:
+            out["sampling"] = sampling
+        return out
 
 
 def _configure_utf8_stdio() -> None:

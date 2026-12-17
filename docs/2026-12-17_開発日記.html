@@ -102,6 +102,20 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
         <td><span class="gh-label gh-label-warn">partial sign-off</span></td>
         <td><a href="#entry-1849">#entry-1849</a></td>
       </tr>
+      <tr>
+        <td>19:24</td>
+        <td>v1.4.0 MIT ローカル: ROADMAP Phase 14–17・Jinja AST/caps/coverage・Theta+weight 比較・合成ベンチ 85（Wilson recall 52.9–97.8%）</td>
+        <td><span class="gh-label gh-label-type">release</span></td>
+        <td><span class="gh-label gh-label-warn">local only</span></td>
+        <td><a href="#entry-1924">#entry-1924</a></td>
+      </tr>
+      <tr>
+        <td>19:39</td>
+        <td>v1.4.1: 9 項目の理由・対処・技術根拠（折畳み）・未比較・<code>metadata_url</code>/<code>metadata_key</code> 区別と旧 <code>metadata_risk</code> 再検査案内（検出条件不変）</td>
+        <td><span class="gh-label gh-label-type">feat</span></td>
+        <td><span class="gh-label gh-label-warn">no visual QA</span></td>
+        <td><a href="#entry-1939">#entry-1939</a></td>
+      </tr>
     </tbody>
   </table>
 </section>
@@ -231,10 +245,182 @@ footer.gh-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid va
       </table>
     </div>
   </article>
+
+  <article class="gh-entry" id="entry-1924">
+    <h2>19:24 — Model-Genome v1.4.0（Phases 14–17・MIT・ローカル検証）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">Phase 14–17</span>
+      <span class="gh-label gh-label-type">MIT · local</span>
+      <span class="gh-label gh-label-ok">pytest 290 · stories 36</span>
+    </div>
+
+    <h3>概要</h3>
+    <p class="lead">版正本 <code>1.4.0</code>（MIT）。<code>docs/ROADMAP.md</code> と Phase 14–17 を反映し、Jinja の <strong>AST</strong> 解析・<strong>caps</strong>（能力宣言）・<strong>coverage</strong> と、既存 5 カテゴリに加え <strong>Theta＋重み</strong>を含む比較経路を拡張した。検出品質は<strong>合成ベンチ 85 件</strong>（言い換えパラフレーズ含む）で評価：正例 7/8（1 FN）、負例 4/4、Wilson 区間で recall <strong>52.9–97.8%</strong>。同一条件 2 回で再現確認済みだが<strong>本番運用の精度保証ではない</strong>。</p>
+
+    <div class="flow">
+      <div class="flow-box accent">ROADMAP Phase 14–17</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box accent">AST / caps / coverage + Theta+weight 比較</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box accent">合成ベンチ 85（paraphrase）</div>
+      <span class="flow-arrow" aria-hidden="true">→</span>
+      <div class="flow-box done">手元 pytest · TEST.py · harness · wheel · EXE</div>
+    </div>
+
+    <h3>変更一覧</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>領域</th><th>ファイル（代表）</th><th>要点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>ロードマップ</td>
+            <td><code>docs/ROADMAP.md</code>, Phase 14–17 ドキュメント</td>
+            <td>Phase 14–17 のスコープ・受入条件を ROADMAP と整合。v1.4.0 マイルストーンとして文書化。</td>
+          </tr>
+          <tr>
+            <td>Jinja / 比較</td>
+            <td><code>guard/jinja_scan.py</code> 系、比較・レポート経路</td>
+            <td>regex 単独に加え AST ベースの構造解析、caps/coverage メタ、Theta と 5 カテゴリ重みを比較出力に統合。</td>
+          </tr>
+          <tr>
+            <td>ベンチマーク</td>
+            <td>合成 85 件フィクスチャ（paraphrase 含む）</td>
+            <td>オフラインのみ。正例 8 中 7 検出・1 FN、負例 4/4。Wilson recall 52.9–97.8%。2 run 再現。</td>
+          </tr>
+          <tr>
+            <td>版・ライセンス</td>
+            <td><code>pyproject.toml</code>, <code>CHANGELOG.md</code>, <code>LICENSE</code>（MIT）</td>
+            <td>版 <code>1.4.0</code>。wheel メタデータ MIT 確認。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>検証</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>項目</th><th>方法</th><th>結果</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>単体・回帰</td>
+            <td><code>python -m pytest -q</code></td>
+            <td><strong>290 passed</strong>, 3 skipped</td>
+          </tr>
+          <tr>
+            <td>統合プローブ</td>
+            <td><code>python TEST.py</code></td>
+            <td><strong>28 probes OK</strong></td>
+          </tr>
+          <tr>
+            <td>All_Status</td>
+            <td>user-stories ランナー</td>
+            <td><strong>36 stories</strong>（手元）</td>
+          </tr>
+          <tr>
+            <td>JS harness</td>
+            <td>Node harness 一式</td>
+            <td><strong>20</strong> チェック OK</td>
+          </tr>
+          <tr>
+            <td>静的解析</td>
+            <td>Ruff</td>
+            <td>問題なし（手元）</td>
+          </tr>
+          <tr>
+            <td>配布物</td>
+            <td>wheel（MIT メタ）、<code>dist/Model-Genome.exe</code> 再ビルド</td>
+            <td>版 <code>1.4.0</code>。合成 Jinja スコープで EXE スモーク確認</td>
+          </tr>
+          <tr>
+            <td>ベンチ再現性</td>
+            <td>合成 85・2 連続 run</td>
+            <td>指標一致（本番データではない）</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="gh-callout warn">
+      <strong>未実施</strong>: 外部第三者検証、実 GGUF 上の Theta 精度、ブラウザ目視、リモート CI、git push、コード署名／リリース sign-off。
+    </div>
+
+    <h3>残課題</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>項目</th><th>状態</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>外部検証・実 Theta 運用精度</td><td><span class="gh-label gh-label-warn">未</span></td></tr>
+          <tr><td>UI 目視・リモート CI</td><td><span class="gh-label gh-label-warn">未</span></td></tr>
+          <tr><td>push・署名・公開リリース</td><td><span class="gh-label gh-label-warn">未</span>（本セッション git 操作なし）</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </article>
+
+  <article class="gh-entry" id="entry-1939">
+    <h2>19:39 — Model-Genome v1.4.1（セキュリティ画面 UX・metadata 表示整理）</h2>
+    <div class="gh-entry-meta">
+      <span class="gh-label gh-label-scope">v1.4.1</span>
+      <span class="gh-label gh-label-type">UI / i18n</span>
+      <span class="gh-label gh-label-ok">pytest 297 · TEST 28</span>
+    </div>
+
+    <h3>概要</h3>
+    <p class="lead">版正本 <code>1.4.1</code>。サプライチェーン <strong>9 項目</strong>について、セキュリティ画面に<strong>理由・対処</strong>と<strong>技術根拠</strong>（折りたたみ）を追加。比較未実施時は<strong>未比較</strong>を明示。<code>metadata_url</code> と <code>metadata_key</code> を別表示に分け、旧ラベル <code>metadata_risk</code> で見たレポートには<strong>再検査</strong>を案内。バックエンドの検出条件・閾値は v1.4.0 系から<strong>変更なし</strong>。</p>
+
+    <h3>変更一覧</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>領域</th><th>要点</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>セキュリティ UI</td>
+            <td>9 行ごとに理由・対処テキスト、技術根拠を折畳み表示。baseline 未選択／比較なしは未比較バッジ。</td>
+          </tr>
+          <tr>
+            <td>メタデータ表示</td>
+            <td><code>metadata_url</code> / <code>metadata_key</code> を区別。旧 <code>metadata_risk</code> 表記は再スキャン案内のみ（検出ロジックは維持）。</td>
+          </tr>
+          <tr>
+            <td>版</td>
+            <td><code>1.4.1</code> — UI・文言・テスト追補。スキャンコア自体の判定変更なし。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>検証</h3>
+    <div class="gh-table-wrap">
+      <table class="gh-table">
+        <thead>
+          <tr><th>項目</th><th>結果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>pytest -q</code></td><td><strong>297 passed</strong>, 3 skipped</td></tr>
+          <tr><td><code>TEST.py</code></td><td><strong>28</strong> probes OK</td></tr>
+          <tr><td>JS harness</td><td><strong>3</strong> チェック OK</td></tr>
+          <tr><td>Ruff</td><td>問題なし（手元）</td></tr>
+          <tr><td>wheel</td><td>同梱物確認 OK</td></tr>
+          <tr><td><code>Model-Genome.exe</code></td><td>版 <code>1.4.1</code>、合成 GGUF スモーク成功</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>残課題</h3>
+    <p>ブラウザ目視（レイアウト・折畳み・未比較表示）は未実施。</p>
+  </article>
 </main>
 
 <footer class="gh-footer">
-  <p>Cursor Dev Diary · style v2 (GitHub) · 2026-12-17 · Model-Genome v1.3.0</p>
+  <p>Cursor Dev Diary · style v2 (GitHub) · 2026-12-17 · Model-Genome v1.3.0 · v1.4.0 · v1.4.1 追記</p>
 </footer>
 </body>
 </html>

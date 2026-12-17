@@ -20,7 +20,13 @@ from model_genome.parsers.tensor_io import blake2b_streaming, fingerprint_3point
 from model_genome.scan.pipeline import _read_safetensors_meta
 from model_genome.scan.security import detect_format
 from model_genome.scan.supply_chain import compare_supply_chain
+from model_genome.scan.weight_comparison import compare_gguf_weights, not_applicable_weight_comparison
 from model_genome.schema.report import CompareTensorDiff, LayerDeltaItem, ModelCompareResult
+
+# Phase 16 bounded GGUF numeric compare (mirrors weight_comparison.py caps).
+WEIGHT_CMP_MAX_TENSORS = 48
+WEIGHT_CMP_MAX_BYTES = 64 * 1024 * 1024
+WEIGHT_CMP_MAX_ELEMS = 256
 
 _HASH_CHUNK = 1 << 20
 # 進捗イベントは 4MiB ごと、またはテンソル境界で出す。
@@ -159,6 +165,20 @@ def compare_models(
             meta_a=meta_a,
             meta_b=meta_b,
         )
+        if fmt_a == "gguf":
+            try:
+                result.weight_comparison = compare_gguf_weights(
+                    handle_a.path,
+                    handle_b.path,
+                    cancel_check=cancel_check,
+                )
+            except InterruptedError:
+                wc = result.weight_comparison
+                result.weight_comparison = wc.model_copy(
+                    update={"state": "partial", "reasons": [*wc.reasons, "cancelled"][:16]}
+                )
+        else:
+            result.weight_comparison = not_applicable_weight_comparison(fmt_a)
         result.analysis_stage = "stage2_full" if full_hash else "stage1_sampled"
         result.can_deep_verify = True
         if not full_hash:

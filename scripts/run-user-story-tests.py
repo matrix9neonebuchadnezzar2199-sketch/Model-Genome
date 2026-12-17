@@ -167,6 +167,7 @@ def write_outputs(
     body = [
         "# User story summary",
         "",
+        "- catalog: scripts/user_story_catalog.py (v1.4.0 WS DNA-030..036)",
         f"- generated: {now}",
         f"- total: {len(rows)} pass: {totals.get('pass', 0)} skip: {totals.get('skip', 0)} fail: {fail}",
         f"- probe: {probe_log or 'ok'}",

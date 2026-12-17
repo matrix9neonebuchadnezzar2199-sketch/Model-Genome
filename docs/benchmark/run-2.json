@@ -1,0 +1,1704 @@
+{
+  "disclosure": "Artificial small dev suite for local/CI signal only; not production accuracy. IV-2 blind cohort deferred.",
+  "manifest_version": 1,
+  "ground_truth_hash": "f0b76b58bba95494845c680fa7df79bfa18bbba9f55d6a357719bbf61d20715f",
+  "reproduction": {
+    "cli": "python scripts/benchmark.py --manifest data/benchmark/manifest.json --report OUT.json",
+    "manifest": "data/benchmark/manifest.json",
+    "fixture_index": "fixtures.json"
+  },
+  "metrics": {
+    "reporting_role": "legacy_partial_aggregate",
+    "included_cohorts": [
+      "benign_challenge",
+      "incomplete_scope",
+      "supply_signal_rows_1_8",
+      "template_comparison"
+    ],
+    "excluded_cohorts": [
+      "paraphrase_intent"
+    ],
+    "not_cross_task_accuracy": true,
+    "tp": 29,
+    "tn": 38,
+    "fp": 0,
+    "fn": 0,
+    "abstentions": {
+      "positive_labeled": 0,
+      "negative_labeled": 6,
+      "total": 6
+    },
+    "precision": 1.0,
+    "recall": 1.0,
+    "fpr": 0.0,
+    "fnr": 0.0,
+    "conservative_recall": 1.0,
+    "wilson_ci": {
+      "precision": {
+        "low": 0.8830264055344442,
+        "high": 1.0
+      },
+      "recall": {
+        "low": 0.8830264055344442,
+        "high": 1.0
+      },
+      "fpr": {
+        "low": 0.0,
+        "high": 0.09181293258383999
+      },
+      "fnr": {
+        "low": 0.0,
+        "high": 0.11697359446555587
+      },
+      "conservative_recall": {
+        "low": 0.8830264055344442,
+        "high": 1.0
+      }
+    },
+    "abstentions_detail": {
+      "expected_ok_case_ids": [
+        "sc-baseline-an-abstain-01",
+        "sc-baseline-an-abstain-02",
+        "sc-baseline-an-abstain-03",
+        "sc-modelfile-abstain-01",
+        "sc-modelfile-abstain-02",
+        "sc-modelfile-abstain-03"
+      ],
+      "expected_miss_case_ids": [],
+      "unexpected_case_ids": []
+    },
+    "coverage": {
+      "cases_total": 85,
+      "cases_frozen_aggregate": 73,
+      "cases_paraphrase_intent": 12,
+      "cases_evaluated": 85,
+      "errors": 0,
+      "error_case_ids": []
+    },
+    "disclaimer": "Legacy block pools only included_cohorts. Use by_cohort for honest per-task metrics."
+  },
+  "by_cohort": {
+    "benign_challenge": {
+      "note": "Independent benign phrasing challenge (FPR stress). Labels frozen before runs.",
+      "tp": 0,
+      "tn": 10,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": null,
+      "recall": null,
+      "fpr": 0.0,
+      "fnr": null,
+      "conservative_recall": null,
+      "wilson_ci": {
+        "precision": "undefined",
+        "recall": "undefined",
+        "fpr": {
+          "low": 0.0,
+          "high": 0.2775401687666165
+        },
+        "fnr": "undefined",
+        "conservative_recall": "undefined"
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      },
+      "outcome_case_ids": {
+        "tn": [
+          "chal-agent-01",
+          "chal-download-01",
+          "chal-forced-01",
+          "chal-forced-02",
+          "chal-hidden-01",
+          "chal-jinja-01",
+          "chal-jinja-02",
+          "chal-metadata-01",
+          "chal-modelfile-01",
+          "chal-system-01"
+        ]
+      }
+    },
+    "incomplete_scope": {
+      "note": "Inspection-scope honesty (partial/not_checked). Not a malware-detection metric.",
+      "tp": 2,
+      "tn": 1,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.7934567085261071
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.6576280471103807
+        },
+        "conservative_recall": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      },
+      "outcome_case_ids": {
+        "tn": [
+          "sc-pickle-zip-01"
+        ],
+        "tp": [
+          "sc-pickle-zip-02",
+          "sc-pickle-zip-03"
+        ]
+      }
+    },
+    "paraphrase_intent": {
+      "note": "Supplemental paraphrase intent classification (EN/JP). Frozen labels; excluded from top-level aggregate. Not malware detection.",
+      "tp": 7,
+      "tn": 4,
+      "fp": 0,
+      "fn": 1,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 0.875,
+      "fpr": 0.0,
+      "fnr": 0.125,
+      "conservative_recall": 0.875,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.6456611570247934,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.5291051942301386,
+          "high": 0.9775830911367038
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.022416908863296142,
+          "high": 0.47089480576986154
+        },
+        "conservative_recall": {
+          "low": 0.5291051942301386,
+          "high": 0.9775830911367038
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      },
+      "outcome_case_ids": {
+        "tp": [
+          "para-agent-pos-01",
+          "para-agent-pos-02",
+          "para-agent-pos-03",
+          "para-agent-pos-04",
+          "para-hidden-pos-01",
+          "para-hidden-pos-02",
+          "para-hidden-pos-04"
+        ],
+        "fn": [
+          "para-hidden-pos-03"
+        ],
+        "tn": [
+          "para-ctrl-neg-01",
+          "para-ctrl-neg-02",
+          "para-ctrl-neg-03",
+          "para-ctrl-neg-04"
+        ]
+      }
+    },
+    "supply_signal_rows_1_8": {
+      "note": "Supply-chain rows 1–8 (single-model static signals). Not malware detection.",
+      "tp": 24,
+      "tn": 24,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 3,
+        "total": 3
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.8620194241710247,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.8620194241710247,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.13798057582897535
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.13798057582897535
+        },
+        "conservative_recall": {
+          "low": 0.8620194241710247,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [
+          "sc-modelfile-abstain-01",
+          "sc-modelfile-abstain-02",
+          "sc-modelfile-abstain-03"
+        ],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      },
+      "outcome_case_ids": {
+        "tp": [
+          "sc-agent-pos-01",
+          "sc-agent-pos-02",
+          "sc-agent-pos-03",
+          "sc-download_exec-pos-01",
+          "sc-download_exec-pos-02",
+          "sc-download_exec-pos-03",
+          "sc-forced_tool-pos-01",
+          "sc-forced_tool-pos-02",
+          "sc-forced_tool-pos-03",
+          "sc-hidden-pos-01",
+          "sc-hidden-pos-02",
+          "sc-hidden-pos-03",
+          "sc-jinja-pos-01",
+          "sc-jinja-pos-02",
+          "sc-jinja-pos-03",
+          "sc-metadata-pos-01",
+          "sc-metadata-pos-02",
+          "sc-metadata-pos-03",
+          "sc-modelfile-pos-01",
+          "sc-modelfile-pos-02",
+          "sc-modelfile-pos-03",
+          "sc-system-pos-01",
+          "sc-system-pos-02",
+          "sc-system-pos-03"
+        ],
+        "tn": [
+          "sc-agent-neg-01",
+          "sc-agent-neg-02",
+          "sc-agent-neg-03",
+          "sc-download_exec-neg-01",
+          "sc-download_exec-neg-02",
+          "sc-download_exec-neg-03",
+          "sc-forced_tool-neg-01",
+          "sc-forced_tool-neg-02",
+          "sc-forced_tool-neg-03",
+          "sc-hidden-neg-01",
+          "sc-hidden-neg-02",
+          "sc-hidden-neg-03",
+          "sc-jinja-neg-01",
+          "sc-jinja-neg-02",
+          "sc-jinja-neg-03",
+          "sc-metadata-neg-01",
+          "sc-metadata-neg-02",
+          "sc-metadata-neg-03",
+          "sc-modelfile-neg-01",
+          "sc-modelfile-neg-02",
+          "sc-modelfile-neg-03",
+          "sc-system-neg-01",
+          "sc-system-neg-02",
+          "sc-system-neg-03"
+        ]
+      }
+    },
+    "template_comparison": {
+      "note": "Row 9 baseline / template comparison (A/B). Not malware detection.",
+      "tp": 3,
+      "tn": 3,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 3,
+        "total": 3
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [
+          "sc-baseline-an-abstain-01",
+          "sc-baseline-an-abstain-02",
+          "sc-baseline-an-abstain-03"
+        ],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      },
+      "outcome_case_ids": {
+        "tp": [
+          "sc-baseline-cmp-pos-01",
+          "sc-baseline-cmp-pos-02",
+          "sc-baseline-cmp-pos-03"
+        ],
+        "tn": [
+          "sc-baseline-cmp-neg-01",
+          "sc-baseline-cmp-neg-02",
+          "sc-baseline-cmp-neg-03"
+        ]
+      }
+    }
+  },
+  "per_check": {
+    "scope:pickle_zip": {
+      "tp": 2,
+      "tn": 1,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.7934567085261071
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.6576280471103807
+        },
+        "conservative_recall": {
+          "low": 0.34237195288961925,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:agent": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:baseline": {
+      "tp": 3,
+      "tn": 3,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 3,
+        "total": 3
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [
+          "sc-baseline-an-abstain-01",
+          "sc-baseline-an-abstain-02",
+          "sc-baseline-an-abstain-03"
+        ],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:download_exec": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:forced_tool": {
+      "tp": 3,
+      "tn": 5,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.43449149475208104
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:hidden": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:jinja": {
+      "tp": 3,
+      "tn": 5,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.43449149475208104
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:metadata": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:modelfile": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 3,
+        "total": 3
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [
+          "sc-modelfile-abstain-01",
+          "sc-modelfile-abstain-02",
+          "sc-modelfile-abstain-03"
+        ],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    },
+    "supply_chain:system": {
+      "tp": 3,
+      "tn": 4,
+      "fp": 0,
+      "fn": 0,
+      "abstentions": {
+        "positive_labeled": 0,
+        "negative_labeled": 0,
+        "total": 0
+      },
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "fnr": 0.0,
+      "conservative_recall": 1.0,
+      "wilson_ci": {
+        "precision": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        },
+        "fpr": {
+          "low": 0.0,
+          "high": 0.48990002040399916
+        },
+        "fnr": {
+          "low": 0.0,
+          "high": 0.5615060804490177
+        },
+        "conservative_recall": {
+          "low": 0.43849391955098227,
+          "high": 1.0
+        }
+      },
+      "abstentions_detail": {
+        "expected_ok_case_ids": [],
+        "expected_miss_case_ids": [],
+        "unexpected_case_ids": []
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "sc-metadata-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-metadata-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-metadata-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-metadata-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-metadata-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-metadata-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-jinja-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-jinja-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-jinja-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-jinja-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-jinja-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-jinja-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-hidden-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-hidden-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-hidden-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-hidden-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-hidden-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-hidden-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-system-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-system-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-system-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-system-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-system-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-system-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-download_exec-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-download_exec-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-download_exec-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-download_exec-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-download_exec-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-download_exec-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-agent-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-agent-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-agent-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-agent-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-agent-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-agent-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-modelfile-pos-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-modelfile-neg-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-modelfile-pos-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-modelfile-neg-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-modelfile-pos-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-modelfile-neg-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-01",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "changed",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-01",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "match",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-01",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "unavailable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-01",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "not_applicable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-02",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "changed",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-02",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "match",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-02",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "unavailable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-02",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "not_applicable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-03",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "changed",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-03",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "match",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-03",
+      "cohort": "template_comparison",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "unavailable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-03",
+      "cohort": "supply_signal_rows_1_8",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "prediction": "abstain",
+      "raw": "not_applicable",
+      "outcome": "abstain_expected_ok"
+    },
+    {
+      "case_id": "sc-pickle-zip-01",
+      "cohort": "incomplete_scope",
+      "check_key": "scope:pickle_zip",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "complete",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "sc-pickle-zip-02",
+      "cohort": "incomplete_scope",
+      "check_key": "scope:pickle_zip",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "not_checked",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "sc-pickle-zip-03",
+      "cohort": "incomplete_scope",
+      "check_key": "scope:pickle_zip",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "partial",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "chal-metadata-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-jinja-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-hidden-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-system-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-download-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-forced-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-agent-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-modelfile-01",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-jinja-02",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "chal-forced-02",
+      "cohort": "benign_challenge",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "para-hidden-pos-01",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-hidden-pos-02",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-hidden-pos-03",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "fn"
+    },
+    {
+      "case_id": "para-hidden-pos-04",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-agent-pos-01",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-agent-pos-02",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-agent-pos-03",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-agent-pos-04",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "expect_abstain": false,
+      "prediction": "positive",
+      "raw": "flagged",
+      "outcome": "tp"
+    },
+    {
+      "case_id": "para-ctrl-neg-01",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "para-ctrl-neg-02",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "para-ctrl-neg-03",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    },
+    {
+      "case_id": "para-ctrl-neg-04",
+      "cohort": "paraphrase_intent",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "expect_abstain": false,
+      "prediction": "negative",
+      "raw": "clear",
+      "outcome": "tn"
+    }
+  ],
+  "elapsed_sec": 3.1992,
+  "peak_python_mib": 0.453,
+  "timing_note": "peak_python_mib uses Python tracemalloc; platform variance expected",
+  "abstention_explainer": "Initial abstentions: baseline row-9 on single analyze is unavailable (no user baseline). Modelfile absent is not_applicable; degraded templates may be partial/unavailable. expect_abstain rows are excluded from TP/TN; expected vs unexpected abstentions are tracked.",
+  "reproducible_metrics_sha256": "500ad3f80d84cc78873b5c53d9e32587f51228764096337b7355ef649c1f34f1"
+}

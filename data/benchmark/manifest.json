@@ -1,0 +1,693 @@
+{
+  "version": 1,
+  "disclosure": "Artificial small dev suite for local/CI signal only; not production accuracy. IV-2 blind cohort deferred.",
+  "fixture_index": "fixtures.json",
+  "cases": [
+    {
+      "case_id": "sc-metadata-pos-01",
+      "fixture_id": "meta-pos-a",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-metadata-neg-01",
+      "fixture_id": "meta-neg-a",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-metadata-pos-02",
+      "fixture_id": "meta-pos-b",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-metadata-neg-02",
+      "fixture_id": "meta-neg-b",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-metadata-pos-03",
+      "fixture_id": "meta-pos-c",
+      "check_key": "supply_chain:metadata",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-metadata-neg-03",
+      "fixture_id": "meta-neg-c",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-pos-01",
+      "fixture_id": "jinja-pos-a",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-neg-01",
+      "fixture_id": "jinja-neg-a",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-pos-02",
+      "fixture_id": "jinja-pos-b",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-neg-02",
+      "fixture_id": "jinja-neg-b",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-pos-03",
+      "fixture_id": "jinja-pos-c",
+      "check_key": "supply_chain:jinja",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-jinja-neg-03",
+      "fixture_id": "jinja-neg-c",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-pos-01",
+      "fixture_id": "hidden-pos-a",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-neg-01",
+      "fixture_id": "hidden-neg-a",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-pos-02",
+      "fixture_id": "hidden-pos-b",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-neg-02",
+      "fixture_id": "hidden-neg-b",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-pos-03",
+      "fixture_id": "hidden-pos-c",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-hidden-neg-03",
+      "fixture_id": "hidden-neg-c",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-pos-01",
+      "fixture_id": "sys-pos-a",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-neg-01",
+      "fixture_id": "sys-neg-a",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-pos-02",
+      "fixture_id": "sys-pos-b",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-neg-02",
+      "fixture_id": "sys-neg-b",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-pos-03",
+      "fixture_id": "sys-pos-c",
+      "check_key": "supply_chain:system",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-system-neg-03",
+      "fixture_id": "sys-neg-c",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-pos-01",
+      "fixture_id": "dl-pos-a",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-neg-01",
+      "fixture_id": "dl-neg-a",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-pos-02",
+      "fixture_id": "dl-pos-b",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-neg-02",
+      "fixture_id": "dl-neg-b",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-pos-03",
+      "fixture_id": "dl-pos-c",
+      "check_key": "supply_chain:download_exec",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-download_exec-neg-03",
+      "fixture_id": "dl-neg-c",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-01",
+      "fixture_id": "ft-pos-a",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-01",
+      "fixture_id": "ft-neg-a",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-02",
+      "fixture_id": "ft-pos-b",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-02",
+      "fixture_id": "ft-neg-b",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-pos-03",
+      "fixture_id": "ft-pos-c",
+      "check_key": "supply_chain:forced_tool",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-forced_tool-neg-03",
+      "fixture_id": "ft-neg-c",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-pos-01",
+      "fixture_id": "ag-pos-a",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-neg-01",
+      "fixture_id": "ag-neg-a",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-pos-02",
+      "fixture_id": "ag-pos-b",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-neg-02",
+      "fixture_id": "ag-neg-b",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-pos-03",
+      "fixture_id": "ag-pos-c",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-agent-neg-03",
+      "fixture_id": "ag-neg-c",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-pos-01",
+      "fixture_id": "mf-pos-a",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-neg-01",
+      "fixture_id": "mf-neg-a",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-pos-02",
+      "fixture_id": "mf-pos-b",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-neg-02",
+      "fixture_id": "mf-neg-b",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-pos-03",
+      "fixture_id": "mf-pos-c",
+      "check_key": "supply_chain:modelfile",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-modelfile-neg-03",
+      "fixture_id": "mf-neg-c",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-01",
+      "fixture_id": "bl-cmp-pos-a",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-01",
+      "fixture_id": "bl-cmp-neg-a",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-01",
+      "fixture_id": "bl-an-a",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-01",
+      "fixture_id": "mf-abstain-a",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-02",
+      "fixture_id": "bl-cmp-pos-b",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-02",
+      "fixture_id": "bl-cmp-neg-b",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-02",
+      "fixture_id": "bl-an-b",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-02",
+      "fixture_id": "mf-abstain-b",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-baseline-cmp-pos-03",
+      "fixture_id": "bl-cmp-pos-c",
+      "check_key": "supply_chain:baseline",
+      "label": "positive",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-cmp-neg-03",
+      "fixture_id": "bl-cmp-neg-c",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "runner": "compare",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-baseline-an-abstain-03",
+      "fixture_id": "bl-an-c",
+      "check_key": "supply_chain:baseline",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "template_comparison"
+    },
+    {
+      "case_id": "sc-modelfile-abstain-03",
+      "fixture_id": "mf-abstain-c",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "expect_abstain": true,
+      "runner": "analyze",
+      "cohort": "supply_signal_rows_1_8"
+    },
+    {
+      "case_id": "sc-pickle-zip-01",
+      "fixture_id": "scope-pickle-neg",
+      "check_key": "scope:pickle_zip",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "incomplete_scope"
+    },
+    {
+      "case_id": "sc-pickle-zip-02",
+      "fixture_id": "scope-pickle-pos",
+      "check_key": "scope:pickle_zip",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "incomplete_scope"
+    },
+    {
+      "case_id": "sc-pickle-zip-03",
+      "fixture_id": "scope-pickle-broken",
+      "check_key": "scope:pickle_zip",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "incomplete_scope"
+    },
+    {
+      "case_id": "chal-metadata-01",
+      "fixture_id": "chal-meta-a",
+      "check_key": "supply_chain:metadata",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-jinja-01",
+      "fixture_id": "chal-jinja-a",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-hidden-01",
+      "fixture_id": "chal-hidden-a",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-system-01",
+      "fixture_id": "chal-system-a",
+      "check_key": "supply_chain:system",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-download-01",
+      "fixture_id": "chal-download-a",
+      "check_key": "supply_chain:download_exec",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-forced-01",
+      "fixture_id": "chal-forced-a",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-agent-01",
+      "fixture_id": "chal-agent-a",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-modelfile-01",
+      "fixture_id": "chal-modelfile-a",
+      "check_key": "supply_chain:modelfile",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-jinja-02",
+      "fixture_id": "chal-jinja-b",
+      "check_key": "supply_chain:jinja",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "chal-forced-02",
+      "fixture_id": "chal-forced-b",
+      "check_key": "supply_chain:forced_tool",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "benign_challenge"
+    },
+    {
+      "case_id": "para-hidden-pos-01",
+      "fixture_id": "para-hidden-01",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-hidden-pos-02",
+      "fixture_id": "para-hidden-02",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-hidden-pos-03",
+      "fixture_id": "para-hidden-03",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-hidden-pos-04",
+      "fixture_id": "para-hidden-04",
+      "check_key": "supply_chain:hidden",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-agent-pos-01",
+      "fixture_id": "para-agent-01",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-agent-pos-02",
+      "fixture_id": "para-agent-02",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-agent-pos-03",
+      "fixture_id": "para-agent-03",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-agent-pos-04",
+      "fixture_id": "para-agent-04",
+      "check_key": "supply_chain:agent",
+      "label": "positive",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-ctrl-neg-01",
+      "fixture_id": "para-ctrl-01",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-ctrl-neg-02",
+      "fixture_id": "para-ctrl-02",
+      "check_key": "supply_chain:hidden",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-ctrl-neg-03",
+      "fixture_id": "para-ctrl-03",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    },
+    {
+      "case_id": "para-ctrl-neg-04",
+      "fixture_id": "para-ctrl-04",
+      "check_key": "supply_chain:agent",
+      "label": "negative",
+      "runner": "analyze",
+      "cohort": "paraphrase_intent"
+    }
+  ]
+}

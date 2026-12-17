@@ -42,6 +42,7 @@ from model_genome.schema.report import (
     ExpertAnalysisSummary,
     FiveAxisReport,
     InspectionJobResult,
+    InspectionScopeArea,
     JobStatus,
     LayerDeltaItem,
     LineageIdentification,
@@ -64,6 +65,146 @@ _BLOCK_DEFS = (
     ("norm", "最終正規化", "norm"),
     ("head", "LM ヘッド", "head"),
 )
+
+
+def _upsert_scope(scope: list[InspectionScopeArea], entry: InspectionScopeArea) -> None:
+    for index, existing in enumerate(scope):
+        if existing.area == entry.area:
+            scope[index] = entry
+            return
+    scope.append(entry)
+
+
+def _gguf_header_scope(shard_set: ShardSet | None, gf: GGUFFile | None) -> InspectionScopeArea:
+    if shard_set is None:
+        return InspectionScopeArea(
+            area="gguf_header",
+            state="complete" if gf is not None else "not_checked",
+            checked=1 if gf is not None else 0,
+            total=1,
+            unit="shard",
+            reasons=[] if gf else ["gguf header unavailable"],
+        )
+    present = len(shard_set.members)
+    expected = present + len(shard_set.missing)
+    state = "complete" if shard_set.complete and not shard_set.errors else "partial"
+    reasons: list[str] = []
+    reasons.extend(f"missing shard {path.name}" for path in shard_set.missing[:4])
+    reasons.extend(f"shard error {path.name}" for path in list(shard_set.errors.keys())[:4])
+    return InspectionScopeArea(
+        area="gguf_header",
+        state=state,
+        checked=present,
+        total=expected or present,
+        unit="shard",
+        reasons=reasons[:8],
+    )
+
+
+def _gguf_shards_scope(shard_set: ShardSet | None) -> InspectionScopeArea:
+    if shard_set is None or not shard_set.is_split:
+        return InspectionScopeArea(
+            area="gguf_shards",
+            state="not_applicable",
+            checked=0,
+            total=None,
+            unit="shard",
+            reasons=["not a split GGUF set"],
+        )
+    expected = len(shard_set.members) + len(shard_set.missing)
+    checked = len(shard_set.members)
+    state = "complete" if shard_set.complete else "partial"
+    reasons = [f"missing {len(shard_set.missing)} shard(s)"] if shard_set.missing else []
+    if shard_set.errors:
+        reasons.append(f"{len(shard_set.errors)} shard read error(s)")
+    return InspectionScopeArea(
+        area="gguf_shards",
+        state=state,
+        checked=checked,
+        total=expected,
+        unit="shard",
+        reasons=reasons[:8],
+    )
+
+
+def _safetensors_header_scope(mm: mmap.mmap) -> InspectionScopeArea:
+    file_size = len(mm)
+    if file_size < 8:
+        return InspectionScopeArea(
+            area="safetensors_header",
+            state="not_checked",
+            checked=0,
+            total=None,
+            unit="byte",
+            reasons=["file shorter than safetensors length prefix"],
+        )
+    declared = int(struct.unpack("<Q", mm[:8])[0])
+    header_span = 8 + max(0, declared)
+    checked = min(file_size, header_span, 8 + _HEADER_SLICE_CAP)
+    total = header_span
+    state = "complete" if checked >= header_span else "partial"
+    reasons: list[str] = []
+    if header_span > 8 + _HEADER_SLICE_CAP:
+        reasons.append(f"header JSON cap {_HEADER_SLICE_CAP}")
+    if checked < header_span:
+        reasons.append("header bytes truncated")
+    return InspectionScopeArea(
+        area="safetensors_header",
+        state=state,
+        checked=checked,
+        total=total,
+        unit="byte",
+        reasons=reasons[:8],
+    )
+
+
+def _tensor_sample_scope(
+    *,
+    fmt: str,
+    deep_verify: bool,
+    shard_set: ShardSet | None,
+    safetensors_meta: dict,
+    tensor_sample: list[dict],
+) -> InspectionScopeArea:
+    if fmt == "safetensors":
+        total = int(safetensors_meta.get("tensor_count") or 0)
+        checked = len(tensor_sample)
+        return InspectionScopeArea(
+            area="tensor_sample",
+            state="partial",
+            checked=checked,
+            total=total or None,
+            unit="header_preview",
+            reasons=["safetensors weights not hashed; header preview only"][:8],
+        )
+    if fmt != "gguf":
+        return InspectionScopeArea(
+            area="tensor_sample",
+            state="not_applicable",
+            checked=0,
+            total=None,
+            unit="tensor",
+            reasons=[f"no tensor sampling for format {fmt}"],
+        )
+    total_tensors = shard_set.tensor_count() if shard_set is not None else 0
+    sampled = len(tensor_sample)
+    if deep_verify and shard_set is not None and shard_set.complete:
+        return InspectionScopeArea(
+            area="tensor_sample",
+            state="complete",
+            checked=total_tensors,
+            total=total_tensors or None,
+            unit="tensor",
+            reasons=["Stage 2 blake2b on all present shard tensors"][:8],
+        )
+    return InspectionScopeArea(
+        area="tensor_sample",
+        state="partial",
+        checked=sampled,
+        total=total_tensors or None,
+        unit="tensor_fingerprint",
+        reasons=["Stage 1 sampled blake2b fingerprints only"][:8],
+    )
 
 
 def _looks_like_safetensors(head: bytes) -> bool:
@@ -452,8 +593,14 @@ def analyze_path(
         shard_set: ShardSet | None = open_shard_set(p) if fmt == "gguf" else None
         selected_member = shard_set.selected_member() if shard_set is not None else None
         gf: GGUFFile | None = selected_member.gf if selected_member is not None else None
-        security, sec_notes = run_security_guard(p, mm, shard_set=shard_set)
+        inspection_scope: list[InspectionScopeArea] = []
+        security, sec_notes = run_security_guard(p, mm, shard_set=shard_set, scope=inspection_scope)
         notes.extend(sec_notes)
+        if fmt == "gguf":
+            _upsert_scope(inspection_scope, _gguf_header_scope(shard_set, gf))
+            _upsert_scope(inspection_scope, _gguf_shards_scope(shard_set))
+        elif fmt == "safetensors":
+            _upsert_scope(inspection_scope, _safetensors_header_scope(mm))
         coverage = Coverage.unsupported_format
         capability = Capability.pickle_guard_only
         if fmt == "gguf":
@@ -531,6 +678,16 @@ def analyze_path(
             status = JobStatus.failed
 
         guard_report = handle.verify_unchanged()
+        _upsert_scope(
+            inspection_scope,
+            _tensor_sample_scope(
+                fmt=fmt,
+                deep_verify=deep_verify,
+                shard_set=shard_set,
+                safetensors_meta=safetensors_meta,
+                tensor_sample=tensor_sample,
+            ),
+        )
         sec_inspection = build_security_inspection(
             gf=tensor_view,
             security=security,
@@ -541,6 +698,7 @@ def analyze_path(
             guard_ok=bool(guard_report.get("unchanged")),
             safetensors_meta=safetensors_meta,
             refusal_measured=bool(layer_projections),
+            scope=inspection_scope,
         )
         stage = "stage2_full" if deep_verify else "stage1_sampled"
         shards_complete = shard_set is None or shard_set.complete
@@ -566,6 +724,7 @@ def analyze_path(
             safetensors_meta=safetensors_meta or None,
             security=security,
             sec_notes=sec_notes,
+            scope_out=inspection_scope,
         )
         return InspectionJobResult(
             job_id=job_id,
@@ -585,6 +744,7 @@ def analyze_path(
             theta=theta,
             file_guard=guard_report,
             supply_chain=supply_chain,
+            inspection_scope=inspection_scope,
             notes=notes,
         )
     finally:

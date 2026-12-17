@@ -27,6 +27,21 @@
 | Phase 12 | [PHASE-12-model-genome-ui.md](./PHASE-12-model-genome-ui.md) | 完了 (**v1.1.0**) | リブランド・構成図・i18n・コントラスト |
 | Phase 13 | [PHASE-13-supply-chain.md](./PHASE-13-supply-chain.md) | 進行中 (**v1.3.0**・検証待ち) | Architect レビュー / Composer 実装 — 9 項目サプライチェーン監査・`supply_chain` API |
 
+## ロードマップ（v1.4.0 統合増分）
+
+- [ROADMAP.md](./ROADMAP.md) — v1.4.0 統合増分・検証コマンド・外部独立検証（IV）延期
+- [RELEASE.md](./RELEASE.md) — pin ビルド・`release_manifest.py` 手順
+- [docs/benchmark/report.md](./benchmark/report.md) — 合成ベンチ数値正本
+
+| Phase | 文書 | 状態 | 要点 |
+|---|---|---|---|
+| Phase 14 | [PHASE-14-reliability.md](./PHASE-14-reliability.md) | 手元実装 (**v1.4.0** WS) | `inspection_scope`・`jinja_scan` AST＋regex |
+| Phase 15 | [PHASE-15-benchmark.md](./PHASE-15-benchmark.md) | 手元実装 (**v1.4.0** WS) | `benchmark.py`・`report.md` 正本・IV-2 延期 |
+| Phase 16 | [PHASE-16-comparison.md](./PHASE-16-comparison.md) | 手元実装 (**v1.4.0** WS) | `weight_comparison`・Theta `sampling`・`evaluate_theta.py` |
+| Phase 17 | [PHASE-17-distribution.md](./PHASE-17-distribution.md) | 手元実装 (**v1.4.0** WS) | **MIT (2026-12-17)**・`SECURITY.md`・`release_manifest.py` |
+
+**v1.4.0 は手元統合済み・公開リリースは未。** `1.3.0` 時点の `ci.yml` はリモート成功済み。
+
 ## 設計ボード・QA・履歴
 
 - [design-board.html](./design-board.html) — 概念図（ER）＋画面モック承認ボード

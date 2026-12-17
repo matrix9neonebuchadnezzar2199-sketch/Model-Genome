@@ -110,6 +110,10 @@ def _pyinstaller_command(repo: Path) -> list[str]:
         f"{repo / 'data' / 'references'}{sep}data/references",
         "--add-data",
         f"{repo / 'pyproject.toml'}{sep}.",
+        "--add-data",
+        f"{repo / 'LICENSE'}{sep}.",
+        "--copy-metadata",
+        "jinja2",
         # EXE 本体は torch / theta / pyarrow を除外したまま。外部 Python がこのスクリプトを実行する。
         "--add-data",
         f"{repo / 'model_genome' / 'theta' / 'worker.py'}{sep}model_genome/theta",

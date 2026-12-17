@@ -16,4 +16,14 @@ python scripts/run-user-story-tests.py --matrix-only
 python scripts/run-user-story-tests.py
 ```
 
-Phase 13 サプライチェーン: `DNA-027`（`tests/test_supply_chain.py`）、`DNA-028`/`DNA-029`（`tests/test_supply_chain_ui.py`）、Node `tests/js/supply_chain_harness.js`。
+**版**: v1.4.0（`DNA-004` は `/api/version` と一致）。
+
+| Phase | ストーリー | pytest / Node |
+|-------|-----------|---------------|
+| 13 サプライチェーン | DNA-027〜029 | `test_supply_chain.py`, `test_supply_chain_ui.py`, `supply_chain_harness.js` |
+| 14 信頼性 | DNA-030〜032 | `test_inspection_scope.py`, `test_template_ast.py`, `test_scope_ui.py`, `scope_harness.js` |
+| 15 ベンチ | DNA-033 | `test_benchmark.py` |
+| 16 比較・Theta | DNA-034〜035 | `test_weight_comparison.py`, `test_evaluate_theta.py` |
+| 17 配布 | DNA-036 | `test_release_manifest.py` |
+
+CI は Node ハーネス（poll / supply chain / scope）のあと `run-user-story-tests.py` でマトリクスと `summary.md` を更新する。

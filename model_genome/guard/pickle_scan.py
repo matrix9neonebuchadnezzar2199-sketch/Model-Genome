@@ -102,16 +102,36 @@ _NO_PUSH_OPS = frozenset({"PROTO", "FRAME", "MEMOIZE", "STOP", "POP", "POP_MARK"
 
 MAX_ZIP_ENTRIES = 4096
 MAX_ZIP_PICKLE_BYTES = 64 * 1024 * 1024
+# メンバー読み取り時の展開サイズ合計上限（zip 内の圧縮爆弾対策）。
+MAX_ZIP_DECOMPRESSED_AGG = 256 * 1024 * 1024
 
 
 @dataclass
 class PickleScanResult:
     ok: bool
     hits: list[str]
+    signal_hits: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     pickles: int = 0
     # 先頭の pickle がオペコード列として読めなかった理由。形式推定が外れたファイルの判定に使う。
     parse_error: str | None = None
+    bytes_scanned: int = 0
+    bytes_available: int = 0
+    opcodes_scanned: int = 0
+    opcode_budget_hit: bool = False
+    zip_entries_total: int | None = None
+    zip_entries_scanned: int = 0
+    zip_pkl_members_total: int | None = None
+    zip_pkl_members_scanned: int = 0
+    zip_unreadable: bool = False
+    decompression_budget_hit: bool = False
+    zip_entry_cap_exceeded: bool = False
+    segment_parse_interrupted: bool = False
+    trailing_non_pickle: bool = False
+    member_byte_cap_hits: int = 0
+    member_opcode_budget_hits: int = 0
+    member_parse_errors: int = 0
+    unparsed_tail_bytes: int = 0
 
 
 def classify_global(module: str, name: str) -> str | None:
@@ -123,6 +143,20 @@ def classify_global(module: str, name: str) -> str | None:
     if root in DANGEROUS_MODULE_ROOTS or name in DANGEROUS_NAMES:
         return f"dangerous global {qualified}"
     return f"non-allowlisted global {qualified}"
+
+
+_PROTO_MAGIC = (b"\x80\x02", b"\x80\x03", b"\x80\x04", b"\x80\x05")
+_LEGACY_FIRST = frozenset(b"(c]})KJINldSVXFGi")
+
+
+def _looks_like_pickle_start(chunk: bytes) -> bool:
+    """True when bytes plausibly start another pickle (not raw tensor storage)."""
+    trimmed = chunk.lstrip(b"\x00")
+    if not trimmed:
+        return False
+    if trimmed[:2] in _PROTO_MAGIC:
+        return True
+    return trimmed[0] in _LEGACY_FIRST
 
 
 def _split_global_arg(arg: object) -> tuple[str, str] | None:
@@ -198,13 +232,16 @@ def scan_pickle_bytes(data: bytes, *, max_ops: int = 50_000) -> PickleScanResult
     Returns:
         ``ok`` is False when any hit is found or the first pickle cannot be parsed.
     """
-    hits: list[str] = []
+    signal_hits: list[str] = []
     notes: list[str] = []
     parse_error: str | None = None
     stream = io.BytesIO(data)
     total = len(data)
     pickles = 0
     op_count = 0
+    opcode_budget_hit = False
+    segment_parse_interrupted = False
+    trailing_non_pickle = False
     while stream.tell() < total and op_count <= max_ops:
         start = stream.tell()
         if not data[start : start + 4096].strip(b"\x00"):
@@ -214,22 +251,55 @@ def scan_pickle_bytes(data: bytes, *, max_ops: int = 50_000) -> PickleScanResult
             for op, arg, _pos in pickletools.genops(stream):
                 segment.feed(op.name, arg)
                 if op_count + segment.ops > max_ops:
+                    opcode_budget_hit = True
                     break
         except Exception as exc:  # noqa: BLE001 — pickletools は ValueError 以外も投げる。形式プローブのみ。
+            remainder = data[start:]
             if pickles == 0:
                 parse_error = f"pickle parse error at offset {start}: {exc}"
-                hits.extend(segment.hits)
+                signal_hits.extend(segment.hits)
+            elif _looks_like_pickle_start(remainder):
+                parse_error = f"pickle parse error at offset {start}: {exc}"
+                segment_parse_interrupted = True
+                signal_hits.extend(f"pickle#{pickles + 1}: {hit}" for hit in segment.hits)
             else:
+                trailing_non_pickle = True
                 notes.append(f"pickle scan stopped at offset {start}: trailing non-pickle data")
             break
         op_count += segment.ops
         pickles += 1
-        hits.extend(f"pickle#{pickles}: {hit}" if pickles > 1 else hit for hit in segment.hits)
+        for hit in segment.hits:
+            signal_hits.append(f"pickle#{pickles}: {hit}" if pickles > 1 else hit)
+        if opcode_budget_hit:
+            break
     if op_count > max_ops:
-        hits.append(f"opcode count exceeds budget {max_ops}")
-    all_hits = hits + ([parse_error] if parse_error else [])
+        opcode_budget_hit = True
+        notes.append(f"opcode count exceeds budget {max_ops}")
+    bytes_scanned = stream.tell()
+    unparsed_tail = 0
+    if bytes_scanned < total and not trailing_non_pickle:
+        unparsed_tail = total - bytes_scanned
+    scan_incomplete = bool(
+        opcode_budget_hit
+        or parse_error
+        or segment_parse_interrupted
+        or unparsed_tail
+    )
+    ok = not signal_hits and not scan_incomplete
     return PickleScanResult(
-        ok=not all_hits, hits=all_hits, notes=notes, pickles=pickles, parse_error=parse_error
+        ok=ok,
+        hits=list(signal_hits),
+        signal_hits=signal_hits,
+        notes=notes,
+        pickles=pickles,
+        parse_error=parse_error,
+        bytes_scanned=bytes_scanned,
+        bytes_available=total,
+        opcodes_scanned=op_count,
+        opcode_budget_hit=opcode_budget_hit,
+        segment_parse_interrupted=segment_parse_interrupted,
+        trailing_non_pickle=trailing_non_pickle,
+        unparsed_tail_bytes=unparsed_tail,
     )
 
 
@@ -238,6 +308,8 @@ def scan_zip_pickles(
     *,
     max_entries: int = MAX_ZIP_ENTRIES,
     max_entry_bytes: int = MAX_ZIP_PICKLE_BYTES,
+    max_decompressed_agg: int = MAX_ZIP_DECOMPRESSED_AGG,
+    max_ops: int = 50_000,
 ) -> PickleScanResult:
     """Scan ``*.pkl`` members of a ZIP container (PyTorch ``torch.save`` zip format).
 
@@ -246,27 +318,92 @@ def scan_zip_pickles(
     Returns:
         Aggregated result; ``pickles`` counts the scanned ``.pkl`` members.
     """
-    hits: list[str] = []
+    signal_hits: list[str] = []
     notes: list[str] = []
     scanned = 0
+    zip_entries_total: int | None = None
+    zip_entries_scanned = 0
+    pkl_members_total = 0
+    pkl_members_scanned = 0
+    decompressed_agg = 0
+    decompression_budget_hit = False
+    zip_unreadable = False
+    zip_entry_cap_exceeded = False
+    member_byte_cap_hits = 0
+    member_opcode_budget_hits = 0
+    member_parse_errors = 0
     try:
         with zipfile.ZipFile(path) as archive:
             infos = archive.infolist()
-            if len(infos) > max_entries:
+            zip_entries_total = len(infos)
+            pkl_members_total = sum(
+                1
+                for info in infos
+                if not info.is_dir() and info.filename.lower().endswith(".pkl")
+            )
+            zip_entry_cap_exceeded = len(infos) > max_entries
+            if zip_entry_cap_exceeded:
                 notes.append(f"zip entries {len(infos)} exceed cap {max_entries}; scanned the first {max_entries}")
             for info in infos[:max_entries]:
+                zip_entries_scanned += 1
                 if info.is_dir() or not info.filename.lower().endswith(".pkl"):
                     continue
+                planned_read = min(int(info.file_size), max_entry_bytes) if info.file_size else max_entry_bytes
+                if decompressed_agg + planned_read > max_decompressed_agg:
+                    decompression_budget_hit = True
+                    notes.append(
+                        f"aggregate pickle read would exceed {max_decompressed_agg}; "
+                        "stopped before next pickle member"
+                    )
+                    break
                 with archive.open(info) as member:
                     blob = member.read(max_entry_bytes + 1)
+                read_len = min(len(blob), max_entry_bytes)
+                decompressed_agg += read_len
                 if len(blob) > max_entry_bytes:
-                    notes.append(f"{info.filename}: larger than {max_entry_bytes} bytes; scanned prefix only")
+                    member_byte_cap_hits += 1
+                    notes.append("zip pickle member exceeds per-member byte cap; scanned prefix only")
                     blob = blob[:max_entry_bytes]
-                result = scan_pickle_bytes(blob)
+                result = scan_pickle_bytes(blob, max_ops=max_ops)
+                pkl_members_scanned += 1
                 scanned += 1
-                hits.extend(f"{info.filename}: {hit}" for hit in result.hits)
+                signal_hits.extend(f"{info.filename}: {hit}" for hit in result.signal_hits)
                 notes.extend(f"{info.filename}: {note}" for note in result.notes)
+                if result.parse_error or result.segment_parse_interrupted:
+                    member_parse_errors += 1
+                if result.opcode_budget_hit:
+                    member_opcode_budget_hits += 1
     except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, NotImplementedError, RuntimeError) as exc:
         # 暗号化・未対応圧縮・壊れた ZIP は中身を読めない。安全とも危険とも言わない。
+        zip_unreadable = True
         notes.append(f"zip container unreadable: {type(exc).__name__}: {exc}")
-    return PickleScanResult(ok=not hits, hits=hits, notes=notes, pickles=scanned)
+    zip_incomplete = bool(
+        zip_unreadable
+        or decompression_budget_hit
+        or zip_entry_cap_exceeded
+        or member_byte_cap_hits
+        or member_opcode_budget_hits
+        or member_parse_errors
+        or (pkl_members_total is not None and pkl_members_scanned < pkl_members_total)
+    )
+    ok = not signal_hits and not zip_incomplete
+    return PickleScanResult(
+        ok=ok,
+        hits=list(signal_hits),
+        signal_hits=signal_hits,
+        notes=notes,
+        pickles=scanned,
+        zip_entries_total=zip_entries_total,
+        zip_entries_scanned=zip_entries_scanned,
+        zip_pkl_members_total=pkl_members_total if zip_entries_total is not None else None,
+        zip_pkl_members_scanned=pkl_members_scanned,
+        zip_unreadable=zip_unreadable,
+        decompression_budget_hit=decompression_budget_hit,
+        zip_entry_cap_exceeded=zip_entry_cap_exceeded if zip_entries_total is not None else False,
+        member_byte_cap_hits=member_byte_cap_hits if zip_entries_total is not None else 0,
+        member_opcode_budget_hits=member_opcode_budget_hits if zip_entries_total is not None else 0,
+        member_parse_errors=member_parse_errors if zip_entries_total is not None else 0,
+        parse_error=None,
+        opcode_budget_hit=member_opcode_budget_hits > 0 if zip_entries_total is not None else False,
+        segment_parse_interrupted=member_parse_errors > 0 if zip_entries_total is not None else False,
+    )

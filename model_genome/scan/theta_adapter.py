@@ -476,7 +476,12 @@ def _read_stderr(proc: subprocess.Popen[str], chunks: list[str]) -> None:
 def _panel_from_worker(payload: object) -> ThetaPanel:
     if not isinstance(payload, dict):
         raise TypeError("Theta result is missing status")
-    return ThetaPanel(**payload)
+    data = dict(payload)
+    sampling = data.pop("sampling", None)
+    panel = ThetaPanel(**data)
+    if isinstance(sampling, dict) and sampling:
+        return panel.model_copy(update={"sampling": sampling})
+    return panel
 
 
 def _run_inprocess_theta(

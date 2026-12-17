@@ -1,0 +1,116 @@
+# Phase 17: manual release integrity only. No publish, no secrets, no push triggers.
+name: release-integrity
+
+on:
+  workflow_dispatch:
+    inputs:
+      attest:
+        description: Opt-in SLSA build provenance attestation for wheel and EXE artifacts
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-metadata:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Locked virtual environment
+        shell: pwsh
+        run: |
+          uv venv .venv-release --python 3.12
+          uv pip sync requirements-release.lock --python .venv-release\Scripts\python.exe
+
+      - name: Install project (editable, no deps)
+        shell: pwsh
+        run: |
+          uv pip install --python .venv-release\Scripts\python.exe --no-deps --no-build-isolation -e .
+
+      - name: Build wheel (wheel only)
+        shell: pwsh
+        run: |
+          .\.venv-release\Scripts\python.exe -m hatchling build -t wheel -o dist
+
+      - name: Build Windows EXE
+        shell: pwsh
+        run: |
+          .\.venv-release\Scripts\python.exe scripts/build_exe.py
+
+      - name: Stage release artifacts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/release | Out-Null
+          Copy-Item dist/*.whl, dist/Model-Genome.exe, LICENSE dist/release/
+
+      - name: Generate release metadata
+        shell: pwsh
+        run: |
+          .\.venv-release\Scripts\python.exe scripts/release_manifest.py write `
+            --root dist/release `
+            --out-dir dist/release-metadata `
+            --repo-root .
+
+      - name: Verify manifest
+        shell: pwsh
+        run: |
+          .\.venv-release\Scripts\python.exe scripts/release_manifest.py verify `
+            --root dist/release `
+            --manifest dist/release-metadata/release-manifest.json
+
+      - name: Upload release binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-genome-release-binaries
+          path: |
+            dist/release/
+          if-no-files-found: error
+
+      - name: Upload release metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-genome-release-metadata
+          path: |
+            dist/release-metadata/
+          if-no-files-found: error
+
+  attest-release:
+    needs: build-and-metadata
+    if: >-
+      needs.build-and-metadata.result == 'success' &&
+      github.event.inputs.attest == 'true'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      attestations: write
+      id-token: write
+    steps:
+      - name: Download release binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: model-genome-release-binaries
+          path: attest/
+
+      - name: Attest wheel and EXE (opt-in)
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            attest/*.whl
+            attest/Model-Genome.exe

@@ -35,6 +35,153 @@ _SUPPLY_CHAIN_IDS = (
     "baseline",
 )
 
+_SCOPE_AREA_LABELS = {
+    "file_format": "File format",
+    "pickle_zip": "Pickle / ZIP members",
+    "gguf_header": "GGUF header",
+    "gguf_shards": "GGUF shards",
+    "safetensors_header": "Safetensors header",
+    "tensor_sample": "Tensor sample fingerprints",
+    "security_five": "Security five categories",
+    "jinja": "Jinja template",
+    "jinja_ast": "Jinja AST",
+    "jinja_regex_fallback": "Jinja regex fallback",
+    "sidecar": "Sidecar files",
+    "modelfile": "Modelfile",
+    "tokenizer_config": "tokenizer_config.json",
+    "supply_chain_nine": "Supply chain nine rows",
+}
+
+_SCOPE_BLIND = {
+    "pickle_zip": "Encrypted ZIP; members beyond cap",
+    "tensor_sample": "Unsampled tensors",
+    "safetensors_header": "Tensor payload bytes not read",
+}
+
+
+def _format_scope_progress(checked: int, total: int | None, unit: str) -> str:
+    if total is None:
+        return str(checked) if checked > 0 else "—"
+    suffix = f" {unit}" if unit else ""
+    return f"{checked}/{total}{suffix}"
+
+
+def _render_inspection_scope_section(rows: list[dict[str, Any]]) -> str:
+    if not rows:
+        return (
+            '<section class="card"><h2>Inspection scope</h2>'
+            '<p class="meta">No inspection_scope rows recorded (treated as not checked).</p></section>'
+        )
+    body_parts: list[str] = []
+    for row in rows:
+        area = str(row.get("area", ""))
+        label = _SCOPE_AREA_LABELS.get(area, area)
+        state = html.escape(str(row.get("state", "not_checked")))
+        progress = html.escape(_format_scope_progress(int(row.get("checked") or 0), row.get("total"), str(row.get("unit") or "")))
+        reasons_raw = row.get("reasons") or []
+        reasons_items = "".join(f'<li class="mono">{html.escape(str(item))}</li>' for item in reasons_raw if item)
+        reasons_html = f'<ul class="supply-chain-evidence">{reasons_items}</ul>' if reasons_items else "—"
+        blind = _SCOPE_BLIND.get(area, "")
+        blind_html = html.escape(blind) if blind else "—"
+        body_parts.append(
+            f"<tr><th scope=\"row\">{html.escape(label)}</th><td>{state}</td>"
+            f"<td class=\"mono\">{progress}</td><td>{reasons_html}</td><td>{blind_html}</td></tr>"
+        )
+    return (
+        '<section class="card"><h2>Inspection scope</h2>'
+        '<p class="meta">Independent of detections. Offline synthetic benchmark only; real-world precision unknown.</p>'
+        "<table><thead><tr><th>Area</th><th>State</th><th>Progress</th><th>Reasons</th><th>Blind spots</th></tr></thead>"
+        f"<tbody>{''.join(body_parts)}</tbody></table></section>"
+    )
+
+
+def _normalize_scope_rows(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    rows: list[dict[str, Any]] = []
+    for row in raw:
+        if isinstance(row, BaseModel):
+            row = row.model_dump(mode="json")
+        if not isinstance(row, dict):
+            continue
+        area = row.get("area")
+        if not isinstance(area, str) or not area:
+            continue
+        reasons_raw = row.get("reasons")
+        reasons = [str(item) for item in reasons_raw] if isinstance(reasons_raw, list) else []
+        rows.append(
+            {
+                "area": area,
+                "state": str(row.get("state") or "not_checked"),
+                "checked": int(row.get("checked") or 0),
+                "total": row.get("total"),
+                "unit": str(row.get("unit") or ""),
+                "reasons": reasons,
+            }
+        )
+    return rows
+
+
+def _render_theta_sampling_section(theta: Any) -> str:
+    if theta is None:
+        return ""
+    if isinstance(theta, BaseModel):
+        theta = theta.model_dump(mode="json")
+    if not isinstance(theta, dict):
+        return ""
+    sampling = theta.get("sampling")
+    if not isinstance(sampling, dict) or not sampling:
+        return (
+            '<section class="card"><h2>Theta sampling</h2>'
+            '<p class="meta">No sampling record (legacy or Theta not run).</p></section>'
+        )
+    limits = sampling.get("limits") if isinstance(sampling.get("limits"), dict) else {}
+    max_bytes = limits.get("max_bytes")
+    max_tensors = limits.get("max_tensors")
+    missing_raw = sampling.get("missing")
+    missing = [html.escape(str(item)) for item in missing_raw] if isinstance(missing_raw, list) else []
+    missing_html = ", ".join(missing) if missing else "—"
+    return (
+        '<section class="card"><h2>Theta sampling</h2>'
+        '<p class="meta">Byte/tensor counts within caps—not an accuracy guarantee.</p>'
+        "<table><tbody>"
+        f"<tr><th>Tensors sampled</th><td>{html.escape(str(sampling.get('sampled_tensors', '—')))}"
+        f" / {html.escape(str(sampling.get('total_tensors', '—')))}</td></tr>"
+        f"<tr><th>Bytes read</th><td>{html.escape(str(sampling.get('sampled_bytes', '—')))}"
+        f" / {html.escape(str(max_bytes if max_bytes is not None else '—'))}</td></tr>"
+        f"<tr><th>Limits</th><td>max_tensors={html.escape(str(max_tensors if max_tensors is not None else '—'))}</td></tr>"
+        f"<tr><th>Missing tensors</th><td>{missing_html}</td></tr>"
+        "</tbody></table></section>"
+    )
+
+
+def _render_weight_comparison_section(wc: Any) -> str:
+    if isinstance(wc, BaseModel):
+        wc = wc.model_dump(mode="json")
+    if not isinstance(wc, dict):
+        wc = {}
+    mean = wc.get("mean_cosine")
+    mean_text = "—" if mean is None else html.escape(str(mean))
+    reasons_raw = wc.get("reasons")
+    reasons = [str(item) for item in reasons_raw] if isinstance(reasons_raw, list) else []
+    reasons_items = "".join(f'<li class="mono">{html.escape(item)}</li>' for item in reasons)
+    reasons_html = f'<ul class="supply-chain-evidence">{reasons_items}</ul>' if reasons_items else "—"
+    cross = bool(wc.get("cross_quantization"))
+    return (
+        '<section class="card"><h2>Weight sample comparison</h2>'
+        '<p class="meta">Numeric dequant prefix sample—not tampering proof. '
+        "Cross-quantization alone is not tampering.</p>"
+        "<table><tbody>"
+        f"<tr><th>State</th><td>{html.escape(str(wc.get('state', 'not_checked')))}</td></tr>"
+        f"<tr><th>Sampled / eligible</th><td>{html.escape(str(wc.get('sampled_tensors', 0)))}"
+        f" / {html.escape(str(wc.get('eligible_tensors', 0)))} tensors</td></tr>"
+        f"<tr><th>Mean cosine</th><td class=\"mono\">{mean_text}</td></tr>"
+        f"<tr><th>Cross-quantization</th><td>{html.escape('yes' if cross else 'no')}</td></tr>"
+        f"<tr><th>Reasons</th><td>{reasons_html}</td></tr>"
+        "</tbody></table></section>"
+    )
+
+
 _SUPPLY_CHAIN_LABELS = {
     "metadata": "GGUF metadata",
     "jinja": "Dangerous Jinja",
@@ -133,9 +280,13 @@ def render_analysis_html(result: InspectionJobResult) -> str:
         supply_rows,
         caption="Single-file static checks. Baseline row compares enrolled templates.",
     )
+    scope_section = _render_inspection_scope_section(_normalize_scope_rows(result.inspection_scope))
+    theta_section = _render_theta_sampling_section(result.theta)
     parts = [
         _header(title, sha),
         supply_section,
+        scope_section,
+        theta_section,
         '<section class="card"><h2>Summary</h2><table>',
         f"<tr><th>Primary DNA</th><td>{primary} ({pct}%)</td></tr>",
         f"<tr><th>Coverage</th><td>{html.escape(str(axes.coverage.value))}</td></tr>",
@@ -159,9 +310,11 @@ def render_compare_html(result: ModelCompareResult) -> str:
         supply_rows,
         caption="A is the user-selected reference; B is the comparison target (not labeled official).",
     )
+    weight_section = _render_weight_comparison_section(result.weight_comparison)
     parts = [
         _header(title),
         supply_section,
+        weight_section,
         '<section class="card"><h2>Compare summary</h2><table>',
         f"<tr><th>A</th><td>{html.escape(result.path_a)}</td></tr>",
         f"<tr><th>B</th><td>{html.escape(result.path_b)}</td></tr>",

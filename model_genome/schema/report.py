@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -194,6 +194,25 @@ class ThetaPanel(BaseModel):
     reason: str | None = None
     neighbors: list[dict[str, Any]] = Field(default_factory=list)
     latent_dim: int = 128
+    sampling: dict[str, Any] = Field(default_factory=dict)
+
+
+class InspectionScopeArea(BaseModel):
+    area: str
+    state: Literal["complete", "partial", "not_checked", "not_applicable"]
+    checked: int = Field(default=0, ge=0)
+    total: int | None = Field(default=None, ge=0)
+    unit: str = ""
+    reasons: list[str] = Field(default_factory=list)
+
+
+class WeightComparison(BaseModel):
+    state: str = "not_checked"
+    sampled_tensors: int = 0
+    eligible_tensors: int = 0
+    mean_cosine: float | None = None
+    cross_quantization: bool = False
+    reasons: list[str] = Field(default_factory=list)
 
 
 class ShardInfo(BaseModel):
@@ -234,6 +253,7 @@ class InspectionJobResult(BaseModel):
     theta: ThetaPanel | None = None
     file_guard: dict[str, Any] = Field(default_factory=dict)
     supply_chain: list[SupplyChainCheck] = Field(default_factory=list)
+    inspection_scope: list[InspectionScopeArea] = Field(default_factory=list)
     notes: list[str] = Field(default_factory=list)
 
 
@@ -277,4 +297,5 @@ class ModelCompareResult(BaseModel):
     layer_diffs: list[LayerDeltaItem] = Field(default_factory=list)
     modified_sample: list[CompareTensorDiff] = Field(default_factory=list)
     supply_chain: list[SupplyChainCheck] = Field(default_factory=list)
+    weight_comparison: WeightComparison = Field(default_factory=WeightComparison)
     notes: list[str] = Field(default_factory=list)

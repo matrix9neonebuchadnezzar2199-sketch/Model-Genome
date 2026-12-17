@@ -53,7 +53,7 @@ STORIES = [
         "user_story": "ツール名直下に版を常時見たい",
         "precondition": "UI 読込",
         "steps": "GET /api/version を UI が fetch",
-        "expected_behavior": "サイドバーに v1.3.0（GET /api/version と get_version() が一致）",
+        "expected_behavior": "サイドバーに v1.4.0（GET /api/version と get_version() が一致）",
         "apis": "GET /api/version",
         "impl_status": "implemented",
         "test_method": "unit",
@@ -449,6 +449,232 @@ STORIES = [
             "tests/test_supply_chain_ui.py::test_export_html_from_typed_reports_and_api;"
             "tests/test_supply_chain_ui.py::test_cli_analyze_html_preserves_supply_chain_flags;"
             "tests/test_supply_chain_ui.py::test_empty_supply_chain_list_renders_nine_unavailable"
+        ),
+    },
+    {
+        "story_id": "DNA-030",
+        "epic": "信頼性",
+        "feature": "inspection_scope（バックエンド）",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "単独解析で各検査領域が complete/partial/not_checked として返り、cap 超過でも悪性 pickle は検知されたままにしたい",
+        "precondition": "合成 pickle・ZIP・GGUF シャード・safetensors を tests/fixtures 相当で用意できる",
+        "steps": (
+            "1. 壊れた pickle で analyze_path し pickle_zip が partial・guard が clean 以外であることを確認する "
+            "2. 良性 ZIP pickle で scope complete を確認する "
+            "3. 欠損 GGUF シャードで gguf_shards partial を確認する "
+            "4. inspection_scope の area が重複なく列挙されることを確認する "
+            "5. 悪性 pickle は scope 付与後も malicious と判定されることを確認する"
+        ),
+        "expected_behavior": (
+            "InspectionJobResult.inspection_scope が area ごとに state・checked/total・reasons を返す。"
+            "opcode/ZIP cap は partial かつ flagged は維持。"
+            "欠損シャードは partial。area 名は契約どおり一意"
+        ),
+        "apis": "POST /api/analyze",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_inspection_scope.py::test_malformed_pickle_scope_partial_and_guard_not_clean;"
+            "tests/test_inspection_scope.py::test_benign_zip_pickle_scope_complete;"
+            "tests/test_inspection_scope.py::test_missing_gguf_shard_partial_scope;"
+            "tests/test_inspection_scope.py::test_inspection_scope_unique_areas;"
+            "tests/test_inspection_scope.py::test_malicious_pickle_still_detected_with_scope"
+        ),
+    },
+    {
+        "story_id": "DNA-031",
+        "epic": "信頼性",
+        "feature": "Jinja AST＋regex 二経路",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "chat_template を compile/render せず AST と regex で検査し、構文壊れでも hidden は regex で拾いたい",
+        "precondition": "合成 GGUF に inert・危険 import・LIPSUM globals・hidden パターンのテンプレを載せられる",
+        "steps": (
+            "1. 通常チャット整形テンプレで jinja_ast が complete になることを確認する "
+            "2. {% import os %} で regex と AST が共に positive になることを確認する "
+            "3. monkeypatch で AST 不可時は complete にならないことを確認する "
+            "4. parse_only で compile/render が呼ばれないことを確認する "
+            "5. supply_chain の jinja 行と scope の jinja カバレッジが一致することを確認する"
+        ),
+        "expected_behavior": (
+            "AST complete は無害テンプレのみ。"
+            "危険ノードは flagged。構文壊れは ast_not_parsed で regex が担当。"
+            "hidden 行は jinja_syntax 行と分離。バンドルに jinja2 メタデータと LICENSE 記載"
+        ),
+        "apis": "POST /api/analyze",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_template_ast.py::test_inert_ordinary_chat_formatting_ast_complete;"
+            "tests/test_template_ast.py::test_regex_and_ast_positive_import;"
+            "tests/test_template_ast.py::test_jinja_unavailable_ast_never_complete;"
+            "tests/test_template_ast.py::test_parse_only_no_compile_or_render;"
+            "tests/test_template_ast.py::test_supply_chain_scope_jinja_coverage;"
+            "tests/test_template_ast.py::test_hidden_row_separate_from_jinja_syntax"
+        ),
+    },
+    {
+        "story_id": "DNA-032",
+        "epic": "UI",
+        "feature": "検査範囲・重み比較・Theta サンプル表示",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "セキュリティ検査ビューで inspection_scope 表と export・Node ハーネスで weight/theta ラベルを確認したい",
+        "precondition": "web/index.html・app.js・i18n.js が配布物に含まれる",
+        "steps": (
+            "1. index.html に inspection-scope ホストがあることを確認する "
+            "2. app.js の scope/weight_comparison/ThetaPanel.sampling 契約を確認する "
+            "3. i18n に scope・weight・theta キーがあることを確認する "
+            "4. render_analysis_html と POST /api/export/html で scope 行が載ることを確認する "
+            "5. node tests/js/scope_harness.js が exit 0 で ok を 7 件出すことを確認する"
+        ),
+        "expected_behavior": (
+            "DOM に inspection-scope カードとホスト。"
+            "export HTML に検査範囲・Weight sample comparison。"
+            "ハーネス 7 ok。旧履歴 JSON でも export が落ちない"
+        ),
+        "apis": "POST /api/export/html",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_scope_ui.py::test_security_view_has_inspection_scope_hosts;"
+            "tests/test_scope_ui.py::test_app_js_declares_scope_contract;"
+            "tests/test_scope_ui.py::test_i18n_scope_weight_theta_keys;"
+            "tests/test_scope_ui.py::test_export_html_scope_weight_theta_and_api;"
+            "tests/test_scope_ui.py::test_old_history_without_scope_fields_export;"
+            "tests/test_scope_ui.py::test_scope_ui_node_harness"
+        ),
+    },
+    {
+        "story_id": "DNA-033",
+        "epic": "ベンチマーク",
+        "feature": "合成オフラインベンチ（Phase 15）",
+        "route": "scripts/benchmark.py",
+        "persona": "QA",
+        "user_story": "manifest 上の check_key ごとに決定的 metrics を出し abstention を成功に数えないようにしたい",
+        "precondition": "data/benchmark/manifest.json と兄弟 fixture のみ",
+        "steps": (
+            "1. manifest が全 check_key と slug を検証することを確認する "
+            "2. fixture index が兄弟のみであることを確認する "
+            "3. 同一入力で metrics 形状と determinism が一致することを確認する "
+            "4. abstention が TN に数えられないことを確認する "
+            "5. 未知 check_key と禁止 sidecar が拒否されることを確認する"
+        ),
+        "expected_behavior": (
+            "manifest 検証 pass。metrics に confusion・precision/recall・wilson_ci。"
+            "2 回連続で同一ハッシュ。abstention 別バケット。"
+            "不正 manifest・隣接外 fixture は失敗"
+        ),
+        "apis": "",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_benchmark.py::test_manifest_validates_all_check_keys_and_slugs;"
+            "tests/test_benchmark.py::test_fixture_index_must_be_sibling_only;"
+            "tests/test_benchmark.py::test_benchmark_metrics_shape_and_determinism;"
+            "tests/test_benchmark.py::test_abstention_not_counted_as_tn;"
+            "tests/test_benchmark.py::test_manifest_unknown_check_key_rejected;"
+            "tests/test_benchmark.py::test_forbidden_sidecar_rejected"
+        ),
+    },
+    {
+        "story_id": "DNA-034",
+        "epic": "比較",
+        "feature": "weight_comparison サンプルコサイン",
+        "route": "/",
+        "persona": "解析者",
+        "user_story": "2 モデル比較で byte identity に加え bounded サンプルの mean_cosine と cross_quant フラグを見たい",
+        "precondition": "合成 GGUF ペア（同一 Q8・異ペイロード・型不一致）を用意できる",
+        "steps": (
+            "1. 同一 Q8 ペアで mean_cosine が高いことを確認する "
+            "2. 異ペイロードでコサインが下がることを確認する "
+            "3. F32 vs Q8 で cross_quantization が立つことを確認する "
+            "4. 非対応量子化では cosine を試みないことを確認する "
+            "5. compare_models の stage1/stage2_full に weight_comparison が載ることを確認する"
+        ),
+        "expected_behavior": (
+            "eligible/sampled_tensors と mean_cosine が返る。"
+            "型不一致は skipped＋cross_quantization=true。"
+            "prefix-only は partial。キャンセル時も partial 理由付き"
+        ),
+        "apis": "POST /api/compare",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_weight_comparison.py::test_same_q8_pair_high_cosine;"
+            "tests/test_weight_comparison.py::test_different_payload_lower_cosine;"
+            "tests/test_weight_comparison.py::test_cross_quant_f32_vs_q8_finite_cosine;"
+            "tests/test_weight_comparison.py::test_unsupported_quant_no_cosine;"
+            "tests/test_weight_comparison.py::test_compare_models_integrates_stage1;"
+            "tests/test_weight_comparison.py::test_compare_models_stage2_full;"
+            "tests/test_weight_comparison.py::test_cancellation_partial"
+        ),
+    },
+    {
+        "story_id": "DNA-035",
+        "epic": "Theta",
+        "feature": "sampling 記録と evaluate_theta（Phase 16）",
+        "route": "scripts/evaluate_theta.py",
+        "persona": "解析者",
+        "user_story": "Theta アダプタが caps/actuals を残し、ラベル付き JSON から offline top-k 精度を出したい",
+        "precondition": "ラベル付き・無ラベル・壊れた予測 JSON を用意できる",
+        "steps": (
+            "1. ThetaSamplingDict が caps と actuals を記録することを確認する "
+            "2. in-process / external アダプタが sampling を返すことを確認する "
+            "3. evaluate_theta が metrics と unknown 除外を計算することを確認する "
+            "4. ラベル無しは status unknown・分母 0 はスコア無しになることを確認する "
+            "5. CLI roundtrip が exit 0 で JSON を書くことを確認する"
+        ),
+        "expected_behavior": (
+            "mock 失敗時も sampling が欠落しない。"
+            "metrics に top-k 精度。unknown ラベルは除外。"
+            "不正 JSON は非 0 exit"
+        ),
+        "apis": "GET /api/settings/theta",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_evaluate_theta.py::test_theta_sampling_dict_records_caps_and_actuals;"
+            "tests/test_evaluate_theta.py::test_inprocess_theta_adapter_sampling;"
+            "tests/test_evaluate_theta.py::test_external_theta_adapter_sampling;"
+            "tests/test_evaluate_theta.py::test_evaluate_theta_metrics_and_unknown_exclusion;"
+            "tests/test_evaluate_theta.py::test_evaluate_theta_no_labels_unknown_status;"
+            "tests/test_evaluate_theta.py::test_evaluate_theta_malformed_exit;"
+            "tests/test_evaluate_theta.py::test_evaluate_theta_cli_roundtrip"
+        ),
+    },
+    {
+        "story_id": "DNA-036",
+        "epic": "配布",
+        "feature": "release_manifest・SBOM（Phase 17）",
+        "route": "scripts/release_manifest.py",
+        "persona": "Release",
+        "user_story": "dist 配下の sha256 マニフェスト検証・CycloneDX 形 SBOM・パスサニタイズを自動テストで担保したい",
+        "precondition": "一時 dist 相当ディレクトリを pytest で用意できる",
+        "steps": (
+            "1. stream_sha256 と manifest の順序が安定することを確認する "
+            "2. verify が一致/不一致/余分ファイルを検出することを確認する "
+            "3. 禁止 env パスが拒否されることを確認する "
+            "4. export パスがリポジトリ相対にサニタイズされることを確認する "
+            "5. installed closure と CycloneDX SBOM 形状を確認する"
+        ),
+        "expected_behavior": (
+            "release-manifest.json に相対パス・sha256・bytes。"
+            "verify mismatch で失敗。SBOM metadata.version は 1.4.0。"
+            ".env 等は拒否"
+        ),
+        "apis": "",
+        "impl_status": "implemented",
+        "test_method": "unit",
+        "test_refs": (
+            "tests/test_release_manifest.py::test_stream_sha256_and_manifest_order;"
+            "tests/test_release_manifest.py::test_verify_ok_and_mismatch;"
+            "tests/test_release_manifest.py::test_verify_extra_file_fails;"
+            "tests/test_release_manifest.py::test_denied_env_rejected;"
+            "tests/test_release_manifest.py::test_sanitize_export_path_relative_to_repo;"
+            "tests/test_release_manifest.py::test_installed_closure_includes_dependency;"
+            "tests/test_release_manifest.py::test_cyclonedx_sbom_shape"
         ),
     },
 ]

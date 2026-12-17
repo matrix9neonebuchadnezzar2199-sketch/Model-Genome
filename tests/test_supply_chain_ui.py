@@ -44,6 +44,11 @@ def test_app_js_declares_supply_chain_contract() -> None:
     assert "normalizeSupplyChainRows" in script
     assert "compareResultBanners" in script
     assert "renderSupplyChainSecurityPanel" in script
+    assert "renderSupplyChainIntro" in script
+    assert "supplyChainRowReasonText" in script
+    assert 'SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_URL = "gguf:metadata rule=metadata_url"' in script
+    assert 'SUPPLY_CHAIN_EVIDENCE_GGUF_METADATA_KEY = "gguf:metadata rule=metadata_key"' in script
+    assert "metadata_key=" not in script
     for check_id in ("metadata", "jinja", "baseline"):
         assert f'"{check_id}"' in script
 
@@ -58,6 +63,12 @@ def test_i18n_supply_chain_and_help_keys() -> None:
     assert '"supplyChain.hintSingle": "メタデータと同じフォルダの設定ファイルを静的に検査します。基準との照合には2モデル比較を使います。"' in i18n
     assert '"supplyChain.id.metadata": "モデルのメタデータ"' in i18n
     assert '"supplyChain.id.jinja": "Jinja テンプレートの危険な構文"' in i18n
+    assert '"supplyChain.col.reason"' in i18n
+    assert '"supplyChain.reason.metadataUrl": "メタデータにURLが含まれています。配布元の紹介など正当な用途でも表示されます。"' in i18n
+    assert '"supplyChain.reason.modelfile.absent"' in i18n
+    assert '"status.not_compared": "未比較"' in i18n
+    assert "metadata_key_unknown" not in i18n
+    assert "metadataUrlKey" not in i18n
     assert "1〜8 行はモデル B" in i18n
     assert '"supplyChain.title": "AI supply chain inspection"' in i18n
     assert "配布まわり" not in i18n
@@ -159,4 +170,9 @@ def test_supply_chain_ui_node_harness() -> None:
         check=False,
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
-    assert proc.stdout.count("ok ") == 6
+    assert proc.stdout.count("ok ") == 12
+
+
+def test_supply_chain_table_pill_nowrap_in_css() -> None:
+    css = _read_web("styles.css")
+    assert ".supply-chain-table .sec-pill { white-space: nowrap; }" in css

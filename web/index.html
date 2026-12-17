@@ -222,6 +222,15 @@
           <p class="muted supply-chain-hint" id="supply-chain-security-hint" data-i18n="supplyChain.hintSingle">メタデータと同じフォルダの設定ファイルを静的に検査します。基準との照合には2モデル比較を使います。</p>
           <div id="supply-chain-security-host" class="table-wrap" role="region" aria-labelledby="supply-chain-security-title"></div>
         </section>
+        <section class="card inspection-scope-card" id="inspection-scope-security-card" aria-labelledby="inspection-scope-security-title">
+          <div class="card-row">
+            <h3 id="inspection-scope-security-title" data-i18n="inspectionScope.title">検査範囲（見た／見ていない）</h3>
+            <span class="muted" id="inspection-scope-security-summary" aria-live="polite"></span>
+          </div>
+          <p class="muted inspection-scope-hint" id="inspection-scope-security-hint" data-i18n="inspectionScope.hint">各領域の走査上限と未検査は、検出の有無とは独立です。単一の信頼度％は示しません。</p>
+          <p class="muted small inspection-scope-benchmark-note" id="inspection-scope-benchmark-note" data-i18n="inspectionScope.benchmarkNote">オフライン合成ベンチのみ内部検証。実運用モデル全体での精度は不明です。</p>
+          <div id="inspection-scope-security-host" class="table-wrap" role="region" aria-labelledby="inspection-scope-security-title"></div>
+        </section>
         <div id="security-findings-host" class="sec-findings-grid"></div>
       </section>
 

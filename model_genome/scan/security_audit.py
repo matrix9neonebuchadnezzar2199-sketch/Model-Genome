@@ -6,11 +6,13 @@ from model_genome.parsers.gguf_reader import GGUFFile
 from model_genome.parsers.shard_set import MergedTensors
 from model_genome.schema.report import (
     DnaLineageResult,
+    InspectionScopeArea,
     PatchFindings,
     SecurityAssessment,
     SecurityFindingItem,
     SecurityInspectionReport,
 )
+from model_genome.scan.security import pickle_scope_incomplete
 
 # llama.cpp の LLM_TENSOR_NAMES 由来の既知名。前方一致だけだと output_backdoor / attn_evil も標準扱いになるため、
 # attn_ / ffn_ と全体テンソルは語を列挙し、末尾を .weight 等で閉じる。
@@ -72,6 +74,33 @@ def _custom_safetensors(safetensors_meta: dict | None) -> list[str]:
     return [str(name) for name in raw if isinstance(name, str) and name]
 
 
+def _append_security_five_scope(
+    scope: list[InspectionScopeArea],
+    axis_statuses: list[str],
+    *,
+    security: SecurityAssessment,
+    pickle_incomplete: bool,
+) -> None:
+    not_applicable = sum(1 for status in axis_statuses if status == "not_applicable")
+    eligible = 5 - not_applicable
+    resolved = sum(1 for status in axis_statuses if status in ("clean", "detected", "warning"))
+    guard_incomplete = security == SecurityAssessment.inconclusive or pickle_incomplete
+    state = "complete" if resolved >= eligible and not guard_incomplete else "partial"
+    scope.append(
+        InspectionScopeArea(
+            area="security_five",
+            state=state,
+            checked=resolved,
+            total=eligible,
+            unit="category",
+            reasons=[
+                "policy: not_applicable excluded from eligible total",
+                "inconclusive or partial file_guard counts as warning not detection",
+            ][:8],
+        )
+    )
+
+
 def build_security_inspection(
     *,
     gf: GGUFFile | MergedTensors | None,
@@ -83,6 +112,8 @@ def build_security_inspection(
     guard_ok: bool,
     safetensors_meta: dict | None = None,
     refusal_measured: bool = True,
+    inspection_scope: list[InspectionScopeArea] | None = None,
+    scope: list[InspectionScopeArea] | None = None,
 ) -> SecurityInspectionReport:
     """Five security findings. ``gf`` may be a merged view over every shard.
 
@@ -263,19 +294,60 @@ def build_security_inspection(
         )
 
     # 5. ファイル・実行安全性（Zero-Execution Guard）
-    fg_bad = (not guard_ok) or security in (SecurityAssessment.malicious_opcode_detected, SecurityAssessment.structure_anomaly)
-    file_guard_status = "detected" if fg_bad else "clean"
+    scope_rows = inspection_scope if inspection_scope is not None else scope
+    pickle_zip = next((row for row in (scope_rows or []) if row.area == "pickle_zip"), None)
+    pickle_incomplete = pickle_scope_incomplete(pickle_zip)
+    fg_tamper = not guard_ok
+    fg_detected = fg_tamper or security in (
+        SecurityAssessment.malicious_opcode_detected,
+        SecurityAssessment.structure_anomaly,
+    )
+    fg_inconclusive = security == SecurityAssessment.inconclusive or (
+        pickle_incomplete and not fg_detected
+    )
+    if fg_detected:
+        file_guard_status = "detected"
+        file_guard_severity = "high"
+        file_guard_evidence = "; ".join(sec_notes) if sec_notes else "原本改ざんまたは構造／危険オペコードを検出"
+    elif fg_inconclusive:
+        file_guard_status = "warning"
+        file_guard_severity = "info"
+        inconclusive_note = "非実行ガード: 走査未完了（SecurityAssessment.inconclusive）— 肯定判定不可"
+        if security != SecurityAssessment.inconclusive:
+            inconclusive_note = "非実行ガード: pickle/ZIP scope が complete でない— 肯定判定不可"
+        file_guard_evidence = "; ".join([inconclusive_note, *sec_notes[:4]]) if sec_notes else inconclusive_note
+    else:
+        file_guard_status = "clean"
+        file_guard_severity = "info"
+        file_guard_evidence = (
+            "; ".join(sec_notes) if sec_notes else "原本 SHA-256 / mtime 不変、危険オペコード・境界逸脱なし"
+        )
     findings.append(
         SecurityFindingItem(
             category="file_guard",
             title="ファイル構造・非実行ガード（Pickle / GGUF境界 / 原本不変）",
-            status="detected" if fg_bad else "clean",
-            severity="high" if fg_bad else "info",
+            status=file_guard_status,
+            severity=file_guard_severity,
             impact_scope="ファイル全体・mmap読み取り専用",
-            evidence="; ".join(sec_notes) if sec_notes else "原本 SHA-256 / mtime 不変、危険オペコード・境界逸脱なし",
+            evidence=file_guard_evidence,
             target_block_id="embed",
         )
     )
+
+    axis_statuses = [
+        uncensored_status,
+        added_layers_status,
+        added_patches_status,
+        output_altering_status,
+        file_guard_status,
+    ]
+    if scope is not None:
+        _append_security_five_scope(
+            scope,
+            axis_statuses,
+            security=security,
+            pickle_incomplete=pickle_incomplete,
+        )
 
     return SecurityInspectionReport(
         uncensored_status=uncensored_status,

@@ -13,6 +13,7 @@ from model_genome.parsers.gguf_reader import GGUFFile
 from model_genome.parsers.gguf_shard import parse_shard_suffix
 from model_genome.parsers.shard_set import ShardSet, open_shard_set
 from model_genome.schema.report import (
+    InspectionScopeArea,
     SecurityAssessment,
     SupplyChainCheck,
     SupplyChainCheckId,
@@ -117,6 +118,16 @@ _MODELFILE_DIRECTIVE = re.compile(
     re.IGNORECASE | re.MULTILINE,
 )
 _BAD_TOKENIZER_STATUS = frozenset({"malformed", "link", "unreadable", "too_large", "not_regular"})
+_MAX_SCOPE_REASONS = 8
+
+
+@dataclass
+class _JinjaScopeStats:
+    template_total: int = 0
+    ast_parsed: int = 0
+    regex_scanned: int = 0
+    syntax_errors: int = 0
+    ast_limits: int = 0
 
 
 @dataclass
@@ -135,7 +146,8 @@ class SupplyChainContext:
     model_ok: bool
     templates: dict[str, str] = field(default_factory=dict)
     template_truncated: set[str] = field(default_factory=set)
-    metadata_strings: dict[str, str] = field(default_factory=dict)
+    metadata_key_risk: bool = False
+    metadata_url_risk: bool = False
     modelfile_status: str = "absent"
     modelfile_text: str | None = None
     tokenizer_config_status: str = "absent"
@@ -150,6 +162,19 @@ def _read_format_head(path: Path, fmt: str | None) -> bytes:
         return b""
     with path.open("rb") as handle:
         return handle.read(_HEAD_READ)
+
+
+def _scope_reasons(items: list[str]) -> list[str]:
+    out: list[str] = []
+    for item in items:
+        text = " ".join(str(item).split())
+        if len(text) > 200:
+            text = text[:197] + "..."
+        if text:
+            out.append(text)
+        if len(out) >= _MAX_SCOPE_REASONS:
+            break
+    return out
 
 
 def _bound_evidence(items: list[str]) -> list[str]:
@@ -303,37 +328,57 @@ def _collect_gguf_templates(shard_set: ShardSet | None, gf: GGUFFile | None) -> 
     return templates, truncated, partial, errors
 
 
-def _collect_metadata_strings(
+def _gguf_metadata_hit(key: str, value: object) -> tuple[bool, bool]:
+    """Return (key_risk, url_risk) for one GGUF KV without leaking labels or values."""
+    if str(key) in _METADATA_SAFE_KEYS:
+        return False, False
+    key_risk = bool(_METADATA_KEY_RISK.search(str(key)))
+    url_risk = False
+    if isinstance(value, str) and value:
+        if key_risk or _METADATA_VALUE_URL.search(value):
+            url_risk = bool(_METADATA_VALUE_URL.search(value))
+            return key_risk, url_risk
+        return False, False
+    if isinstance(value, (int, float, bool)) and key_risk:
+        return True, False
+    return False, False
+
+
+def _collect_metadata_risk_flags(
     shard_set: ShardSet | None, gf: GGUFFile | None, safetensors_meta: dict | None
-) -> dict[str, str]:
-    out: dict[str, str] = {}
+) -> tuple[bool, bool]:
+    key_hit = False
+    url_hit = False
     if shard_set is not None:
-        multi = shard_set.is_split
         for member in shard_set.members:
-            shard_prefix = f"{_member_ordinal(shard_set, member.path)}:" if multi else ""
             for key, value in member.gf.metadata.items():
-                short_key = str(key).split(".")[-1]
-                label = f"gguf:{shard_prefix}{short_key}" if multi else f"gguf:{short_key}"
-                if isinstance(value, str) and value and str(key) not in _METADATA_SAFE_KEYS:
-                    if _METADATA_KEY_RISK.search(str(key)) or _METADATA_VALUE_URL.search(value):
-                        out[label] = "len=" + str(min(len(value), 512))
-                elif isinstance(value, (int, float, bool)) and _METADATA_KEY_RISK.search(str(key)):
-                    out[label] = str(value)
-        return out
+                key_risk, url_risk = _gguf_metadata_hit(str(key), value)
+                key_hit = key_hit or key_risk
+                url_hit = url_hit or url_risk
+        return key_hit, url_hit
     if gf is not None:
         for key, value in gf.metadata.items():
-            if str(key) in _METADATA_SAFE_KEYS:
-                continue
-            if isinstance(value, str) and value:
-                if _METADATA_KEY_RISK.search(str(key)) or _METADATA_VALUE_URL.search(value):
-                    out[f"gguf:{key.split('.')[-1]}"] = "len=" + str(min(len(value), 512))
-            elif isinstance(value, (int, float, bool)) and _METADATA_KEY_RISK.search(str(key)):
-                out[f"gguf:{key.split('.')[-1]}"] = str(value)
-        return out
+            key_risk, url_risk = _gguf_metadata_hit(str(key), value)
+            key_hit = key_hit or key_risk
+            url_hit = url_hit or url_risk
+        return key_hit, url_hit
     if safetensors_meta:
         for key, value in safetensors_meta.items():
             if isinstance(value, str) and _METADATA_KEY_RISK.search(str(key)):
-                out[f"safetensors:{key}"] = "len=" + str(min(len(value), 512))
+                key_hit = True
+    return key_hit, url_hit
+
+
+def _metadata_evidence_tokens(ctx: SupplyChainContext) -> list[str]:
+    """Stable metadata evidence — reason only, no KV names or payload snippets."""
+    if not ctx.metadata_key_risk and not ctx.metadata_url_risk:
+        return []
+    prefix = "safetensors" if ctx.fmt == "safetensors" else "gguf"
+    out: list[str] = []
+    if ctx.metadata_url_risk:
+        out.append(f"{prefix}:metadata rule=metadata_url")
+    if ctx.metadata_key_risk:
+        out.append(f"{prefix}:metadata rule=metadata_key")
     return out
 
 
@@ -395,7 +440,9 @@ def gather_supply_chain_context(
     ctx.template_truncated |= truncated
     ctx.shard_partial = partial
     ctx.shard_errors = errors
-    ctx.metadata_strings = _collect_metadata_strings(shard_set, gf, safetensors_meta)
+    key_risk, url_risk = _collect_metadata_risk_flags(shard_set, gf, safetensors_meta)
+    ctx.metadata_key_risk = key_risk
+    ctx.metadata_url_risk = url_risk
 
     if detected in _SUPPORTED_FMT:
         tok = read_tokenizer_config(resolved)
@@ -500,7 +547,7 @@ def _check_metadata(ctx: SupplyChainContext) -> SupplyChainCheck:
         return SupplyChainCheck(id=SupplyChainCheckId.metadata, status=SupplyChainStatus.error, evidence=["model unreadable"])
     if ctx.fmt not in _SUPPORTED_FMT:
         return SupplyChainCheck(id=SupplyChainCheckId.metadata, status=SupplyChainStatus.not_applicable, evidence=[])
-    hits = _bound_evidence(["gguf:metadata rule=metadata_risk"] if ctx.metadata_strings else [])
+    hits = _bound_evidence(_metadata_evidence_tokens(ctx))
     if ctx.shard_partial and not hits:
         return SupplyChainCheck(
             id=SupplyChainCheckId.metadata,
@@ -512,18 +559,32 @@ def _check_metadata(ctx: SupplyChainContext) -> SupplyChainCheck:
     return SupplyChainCheck(id=SupplyChainCheckId.metadata, status=SupplyChainStatus.clear, evidence=[])
 
 
-def _scan_templates_for_jinja(ctx: SupplyChainContext) -> SupplyChainCheck:
+def _scan_templates_for_jinja(ctx: SupplyChainContext) -> tuple[SupplyChainCheck, _JinjaScopeStats]:
+    stats = _JinjaScopeStats()
     if not ctx.templates:
         status = _status_after_scan(ctx, [], jinja_only=True)
         msg = "tokenizer_config degraded" if _tokenizer_degraded(ctx) else "no embedded template sources"
         if ctx.modelfile_text and ctx.modelfile_status == "ok":
             msg = "modelfile_only_no_embedded_template"
-        return SupplyChainCheck(id=SupplyChainCheckId.jinja, status=status, evidence=_bound_evidence([msg]))
+        return (
+            SupplyChainCheck(id=SupplyChainCheckId.jinja, status=status, evidence=_bound_evidence([msg])),
+            stats,
+        )
+    stats.template_total = len(ctx.templates)
     evidence: list[str] = []
     flagged = False
     for source, text in sorted(ctx.templates.items()):
         evidence.extend(_trunc_tags(ctx, source))
+        if source in ctx.template_truncated:
+            pass
+        stats.regex_scanned += 1
         result = scan_chat_template(text)
+        if result.ast.parsed:
+            stats.ast_parsed += 1
+        elif result.ast.ast_reason == "syntax_error":
+            stats.syntax_errors += 1
+        elif result.ast.ast_state == "partial":
+            stats.ast_limits += 1
         danger = _jinja_supply_findings(result.findings)
         if danger:
             flagged = True
@@ -536,7 +597,172 @@ def _scan_templates_for_jinja(ctx: SupplyChainContext) -> SupplyChainCheck:
         status = SupplyChainStatus.flagged
     elif _tokenizer_degraded(ctx) or ctx.shard_partial or ctx.template_truncated:
         status = SupplyChainStatus.partial
-    return SupplyChainCheck(id=SupplyChainCheckId.jinja, status=status, evidence=_bound_evidence(evidence))
+    return (
+        SupplyChainCheck(id=SupplyChainCheckId.jinja, status=status, evidence=_bound_evidence(evidence)),
+        stats,
+    )
+
+
+def _scope_jinja(ctx: SupplyChainContext, stats: _JinjaScopeStats) -> InspectionScopeArea:
+    reasons: list[str] = []
+    if ctx.fmt not in _SUPPORTED_FMT:
+        return InspectionScopeArea(
+            area="jinja",
+            state="not_applicable",
+            checked=0,
+            total=None,
+            unit="template",
+            reasons=[],
+        )
+    total = stats.template_total
+    checked = stats.ast_parsed
+    if ctx.template_truncated:
+        reasons.append("template input truncated")
+    if ctx.shard_partial:
+        reasons.append("shard coverage incomplete")
+    if _tokenizer_degraded(ctx):
+        reasons.append(f"tokenizer_config status={ctx.tokenizer_config_status}")
+    if stats.syntax_errors:
+        reasons.append(f"ast syntax_error on {stats.syntax_errors} template(s)")
+    if stats.ast_limits:
+        reasons.append(f"ast limit reached on {stats.ast_limits} template(s)")
+    if total == 0:
+        reasons.append("no embedded template sources")
+        return InspectionScopeArea(
+            area="jinja",
+            state="not_checked",
+            checked=0,
+            total=0,
+            unit="template",
+            reasons=_scope_reasons(reasons),
+        )
+    if checked == total and not reasons:
+        state = "complete"
+    elif checked > 0 or stats.regex_scanned > 0:
+        state = "partial"
+    else:
+        state = "not_checked"
+    return InspectionScopeArea(
+        area="jinja",
+        state=state,
+        checked=checked,
+        total=total,
+        unit="template",
+        reasons=_scope_reasons(reasons),
+    )
+
+
+def _scope_modelfile(ctx: SupplyChainContext) -> InspectionScopeArea:
+    if ctx.modelfile_status == "skipped":
+        return InspectionScopeArea(
+            area="modelfile",
+            state="not_applicable",
+            checked=0,
+            total=None,
+            unit="file",
+            reasons=[],
+        )
+    status = ctx.modelfile_status
+    if status == "absent":
+        return InspectionScopeArea(
+            area="modelfile",
+            state="not_applicable",
+            checked=0,
+            total=0,
+            unit="file",
+            reasons=["modelfile absent"],
+        )
+    reasons: list[str] = []
+    if status != "ok":
+        reasons.append(f"modelfile status={status}")
+        return InspectionScopeArea(
+            area="modelfile",
+            state="not_checked",
+            checked=0,
+            total=1,
+            unit="file",
+            reasons=_scope_reasons(reasons),
+        )
+    if "Modelfile" in ctx.template_truncated:
+        reasons.append("modelfile truncated")
+        return InspectionScopeArea(
+            area="modelfile",
+            state="partial",
+            checked=1,
+            total=1,
+            unit="file",
+            reasons=_scope_reasons(reasons),
+        )
+    return InspectionScopeArea(
+        area="modelfile",
+        state="complete",
+        checked=1,
+        total=1,
+        unit="file",
+        reasons=[],
+    )
+
+
+def _scope_tokenizer_config(ctx: SupplyChainContext) -> InspectionScopeArea:
+    if ctx.fmt not in _SUPPORTED_FMT:
+        return InspectionScopeArea(
+            area="tokenizer_config",
+            state="not_applicable",
+            checked=0,
+            total=None,
+            unit="file",
+            reasons=[],
+        )
+    status = ctx.tokenizer_config_status
+    if status == "absent":
+        return InspectionScopeArea(
+            area="tokenizer_config",
+            state="not_applicable",
+            checked=0,
+            total=0,
+            unit="file",
+            reasons=["tokenizer_config absent"],
+        )
+    if status == "ok":
+        if ctx.template_truncated and any(k.startswith("json:tokenizer_config") for k in ctx.template_truncated):
+            return InspectionScopeArea(
+                area="tokenizer_config",
+                state="partial",
+                checked=1,
+                total=1,
+                unit="file",
+                reasons=["tokenizer templates truncated"],
+            )
+        return InspectionScopeArea(
+            area="tokenizer_config",
+            state="complete",
+            checked=1,
+            total=1,
+            unit="file",
+            reasons=[],
+        )
+    return InspectionScopeArea(
+        area="tokenizer_config",
+        state="not_checked",
+        checked=0,
+        total=1,
+        unit="file",
+        reasons=_scope_reasons([f"tokenizer_config status={status}"]),
+    )
+
+
+def _append_supply_chain_scope(
+    ctx: SupplyChainContext,
+    stats: _JinjaScopeStats,
+    scope_out: list[InspectionScopeArea],
+) -> None:
+    scope_out.extend(
+        [
+            _scope_jinja(ctx, stats),
+            _scope_modelfile(ctx),
+            _scope_tokenizer_config(ctx),
+        ]
+    )
 
 
 def _scan_hidden(ctx: SupplyChainContext) -> SupplyChainCheck:
@@ -716,10 +942,11 @@ def reconcile_with_security(
     return [by_id[item] for item in SupplyChainCheckId if item in by_id]
 
 
-def _build_rows(ctx: SupplyChainContext) -> list[SupplyChainCheck]:
-    return [
+def _build_rows(ctx: SupplyChainContext) -> tuple[list[SupplyChainCheck], _JinjaScopeStats]:
+    jinja_row, jinja_stats = _scan_templates_for_jinja(ctx)
+    rows = [
         _check_metadata(ctx),
-        _scan_templates_for_jinja(ctx),
+        jinja_row,
         _scan_hidden(ctx),
         _scan_system(ctx),
         _scan_download_exec(ctx),
@@ -728,6 +955,7 @@ def _build_rows(ctx: SupplyChainContext) -> list[SupplyChainCheck]:
         _check_modelfile(ctx),
         _baseline_single(),
     ]
+    return rows, jinja_stats
 
 
 def inspect_supply_chain(
@@ -739,12 +967,16 @@ def inspect_supply_chain(
     safetensors_meta: dict | None = None,
     security: SecurityAssessment = SecurityAssessment.no_known_indicators,
     sec_notes: list[str] | None = None,
+    scope_out: list[InspectionScopeArea] | None = None,
 ) -> list[SupplyChainCheck]:
     """Run single-model supply-chain inspection (nine rows, baseline unavailable)."""
     ctx = gather_supply_chain_context(
         Path(path), fmt=fmt, shard_set=shard_set, gf=gf, safetensors_meta=safetensors_meta
     )
-    return reconcile_with_security(_build_rows(ctx), security=security, sec_notes=sec_notes or [])
+    rows, jinja_stats = _build_rows(ctx)
+    if scope_out is not None:
+        _append_supply_chain_scope(ctx, jinja_stats, scope_out)
+    return reconcile_with_security(rows, security=security, sec_notes=sec_notes or [])
 
 
 def _template_sha256(text: str) -> str:
@@ -834,7 +1066,7 @@ def compare_supply_chain(
     right_ctx = gather_supply_chain_context(
         Path(path_target), fmt=fmt_b, shard_set=shard_b, gf=gf_b, safetensors_meta=meta_b
     )
-    target_rows = _build_rows(right_ctx)
+    target_rows, _jinja_stats = _build_rows(right_ctx)
     target_map = {row.id: row for row in target_rows}
     baseline_row = _compare_baseline_row(left_ctx, right_ctx)
     return [target_map[id_] if id_ != SupplyChainCheckId.baseline else baseline_row for id_ in SupplyChainCheckId]

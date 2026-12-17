@@ -6,7 +6,7 @@
 
 | Method | Path | Request | Response |
 |---|---|---|---|
-| `GET` | `/api/version` | — | `{"version": "0.7.0"}` |
+| `GET` | `/api/version` | — | `{"version": "<pyproject>"}` |
 | `GET` | `/api/diagnose` | — | `DiagnoseReport` (`gates.C1/C2/C3`, `version`) |
 | `POST` | `/api/analyze` | `{"path": "C:\\...\\model.gguf"}` | `InspectionJobResult`（Stage 0+1） |
 | `POST` | `/api/compare` | `{"path_a": "...", "path_b": "..."}` | `ModelCompareResult`（Stage 1・3 点指紋） |
@@ -224,4 +224,85 @@
 - 比較（`POST /api/compare`）: 行 1〜8 は **path_b** 側の `inspect_supply_chain` 相当。`baseline` は path_a と path_b のテンプレ SHA-256 照合（`match` / `changed` / …）。Modelfile は baseline 行に含めない。
 - `security_inspection`（5 カテゴリ）とは独立。`axes.security_assessment == "template_anomaly"` 時、バックエンドは `supply_chain` の `jinja` / `hidden` を追加で昇格しうる（`reconcile_with_security`）。
 
-Phase 13 の受入・ゲート・未検証範囲: [`PHASE-13-supply-chain.md`](PHASE-13-supply-chain.md)。
+Phase 13 の受入・未検証範囲: [`PHASE-13-supply-chain.md`](PHASE-13-supply-chain.md)。
+
+---
+
+## 8. `InspectionScopeArea`（v1.4.0・Phase 14）
+
+`InspectionJobResult.inspection_scope: list[InspectionScopeArea]` — **単独 analyze のみ**（compare は空または将来拡張。欠損履歴は UI が legacy 扱い）。
+
+```json
+{
+  "area": "pickle_zip",
+  "state": "partial",
+  "checked": 1,
+  "total": 3,
+  "unit": "zip_member",
+  "reasons": ["pickle parse error at offset 0: ..."]
+}
+```
+
+| フィールド | 型 | 制約 |
+|---|---|---|
+| `area` | string | 実装が出力する ID（`file_format`〜`tokenizer_config` 等。一覧は [`PHASE-14-reliability.md`](PHASE-14-reliability.md)） |
+| `state` | string | `complete` \| `partial` \| `not_checked` \| `not_applicable` |
+| `checked` | int | ≥0 |
+| `total` | int \| null | 不明時 `null` |
+| `unit` | string | `byte` / `tensor` / `template` / `category` 等 |
+| `reasons` | string[] | 最大 8。テンプレ全文・ exploit 手順を載せない |
+
+**独立性**: `state=partial` は `supply_chain.flagged` や `security_inspection.detected` と独立（肯定と混同しない）。pickle パース失敗時は `SecurityAssessment.inconclusive` となりうる。
+
+Jinja: `guard/jinja_scan.py` が regex と `Environment.parse` AST（`JinjaAstScanMeta`）を返す。scope 行 `jinja` はテンプレ本数ベースの走査統計。
+
+---
+
+## 9. `WeightComparison`（v1.4.0・Phase 16）
+
+`ModelCompareResult.weight_comparison` — GGUF 静的比較の **数値サンプル**（blake2b 一致率は従来フィールドが正）。
+
+```json
+{
+  "state": "partial",
+  "sampled_tensors": 4,
+  "eligible_tensors": 120,
+  "mean_cosine": 0.998,
+  "cross_quantization": false,
+  "reasons": []
+}
+```
+
+| フィールド | 型 | 意味 |
+|---|---|---|
+| `state` | string | `complete` \| `partial` \| `not_applicable` \| `not_checked` \| `error` |
+| `sampled_tensors` | int | cosine 試行本数 |
+| `eligible_tensors` | int | 名前・形状が揃った候補 |
+| `mean_cosine` | float \| null | 成功サンプル平均。候補 0 や全スキップで `null` |
+| `cross_quantization` | bool | 型不一致ペアあり |
+| `reasons` | string[] | cap・予算・型不一致 |
+
+上限: `WEIGHT_CMP_MAX_TENSORS=48`、`WEIGHT_CMP_MAX_BYTES=64MiB`、`WEIGHT_CMP_MAX_ELEMS=256`（`scan/weight_comparison.py`）。無検閲・派生元の **verdict フィールドは置かない**。
+
+---
+
+## 10. `ThetaPanel.sampling`（v1.4.0・Phase 16）
+
+`ThetaPanel` 既存フィールドに加え `sampling: dict`（空は legacy）。
+
+| キー | 型 | 意味 |
+|---|---|---|
+| `sampled_tensors` | int | 実際に読み込んだテンソル数 |
+| `sampled_bytes` | int | 読み込み bytes 合計 |
+| `total_tensors` | int | アーカイブ内テンソル総数 |
+| `limits.max_tensors` / `limits.max_bytes` | int | cap 定数（64 / 64MiB） |
+| `missing` | string[] | cap で読めなかった名前（上限件数あり） |
+
+`scripts/evaluate_theta.py` の top-k 精度は **別契約**（sampling とは無関係）。
+
+---
+
+## 11. ベンチ・配布メタ（参照）
+
+- 合成ベンチ JSON 契約: `scripts/benchmark_lib/`・件数・集計の人間向け正本 [`docs/benchmark/report.md`](benchmark/report.md)
+- リリース manifest: `scripts/release_manifest.py` — [`docs/RELEASE.md`](RELEASE.md)・[`PHASE-17-distribution.md`](PHASE-17-distribution.md)
